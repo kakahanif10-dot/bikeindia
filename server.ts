@@ -257,6 +257,15 @@ async function startServer() {
     })
   );
 
+  // Long-lived immutable caching + Range streaming for optimized demo videos & frame-0 posters
+  app.use(['/demos', '/assets/aistudio'], (req: Request, res: Response, next: NextFunction) => {
+    if (/\.(mp4|webm|jpg|jpeg|webp)$/i.test(req.path)) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Accept-Ranges', 'bytes');
+    }
+    next();
+  });
+
   // Controlled confined media serving route (photos & videos)
   app.get('/api/media/:bucket/:filename', (req: Request, res: Response) => {
     const { bucket, filename } = req.params;

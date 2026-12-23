@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CAR_PRESETS,
+  DEMO_VIDEOS,
+  HERO_DEMO_PAIRS,
   MASTER_REALISM_PREFIX,
   MASTER_REALISM_SUFFIX,
+  SHOWCASE_ITEMS,
   STRICT_NEGATIVE_PROMPT,
   STREET_WEATHER_HARLEY_PRESETS,
   UNIVERSE_CAROUSEL_PRESETS,
@@ -43,14 +46,14 @@ test('CAR_PRESETS contains all 18 live-action presets across the 4 categories', 
   assert.equal(STREET_WEATHER_HARLEY_PRESETS.length, 12);
 });
 
-test('all 18 presets have unique videoUrl paths and valid fallback video URLs', () => {
-  const videoUrls = CAR_PRESETS.map((p) => p.videoUrl);
-  assert.equal(videoUrls.length, 18);
-  assert.equal(new Set(videoUrls).size, 18);
-  assert.ok(videoUrls.every((u) => u.startsWith('/demos/presets/') && u.endsWith('.mp4')));
+test('all 18 presets use fast-start direct MP4 URLs and valid fallback video URLs', () => {
+  assert.equal(CAR_PRESETS.length, 18);
+  assert.ok(
+    CAR_PRESETS.every((p) => p.videoUrl.startsWith('/demos/fast/') && p.videoUrl.endsWith('.mp4'))
+  );
   assert.ok(
     CAR_PRESETS.every(
-      (p) => p.fallbackVideoUrl.startsWith('/assets/aistudio/') && p.fallbackVideoUrl.endsWith('.mp4')
+      (p) => p.fallbackVideoUrl.startsWith('/demos/fast/') && p.fallbackVideoUrl.endsWith('.mp4')
     )
   );
 });
@@ -60,6 +63,17 @@ test('includes the 3 required moving Harley-Davidson cruiser presets', () => {
   assert.ok(ids.includes('harley-route66'));
   assert.ok(ids.includes('soa-coastal-fog'));
   assert.ok(ids.includes('ghost-rider-freeway'));
+});
+
+test('Sunset Beach and Snow Blizzard before/after video loops lead HERO_DEMO_PAIRS and SHOWCASE_ITEMS', () => {
+  assert.equal(HERO_DEMO_PAIRS[0].beforeVideoUrl, DEMO_VIDEOS.sunsetBefore);
+  assert.equal(HERO_DEMO_PAIRS[0].afterVideoUrl, DEMO_VIDEOS.sunsetAfter);
+  assert.equal(HERO_DEMO_PAIRS[1].beforeVideoUrl, DEMO_VIDEOS.snowBefore);
+  assert.equal(HERO_DEMO_PAIRS[1].afterVideoUrl, DEMO_VIDEOS.snowAfter);
+  assert.equal(SHOWCASE_ITEMS[0].beforeVideoUrl, DEMO_VIDEOS.sunsetBefore);
+  assert.equal(SHOWCASE_ITEMS[0].afterVideoUrl, DEMO_VIDEOS.sunsetAfter);
+  assert.equal(SHOWCASE_ITEMS[1].beforeVideoUrl, DEMO_VIDEOS.snowBefore);
+  assert.equal(SHOWCASE_ITEMS[1].afterVideoUrl, DEMO_VIDEOS.snowAfter);
 });
 
 test('MASTER_REALISM_PREFIX and STRICT_NEGATIVE_PROMPT lock both cars and moving motorcycles', () => {

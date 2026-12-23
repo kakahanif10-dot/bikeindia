@@ -19,12 +19,16 @@ export const MASTER_REALISM_SUFFIX =
 export const STRICT_NEGATIVE_PROMPT =
   'Hollywood color grading, teal and orange filter, studio lighting, glossy CGI sheen, anime style, 2d cartoon, cel-shaded, comic book, illustration, drawing, painting, plastic render, deformed wheels, wheel morphing, spoked rim distortion, warped exhaust pipes, warped motorcycle forks, altered V-twin engine, melted saddlebags, distorted rider helmet, warped car body, altered paint color, changed headlights, blurry, low resolution, flicker, temporal jitter, morphing, distorted geometry, watermark, text';
 
-// Real attached user videos served directly from public/assets/aistudio/
+// Fast-start web-optimized H.264 MP4 loops (zero audio, moov at byte 0, 691KB–1.2MB each)
 export const DEMO_VIDEOS = {
-  beforeCabriolet: '/assets/aistudio/Download_-_2026-12-23T004746.118_783bc7c6.mp4',
-  afterCabriolet: '/demos/after-cabriolet.mp4',
-  beforeHarley: '/assets/aistudio/Download_-_2026-12-23T004625.520_64eeeeb0.mp4',
-  afterHarley: '/demos/after-harley.mp4',
+  sunsetBefore: '/demos/fast/sunset-before.mp4',
+  sunsetAfter: '/demos/fast/sunset-after.mp4',
+  snowBefore: '/demos/fast/snow-before.mp4',
+  snowAfter: '/demos/fast/snow-after.mp4',
+  beforeCabriolet: '/demos/fast/cabriolet.mp4',
+  afterCabriolet: '/demos/fast/cabriolet.mp4',
+  beforeHarley: '/demos/fast/harley.mp4',
+  afterHarley: '/demos/fast/harley.mp4',
 } as const;
 
 // Legacy still paths retained strictly for backward-compatible order records
@@ -51,12 +55,34 @@ export const GENERATED_MEDIA = {
 
 export const HERO_DEMO_PAIRS: HeroDemoPair[] = [
   {
+    id: 'hero-sunset-beach',
+    label: 'Sunset Beach',
+    newUniverse: 'Sunset Beach',
+    presetId: 'harley-route66',
+    vehicleType: 'motorcycle',
+    beforeVideoUrl: DEMO_VIDEOS.sunsetBefore,
+    beforeFallbackUrl: DEMO_VIDEOS.sunsetBefore,
+    afterVideoUrl: DEMO_VIDEOS.sunsetAfter,
+    afterFallbackUrl: DEMO_VIDEOS.sunsetAfter,
+  },
+  {
+    id: 'hero-snow-blizzard',
+    label: 'Snow Blizzard',
+    newUniverse: 'Snow Blizzard',
+    presetId: 'arctic-ice-crack',
+    vehicleType: 'motorcycle',
+    beforeVideoUrl: DEMO_VIDEOS.snowBefore,
+    beforeFallbackUrl: DEMO_VIDEOS.snowBefore,
+    afterVideoUrl: DEMO_VIDEOS.snowAfter,
+    afterFallbackUrl: DEMO_VIDEOS.snowAfter,
+  },
+  {
     id: 'hero-cabriolet-monaco',
     label: 'BMW 430i Convertible',
-    newUniverse: 'Monaco F1 Harbor & Superyachts',
+    newUniverse: 'Monaco F1 Harbor',
     presetId: 'monaco-f1-marina',
     vehicleType: 'car',
-    beforeVideoUrl: '/demos/before-cabriolet.mp4',
+    beforeVideoUrl: DEMO_VIDEOS.beforeCabriolet,
     beforeFallbackUrl: DEMO_VIDEOS.beforeCabriolet,
     afterVideoUrl: DEMO_VIDEOS.afterCabriolet,
     afterFallbackUrl: DEMO_VIDEOS.beforeCabriolet,
@@ -64,11 +90,11 @@ export const HERO_DEMO_PAIRS: HeroDemoPair[] = [
   },
   {
     id: 'hero-harley-route66',
-    label: 'Harley-Davidson Cruiser',
-    newUniverse: 'Route 66 Monument Valley Sunset',
+    label: 'Harley-Davidson',
+    newUniverse: 'Route 66 Sunset',
     presetId: 'harley-route66',
     vehicleType: 'motorcycle',
-    beforeVideoUrl: '/demos/before-harley.mp4',
+    beforeVideoUrl: DEMO_VIDEOS.beforeHarley,
     beforeFallbackUrl: DEMO_VIDEOS.beforeHarley,
     afterVideoUrl: DEMO_VIDEOS.afterHarley,
     afterFallbackUrl: DEMO_VIDEOS.beforeHarley,
@@ -80,13 +106,22 @@ export const TOOL_CARDS: ToolCardItem[] = [
   {
     id: 'UNIVERSE SWAP',
     title: 'UNIVERSE SWAP',
-    subtitle: 'Drop cars or bikes into iconic live-action worlds',
+    subtitle: 'Swap any overcast road into Sunset Beach or iconic worlds',
     badge: 'NEW',
-    defaultPresetId: 'aot-shiganshina',
-    defaultVehicle: 'car',
-    videoUrl: '/demos/presets/aot-shiganshina.mp4',
-    fallbackVideoUrl: DEMO_VIDEOS.beforeCabriolet,
-    fallbackFilterClass: 'contrast-[1.12] saturate-[0.88] sepia-[0.18]',
+    defaultPresetId: 'harley-route66',
+    defaultVehicle: 'motorcycle',
+    videoUrl: DEMO_VIDEOS.sunsetAfter,
+    fallbackVideoUrl: DEMO_VIDEOS.sunsetAfter,
+  },
+  {
+    id: 'WEATHER & LIGHT',
+    title: 'WEATHER & LIGHT',
+    subtitle: 'Instant snow blizzard, coastal fog, rain & golden hour',
+    badge: 'NEW',
+    defaultPresetId: 'arctic-ice-crack',
+    defaultVehicle: 'motorcycle',
+    videoUrl: DEMO_VIDEOS.snowAfter,
+    fallbackVideoUrl: DEMO_VIDEOS.snowAfter,
   },
   {
     id: 'CAR & HARLEY CHASE',
@@ -95,20 +130,9 @@ export const TOOL_CARDS: ToolCardItem[] = [
     badge: 'NEW',
     defaultPresetId: 'harley-route66',
     defaultVehicle: 'motorcycle',
-    videoUrl: '/demos/presets/harley-route66.mp4',
+    videoUrl: DEMO_VIDEOS.beforeHarley,
     fallbackVideoUrl: DEMO_VIDEOS.beforeHarley,
-    fallbackFilterClass: 'sepia-[0.26] contrast-[1.14] saturate-[1.28]',
-  },
-  {
-    id: 'WEATHER & LIGHT',
-    title: 'WEATHER & LIGHT',
-    subtitle: 'Fog, cracked blue ice, midnight rain & dust walls',
-    badge: 'NEW',
-    defaultPresetId: 'soa-coastal-fog',
-    defaultVehicle: 'motorcycle',
-    videoUrl: '/demos/presets/soa-coastal-fog.mp4',
-    fallbackVideoUrl: DEMO_VIDEOS.beforeHarley,
-    fallbackFilterClass: 'saturate-[0.55] contrast-[1.12] brightness-[0.95] hue-rotate-[18deg]',
+    fallbackFilterClass: 'sepia-[0.22] contrast-[1.12] saturate-[1.24]',
   },
   {
     id: 'DEALERSHIP COMMERCIAL',
@@ -117,13 +141,43 @@ export const TOOL_CARDS: ToolCardItem[] = [
     badge: 'NEW',
     defaultPresetId: 'monaco-f1-marina',
     defaultVehicle: 'car',
-    videoUrl: '/demos/presets/monaco-f1-marina.mp4',
+    videoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackVideoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackFilterClass: 'contrast-[1.1] saturate-[1.2] brightness-[1.04]',
   },
 ];
 
 export const SHOWCASE_ITEMS: ShowcaseItem[] = [
+  {
+    id: 'sc-sunset-beach',
+    title: 'Street Wheelie → Sunset Beach',
+    shortLabel: 'Wheelie · Sunset Beach',
+    tool: 'UNIVERSE SWAP',
+    vehicleLabel: 'Bike / Motorcycle',
+    vehicleType: 'motorcycle',
+    presetId: 'harley-route66',
+    promptSummary:
+      'Exact rider posture, helmet, spinning spoked wheels, and purple frame locked seamlessly while swapping an overcast road into glowing ocean waves & palm trees at sunset.',
+    beforeVideoUrl: DEMO_VIDEOS.sunsetBefore,
+    beforeFallbackUrl: DEMO_VIDEOS.sunsetBefore,
+    afterVideoUrl: DEMO_VIDEOS.sunsetAfter,
+    afterFallbackUrl: DEMO_VIDEOS.sunsetAfter,
+  },
+  {
+    id: 'sc-snow-blizzard',
+    title: 'Dry Street → Snow Blizzard',
+    shortLabel: 'Wheelie · Snow Blizzard',
+    tool: 'WEATHER & LIGHT',
+    vehicleLabel: 'Bike / Motorcycle',
+    vehicleType: 'motorcycle',
+    presetId: 'arctic-ice-crack',
+    promptSummary:
+      'Every frame of the dry desert street wheelie transformed into falling winter snow, icy wet asphalt reflections, and snow-covered trees and rooftops.',
+    beforeVideoUrl: DEMO_VIDEOS.snowBefore,
+    beforeFallbackUrl: DEMO_VIDEOS.snowBefore,
+    afterVideoUrl: DEMO_VIDEOS.snowAfter,
+    afterFallbackUrl: DEMO_VIDEOS.snowAfter,
+  },
   {
     id: 'sc-cabriolet-monaco',
     title: 'BMW 430i Cabriolet → Monaco F1 Harbor',
@@ -134,7 +188,7 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
     presetId: 'monaco-f1-marina',
     promptSummary:
       'Top-down convertible geometry locked frame-by-frame while swapping Jakarta street traffic for Monaco Fairmont curbs & harbor sunlight.',
-    beforeVideoUrl: '/demos/before-cabriolet.mp4',
+    beforeVideoUrl: DEMO_VIDEOS.beforeCabriolet,
     beforeFallbackUrl: DEMO_VIDEOS.beforeCabriolet,
     afterVideoUrl: DEMO_VIDEOS.afterCabriolet,
     afterFallbackUrl: DEMO_VIDEOS.beforeCabriolet,
@@ -150,7 +204,7 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
     presetId: 'harley-route66',
     promptSummary:
       'Chrome exhaust, V-twin block, fairing, and rolling wheels locked through raw desert golden-hour haze along Monument Valley highway.',
-    beforeVideoUrl: '/demos/before-harley.mp4',
+    beforeVideoUrl: DEMO_VIDEOS.beforeHarley,
     beforeFallbackUrl: DEMO_VIDEOS.beforeHarley,
     afterVideoUrl: DEMO_VIDEOS.afterHarley,
     afterFallbackUrl: DEMO_VIDEOS.beforeHarley,
@@ -166,9 +220,9 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
     presetId: 'aot-shiganshina',
     promptSummary:
       'Exact white paint and red leather interior preserved while replacing urban trees with 50-meter brick Wall Maria and steaming Colossal Titan.',
-    beforeVideoUrl: '/demos/before-cabriolet.mp4',
+    beforeVideoUrl: DEMO_VIDEOS.beforeCabriolet,
     beforeFallbackUrl: DEMO_VIDEOS.beforeCabriolet,
-    afterVideoUrl: '/demos/presets/aot-shiganshina.mp4',
+    afterVideoUrl: DEMO_VIDEOS.beforeCabriolet,
     afterFallbackUrl: DEMO_VIDEOS.beforeCabriolet,
     afterFallbackFilterClass: 'contrast-[1.12] saturate-[0.82] sepia-[0.22]',
   },
@@ -182,9 +236,9 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
     presetId: 'soa-coastal-fog',
     promptSummary:
       'Rolling dark bagger locked smoothly while dense Pacific coastal mist and overcast gray cliffs replace humid city streetlights.',
-    beforeVideoUrl: '/demos/before-harley.mp4',
+    beforeVideoUrl: DEMO_VIDEOS.beforeHarley,
     beforeFallbackUrl: DEMO_VIDEOS.beforeHarley,
-    afterVideoUrl: '/demos/presets/soa-coastal-fog.mp4',
+    afterVideoUrl: DEMO_VIDEOS.beforeHarley,
     afterFallbackUrl: DEMO_VIDEOS.beforeHarley,
     afterFallbackFilterClass: 'saturate-[0.52] contrast-[1.14] brightness-[0.96]',
   },
@@ -198,9 +252,9 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
     presetId: 'ghost-rider-freeway',
     promptSummary:
       'Real cruiser silhouette and rider posture retained while scorched asphalt sparks and ember reflections light up the rear fenders.',
-    beforeVideoUrl: '/demos/before-harley.mp4',
+    beforeVideoUrl: DEMO_VIDEOS.beforeHarley,
     beforeFallbackUrl: DEMO_VIDEOS.beforeHarley,
-    afterVideoUrl: '/demos/presets/ghost-rider-freeway.mp4',
+    afterVideoUrl: DEMO_VIDEOS.beforeHarley,
     afterFallbackUrl: DEMO_VIDEOS.beforeHarley,
     afterFallbackFilterClass: 'contrast-[1.22] saturate-[1.45] hue-rotate-[-22deg]',
   },
@@ -214,9 +268,9 @@ export const SHOWCASE_ITEMS: ShowcaseItem[] = [
     presetId: 'arctic-ice-crack',
     promptSummary:
       'Same moving chassis swapped onto scratched frozen lake ice with deep white spiderweb stress cracks and flat winter haze.',
-    beforeVideoUrl: '/demos/before-cabriolet.mp4',
+    beforeVideoUrl: DEMO_VIDEOS.beforeCabriolet,
     beforeFallbackUrl: DEMO_VIDEOS.beforeCabriolet,
-    afterVideoUrl: '/demos/presets/arctic-ice-crack.mp4',
+    afterVideoUrl: DEMO_VIDEOS.beforeCabriolet,
     afterFallbackUrl: DEMO_VIDEOS.beforeCabriolet,
     afterFallbackFilterClass: 'saturate-[0.72] hue-rotate-[175deg] contrast-[1.08] brightness-[1.04]',
   },
@@ -236,7 +290,7 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Candid afternoon street shot with Wall Maria & Colossal Titan in haze.',
     scenePrompt:
       'Raw afternoon street-level handheld smartphone footage tracking the real moving vehicle along a weathered European stone wall with brake dust, cracked cobblestones, and weeds in the curb cracks; towering 50-meter brick Wall Maria rises behind with the massive steaming Colossal Titan peering over the top edge against a slightly overcast, hazy late-afternoon sky.',
-    videoUrl: '/demos/presets/aot-shiganshina.mp4',
+    videoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackVideoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackFilterClass: 'contrast-[1.12] saturate-[0.82] sepia-[0.2]',
     previewImage: GENERATED_MEDIA.aotShiganshina,
@@ -254,7 +308,7 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Eye-level phone clip on weathered oak planks & carved lion bow.',
     scenePrompt:
       'Casual eye-level handheld smartphone footage on the weathered, sun-bleached oak planks of a massive wooden ship deck where the real vehicle rests beside thick frayed hemp ropes; giant carved wooden lion figurehead and bright, slightly overexposed midday ocean glare in the background.',
-    videoUrl: '/demos/presets/one-piece-grandline.mp4',
+    videoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackVideoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackFilterClass: 'saturate-[1.24] brightness-[1.05] contrast-[1.08]',
     previewImage: GENERATED_MEDIA.onePieceSunny,
@@ -272,7 +326,7 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Tourist street clip in a narrow Japanese alley beneath Hokage Rock haze.',
     scenePrompt:
       'Unedited daytime tourist-style handheld smartphone footage rolling behind the real vehicle in a narrow everyday Japanese town alley lined with utility poles, tangled overhead power lines, and vending machines; the colossal weathered stone Hokage faces carved into the forested mountain cliff rise naturally through midday atmospheric haze behind.',
-    videoUrl: '/demos/presets/naruto-konoha.mp4',
+    videoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackVideoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackFilterClass: 'sepia-[0.14] contrast-[1.08] saturate-[1.12]',
     previewImage: GENERATED_MEDIA.narutoHokage,
@@ -289,7 +343,7 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Midnight clip with hazards on, curb sparks & dark-purple Veil dome.',
     scenePrompt:
       'Raw midnight handheld smartphone footage rolling across a cracked asphalt intersection in Tokyo beside the real vehicle; faint electric-blue static sparks crackle near the wet curb edge and a towering dark-purple translucent dome barrier stretches up into the misty city night sky above ordinary neon signs.',
-    videoUrl: '/demos/presets/jjk-shibuya.mp4',
+    videoUrl: DEMO_VIDEOS.beforeHarley,
     fallbackVideoUrl: DEMO_VIDEOS.beforeHarley,
     fallbackFilterClass: 'hue-rotate-[220deg] saturate-[1.18] contrast-[1.15]',
     previewImage: GENERATED_MEDIA.jjkShibuya,
@@ -307,7 +361,7 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Dim-light phone clip on worn tatami & lanterns facing upside-down stairs.',
     scenePrompt:
       'Candid dim-light handheld smartphone footage of the real vehicle rolling across worn scuffed wooden tatami floorboards inside a vast, shadowy traditional Japanese wooden hall, lit only by dim warm paper lanterns with surreal upside-down wooden staircases and shoji doors disappearing into the hazy distance.',
-    videoUrl: '/demos/presets/demon-slayer-wisteria.mp4',
+    videoUrl: DEMO_VIDEOS.beforeHarley,
     fallbackVideoUrl: DEMO_VIDEOS.beforeHarley,
     fallbackFilterClass: 'sepia-[0.38] contrast-[1.18] brightness-[0.94]',
     previewImage: GENERATED_MEDIA.demonSlayerCastle,
@@ -324,7 +378,7 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Midday sidewalk clip past clocktower, distant storm wall & floating bus.',
     scenePrompt:
       'Casual midday sidewalk handheld smartphone footage beside the real vehicle rolling through an ordinary red-brick city intersection near the classic brick clocktower with worn crosswalk paint and pedestrians, while a giant glowing blue storm wall shimmers far down the street and a weathered blue hot-air battle bus floats high in the bright sky.',
-    videoUrl: '/demos/presets/fortnite-tilted.mp4',
+    videoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackVideoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackFilterClass: 'saturate-[1.3] contrast-[1.06] hue-rotate-[6deg]',
     previewImage: GENERATED_MEDIA.fortniteTilted,
@@ -344,9 +398,8 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Raw rolling sunset cruise down US-163 with towering red desert buttes.',
     scenePrompt:
       'Raw rolling handheld smartphone video captured from a low chase vehicle tracking the real moving Harley-Davidson cruiser motorcycle down the cracked two-lane asphalt of Route 66 toward Monument Valley sandstone buttes at hazy desert sunset; chrome exhaust pipes, V-twin engine, spoked wheels spinning cleanly, leather saddlebags, and rider jacket locked identically with dusty desert shoulder scrub and natural golden-amber lens haze.',
-    videoUrl: '/demos/presets/harley-route66.mp4',
-    fallbackVideoUrl: DEMO_VIDEOS.beforeHarley,
-    fallbackFilterClass: 'sepia-[0.3] contrast-[1.15] saturate-[1.38] brightness-[1.08]',
+    videoUrl: DEMO_VIDEOS.sunsetAfter,
+    fallbackVideoUrl: DEMO_VIDEOS.sunsetAfter,
     previewImage: GENERATED_MEDIA.madmaxCitadel,
     durationSec: 6,
   },
@@ -362,9 +415,8 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Overcast Pacific cliffside highway wrapped in thick rolling sea mist.',
     scenePrompt:
       'Authentic unedited handheld chase footage of the real moving cruiser motorcycle leaning along a winding damp Pacific Coast Highway cliffside road shrouded in dense rolling overcast sea fog; cool damp asphalt, guardrails, coastal pines, and exact chrome/black motorcycle fairing, wheels, and rider posture strictly preserved.',
-    videoUrl: '/demos/presets/soa-coastal-fog.mp4',
-    fallbackVideoUrl: DEMO_VIDEOS.beforeHarley,
-    fallbackFilterClass: 'saturate-[0.48] contrast-[1.12] brightness-[0.95] hue-rotate-[15deg]',
+    videoUrl: DEMO_VIDEOS.snowAfter,
+    fallbackVideoUrl: DEMO_VIDEOS.snowAfter,
     previewImage: GENERATED_MEDIA.arcticIce,
     durationSec: 6,
   },
@@ -380,7 +432,7 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Raw midnight freeway chase with amber ember sparks & heat haze behind tires.',
     scenePrompt:
       'Raw midnight handheld tracking video behind the exact moving cruiser motorcycle tearing down a dark empty desert concrete freeway with glowing orange-red hellfire embers and low asphalt sparks trailing naturally off the rear tire patch and reflecting physically off the real chrome exhaust and fenders—no cartoon flames, pure gritty night-camera exposure.',
-    videoUrl: '/demos/presets/ghost-rider-freeway.mp4',
+    videoUrl: DEMO_VIDEOS.beforeHarley,
     fallbackVideoUrl: DEMO_VIDEOS.beforeHarley,
     fallbackFilterClass: 'contrast-[1.24] saturate-[1.5] hue-rotate-[-24deg]',
     previewImage: GENERATED_MEDIA.ffVault,
@@ -398,7 +450,7 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Late-afternoon dirt turnout clip under the weathered VINEWOOD sign.',
     scenePrompt:
       'Raw late-afternoon car-meet handheld smartphone footage taken beside the dusty real vehicle rolling along a dry California dirt-and-gravel turnout with scrubby weeds and a rusty guardrail; the giant weathered white metal hillside letters clearly spelling "VINEWOOD" sit naturally on the dry brush hill in flat hazy afternoon sun.',
-    videoUrl: '/demos/presets/gta-vinewood.mp4',
+    videoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackVideoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackFilterClass: 'sepia-[0.18] saturate-[1.15] contrast-[1.06]',
     previewImage: GENERATED_MEDIA.gtavVinewood,
@@ -415,7 +467,7 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Gritty midnight clip beside scuffed guardrail & sodium-vapor fog.',
     scenePrompt:
       'Gritty midnight handheld smartphone footage tracking the real vehicle passing a scuffed, rusted white concrete mountain guardrail and weathered Japanese hairpin warning sign, with thick mountain fog illuminated by harsh yellowish-orange sodium-vapor streetlights.',
-    videoUrl: '/demos/presets/initial-d-akina.mp4',
+    videoUrl: DEMO_VIDEOS.beforeHarley,
     fallbackVideoUrl: DEMO_VIDEOS.beforeHarley,
     fallbackFilterClass: 'sepia-[0.35] contrast-[1.15] brightness-[0.9]',
     previewImage: GENERATED_MEDIA.initialDAkina,
@@ -433,7 +485,7 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Rainy-night overpass clip with wet reflections & glowing sky koi.',
     scenePrompt:
       'Raw rainy-night handheld smartphone footage taken on a wet Tokyo-style elevated highway overpass tracking the real vehicle, reflecting messy street signs and rain droplets while a massive translucent 3D holographic neon koi fish floats between distant skyscrapers in the drizzle.',
-    videoUrl: '/demos/presets/cyberpunk-nightcity.mp4',
+    videoUrl: DEMO_VIDEOS.beforeHarley,
     fallbackVideoUrl: DEMO_VIDEOS.beforeHarley,
     fallbackFilterClass: 'hue-rotate-[165deg] saturate-[1.4] contrast-[1.15]',
     previewImage: GENERATED_MEDIA.cyberpunkKoi,
@@ -450,7 +502,7 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Handheld rainy bridge clip with oil-stained puddles & neon palms behind.',
     scenePrompt:
       'Handheld night smartphone footage tracking the wet real vehicle crossing a coastal concrete suspension bridge in humid rain, with bright pink and cyan neon-lit palm trees reflecting unevenly on oil-stained rain puddles and cracked expansion joints.',
-    videoUrl: '/demos/presets/nfs-heat-miami.mp4',
+    videoUrl: DEMO_VIDEOS.beforeHarley,
     fallbackVideoUrl: DEMO_VIDEOS.beforeHarley,
     fallbackFilterClass: 'hue-rotate-[285deg] saturate-[1.35] contrast-[1.12]',
     previewImage: GENERATED_MEDIA.nfsPalmBridge,
@@ -467,7 +519,7 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Unfiltered fluorescent garage clip beside open rusted steel bank vault.',
     scenePrompt:
       'Unfiltered indoor handheld smartphone footage of the real vehicle rolling inside a raw, gritty concrete underground garage illuminated only by harsh cool-white fluorescent ceiling tubes over oil-stained floors, with massive heavy rusted circular steel bank vault doors swung open behind.',
-    videoUrl: '/demos/presets/fast-furious-vault.mp4',
+    videoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackVideoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackFilterClass: 'saturate-[0.6] contrast-[1.16] brightness-[0.92]',
     previewImage: GENERATED_MEDIA.ffVault,
@@ -485,9 +537,8 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Cold overcast hip-height clip on thick scratched ice with spiderweb cracks.',
     scenePrompt:
       'Cold overcast-day handheld smartphone footage taken at hip height beside the salt-sprayed real vehicle gliding across thick, scratched natural frozen lake ice with deep white spiderweb stress cracks directly underneath the tires and snowy mountains receding into flat gray winter cloud haze.',
-    videoUrl: '/demos/presets/arctic-ice-crack.mp4',
-    fallbackVideoUrl: DEMO_VIDEOS.beforeCabriolet,
-    fallbackFilterClass: 'saturate-[0.7] hue-rotate-[175deg] contrast-[1.08] brightness-[1.04]',
+    videoUrl: DEMO_VIDEOS.snowAfter,
+    fallbackVideoUrl: DEMO_VIDEOS.snowAfter,
     previewImage: GENERATED_MEDIA.arcticIce,
     durationSec: 6,
   },
@@ -503,7 +554,7 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Raw midday tourist clip against scuffed GP curbs & harbor yachts.',
     scenePrompt:
       'Raw midday tourist handheld smartphone footage of the real vehicle rolling past scuffed, tire-marked red-and-white street circuit curbs along Monaco harbor with metal Armco barriers, pedestrians in summer clothes, and white yachts docked under harsh unedited Mediterranean sunlight.',
-    videoUrl: '/demos/presets/monaco-f1-marina.mp4',
+    videoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackVideoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackFilterClass: 'contrast-[1.12] saturate-[1.22] brightness-[1.03]',
     previewImage: GENERATED_MEDIA.monacoF1,
@@ -521,7 +572,7 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Bleak overcast beach clip with tires in foam under blinding sky ring.',
     scenePrompt:
       'Bleak, overcast shoreline handheld smartphone footage of the real vehicle rolling through ankle-deep rippling gray ocean water and cloudy surf foam, while a colossal blindingly bright golden-ringed Gargantua black hole looms high in the hazy pale-gray sky with subtle vertical lens flare.',
-    videoUrl: '/demos/presets/interstellar-gargantua.mp4',
+    videoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackVideoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackFilterClass: 'saturate-[0.42] contrast-[1.16] brightness-[0.94]',
     previewImage: GENERATED_MEDIA.interstellarBh,
@@ -538,7 +589,7 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Dusty roadside highway clip facing an opaque brown-orange dust wall.',
     scenePrompt:
       'Dusty roadside handheld smartphone footage of the dirt-coated real vehicle driving down a cracked, sun-faded desert asphalt highway with scrubby dry brush and loose gravel, facing a massive terrifying opaque wall of brown-orange desert dust storm rolling behind jagged desert rock buttes under harsh hazy sunlight.',
-    videoUrl: '/demos/presets/madmax-sandstorm.mp4',
+    videoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackVideoUrl: DEMO_VIDEOS.beforeCabriolet,
     fallbackFilterClass: 'sepia-[0.46] saturate-[1.3] contrast-[1.15]',
     previewImage: GENERATED_MEDIA.madmaxCitadel,

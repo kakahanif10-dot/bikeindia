@@ -80,33 +80,44 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
             })}
           </div>
 
-          {/* Column 2: Center Vertical Phone Video Preview + Toggle Pill */}
+          {/* Column 2: Center Vertical Phone Video Preview with Dual-Buffer Zero-Blank Toggle */}
           <div className="flex flex-col items-center lg:col-span-5">
             <div className="w-full max-w-[340px] overflow-hidden rounded-[32px] border border-[#2d2d32] bg-[#111113] p-2 shadow-[0_28px_70px_rgba(0,0,0,0.85)]">
-              <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[24px] bg-black">
-                <LoopingVideo
-                  src={
-                    viewMode === 'after'
-                      ? activeItem.afterVideoUrl
-                      : activeItem.beforeVideoUrl
-                  }
-                  fallbackSrc={
-                    viewMode === 'after'
-                      ? activeItem.afterFallbackUrl
-                      : activeItem.beforeFallbackUrl
-                  }
-                  fallbackFilterClass={
-                    viewMode === 'after' ? activeItem.afterFallbackFilterClass : ''
-                  }
-                  ariaLabel={`${activeItem.title} ${viewMode === 'after' ? 'swapped' : 'original'} preview`}
-                  className="h-full w-full object-cover"
-                />
+              <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[24px] bg-[#0b0b0d]">
+                {/* Both Original and NextWallStreet stay mounted for instant 0ms crossfade */}
+                <div
+                  className={`absolute inset-0 transition-opacity duration-200 will-change-[opacity] ${
+                    viewMode === 'before' ? 'z-10 opacity-100' : 'z-0 opacity-0 pointer-events-none'
+                  }`}
+                >
+                  <LoopingVideo
+                    src={activeItem.beforeVideoUrl}
+                    fallbackSrc={activeItem.beforeFallbackUrl}
+                    active={viewMode === 'before'}
+                    ariaLabel={`${activeItem.title} original preview`}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div
+                  className={`absolute inset-0 transition-opacity duration-200 will-change-[opacity] ${
+                    viewMode === 'after' ? 'z-10 opacity-100' : 'z-0 opacity-0 pointer-events-none'
+                  }`}
+                >
+                  <LoopingVideo
+                    src={activeItem.afterVideoUrl}
+                    fallbackSrc={activeItem.afterFallbackUrl}
+                    fallbackFilterClass={activeItem.afterFallbackFilterClass}
+                    active={viewMode === 'after'}
+                    ariaLabel={`${activeItem.title} swapped preview`}
+                    className="h-full w-full object-cover"
+                  />
+                </div>
 
                 {/* Original vs NextWallStreet Toggle Pill */}
                 <div
                   role="group"
                   aria-label="Compare original and swapped video"
-                  className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/15 bg-black/80 p-1 backdrop-blur-md"
+                  className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/15 bg-black/80 p-1 backdrop-blur-md"
                 >
                   <button
                     type="button"
@@ -149,7 +160,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
             {/* Mini Looping Before / After Video Thumbnails */}
             <div className="mt-5 grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <div className="relative aspect-[9/14] overflow-hidden rounded-xl border border-[#222224] bg-black">
+                <div className="relative aspect-[9/14] overflow-hidden rounded-xl border border-[#222224] bg-[#0b0b0d]">
                   <LoopingVideo
                     src={activeItem.beforeVideoUrl}
                     fallbackSrc={activeItem.beforeFallbackUrl}
@@ -160,7 +171,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                 <p className="text-[11px] font-mono text-zinc-400">Raw input clip</p>
               </div>
               <div className="space-y-1.5">
-                <div className="relative aspect-[9/14] overflow-hidden rounded-xl border border-[#C8FF00]/50 bg-black">
+                <div className="relative aspect-[9/14] overflow-hidden rounded-xl border border-[#C8FF00]/50 bg-[#0b0b0d]">
                   <LoopingVideo
                     src={activeItem.afterVideoUrl}
                     fallbackSrc={activeItem.afterFallbackUrl}
