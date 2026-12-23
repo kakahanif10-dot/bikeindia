@@ -37,70 +37,70 @@ const PLACES_TO_RIDE: PlaceToRideItem[] = [
     id: 'sunset-beach',
     title: 'Sunset beach',
     subtitle: 'Ride here',
-    image: '/assets/aistudio/image_ad833ecc.png',
+    image: '/assets/hd/place-sunset-beach.jpg',
     recipeId: 'sunset-beach-wheelie',
   },
   {
     id: 'salt-flats',
     title: 'Salt flats',
     subtitle: 'Ride here',
-    image: '/assets/aistudio/image_ef99b65c.png',
+    image: '/assets/hd/place-salt-flats.jpg',
     recipeId: 'sunset-beach-wheelie',
   },
   {
     id: 'moon-surface',
     title: 'Moon surface',
     subtitle: 'Ride here',
-    image: '/assets/aistudio/image_78b1af41.png',
+    image: '/assets/hd/place-moon-surface.jpg',
     recipeId: 'sunset-beach-wheelie',
   },
   {
     id: 'frozen-lake',
     title: 'Frozen lake',
     subtitle: 'Ride here',
-    image: '/assets/aistudio/image_df58b42c.png',
+    image: '/assets/hd/place-frozen-lake.jpg',
     recipeId: 'fall-overlook',
   },
   {
     id: 'music-festival',
     title: 'Music festival',
     subtitle: 'Ride here',
-    image: '/assets/aistudio/image_5398329a.png',
+    image: '/assets/hd/place-music-festival.jpg',
     recipeId: 'truck-night-garage',
   },
   {
     id: 'rocky-desert',
     title: 'Rocky desert',
     subtitle: 'Ride here',
-    image: '/assets/aistudio/image_b6de4257.png',
+    image: '/assets/hd/place-rocky-desert.jpg',
     recipeId: 'sunset-beach-wheelie',
   },
   {
     id: 'fall-landscape',
     title: 'Fall landscape',
     subtitle: 'Ride here',
-    image: '/assets/aistudio/image_271b369d.png',
+    image: '/assets/hd/place-fall-landscape.jpg',
     recipeId: 'fall-overlook',
   },
   {
     id: 'blocky-biome',
     title: 'Blocky biome',
     subtitle: 'Ride here',
-    image: '/assets/aistudio/image_6c2be367.png',
+    image: '/assets/hd/place-blocky-biome.jpg',
     recipeId: 'fall-overlook',
   },
   {
     id: 'battle-island',
     title: 'Battle island',
     subtitle: 'Ride here',
-    image: '/assets/aistudio/image_6b9206a9.png',
+    image: '/assets/hd/place-battle-island.jpg',
     recipeId: 'fall-overlook',
   },
   {
     id: 'car-garage',
     title: 'Car garage',
     subtitle: 'Ride here',
-    image: '/assets/aistudio/image_3d3e9040.png',
+    image: '/assets/hd/place-car-garage-hd.jpg',
     recipeId: 'truck-night-garage',
     vehicleType: 'car',
   },
@@ -171,7 +171,7 @@ function PlacesToRideRow({
       {/* Horizontal Carousel Track — Clean Portrait Image Cards matching reference */}
       <div
         ref={trackRef}
-        className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 no-scrollbar"
+        className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 touch-scroll-x no-scrollbar sm:gap-4"
       >
         {PLACES_TO_RIDE.map((place) => {
           const isActive = activePlaceId === place.id;
@@ -180,7 +180,7 @@ function PlacesToRideRow({
               key={place.id}
               type="button"
               onClick={() => handleSelectPlace(place)}
-              className="group w-[205px] shrink-0 snap-start text-left focus:outline-none cursor-pointer sm:w-[228px] lg:w-[240px]"
+              className="group w-[62vw] max-w-[232px] shrink-0 snap-start text-left focus:outline-none cursor-pointer sm:w-[228px] sm:max-w-none lg:w-[240px]"
             >
               <div
                 className={`relative aspect-[9/14] w-full overflow-hidden rounded-[14px] bg-[#111113] transition-all duration-200 ${
@@ -193,7 +193,7 @@ function PlacesToRideRow({
                   src={place.image}
                   alt={place.title}
                   loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                  className="h-full w-full object-cover media-hdr transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                 />
               </div>
               <div className="mt-3">
@@ -232,7 +232,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     id: 'sunset-with-sun',
     title: 'Sunset with Sun',
     kind: 'Light',
-    image: '/assets/aistudio/image_7a3a100c.png',
+    image: '/assets/hd/lw-sunset-sun.jpg',
     lookId: 'sunset',
     icon: 'sun',
   },
@@ -240,7 +240,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     id: 'night',
     title: 'Night',
     kind: 'Light',
-    image: '/assets/aistudio/image_722ce6ae.png',
+    image: '/assets/hd/lw-night.jpg',
     lookId: 'night',
     icon: 'moon',
   },
@@ -248,7 +248,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     id: 'snow',
     title: 'Snow',
     kind: 'Weather',
-    image: '/assets/aistudio/image_188abe1e.png',
+    image: '/assets/hd/lw-snow.jpg',
     lookId: 'snow',
     icon: 'snow',
   },
@@ -256,7 +256,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     id: 'fog',
     title: 'Fog',
     kind: 'Weather',
-    image: '/assets/aistudio/image_128e312a.png',
+    image: '/assets/hd/lw-fog.jpg',
     lookId: 'snow',
     icon: 'fog',
   },
@@ -264,7 +264,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     id: 'moonlit',
     title: 'Moonlit',
     kind: 'Light',
-    image: '/assets/aistudio/image_b8cfbe45.png',
+    image: '/assets/hd/lw-moonlit.jpg',
     lookId: 'night',
     icon: 'moon',
   },
@@ -272,7 +272,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     id: 'lightning-storm',
     title: 'Lightning Storm',
     kind: 'Weather',
-    image: '/assets/aistudio/image_ef78c38e.png',
+    image: '/assets/hd/lw-lightning-storm.jpg',
     lookId: 'storm',
     icon: 'lightning',
   },
@@ -280,7 +280,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     id: 'golden-hour',
     title: 'Golden Hour',
     kind: 'Light',
-    image: '/assets/aistudio/image_84836cb3.png',
+    image: '/assets/hd/lw-golden-hour.jpg',
     lookId: 'sunset',
     icon: 'sun',
   },
@@ -288,7 +288,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     id: 'rain',
     title: 'Rain',
     kind: 'Weather',
-    image: '/assets/aistudio/image_df1c49f8.png',
+    image: '/assets/hd/lw-rain.jpg',
     lookId: 'storm',
     icon: 'rain',
   },
@@ -296,7 +296,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     id: 'blue-hour',
     title: 'Blue Hour',
     kind: 'Light',
-    image: '/assets/aistudio/image_321f8138.png',
+    image: '/assets/hd/lw-blue-hour.jpg',
     lookId: 'night',
     icon: 'horizon-up',
   },
@@ -304,7 +304,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     id: 'fall',
     title: 'Fall',
     kind: 'Weather',
-    image: '/assets/aistudio/image_0932c2d1.png',
+    image: '/assets/hd/lw-fall.jpg',
     lookId: 'sunset',
     icon: 'leaf',
   },
@@ -312,7 +312,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     id: 'bright-noon',
     title: 'Bright Noon',
     kind: 'Light',
-    image: '/assets/aistudio/image_2103b337.png',
+    image: '/assets/hd/lw-bright-noon.jpg',
     lookId: 'sunset',
     icon: 'sun',
   },
@@ -320,7 +320,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     id: 'overcast',
     title: 'Overcast',
     kind: 'Weather',
-    image: '/assets/aistudio/image_29ef58a0.png',
+    image: '/assets/hd/lw-overcast.jpg',
     lookId: 'storm',
     icon: 'cloud',
   },
@@ -328,7 +328,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     id: 'sunrise',
     title: 'Sunrise',
     kind: 'Light',
-    image: '/assets/aistudio/image_f21c17fb.png',
+    image: '/assets/hd/lw-sunrise.jpg',
     lookId: 'sunset',
     icon: 'horizon-up',
   },
@@ -336,7 +336,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     id: 'sunset-glow',
     title: 'Sunset Glow',
     kind: 'Light',
-    image: '/assets/aistudio/image_e6487db7.png',
+    image: '/assets/hd/lw-sunset-glow.jpg',
     lookId: 'sunset',
     icon: 'horizon-down',
   },
@@ -438,7 +438,7 @@ function LightAndWeatherRow({
       {/* Horizontal Carousel Track — Light & Weather Portrait Cards matching reference */}
       <div
         ref={trackRef}
-        className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 no-scrollbar"
+        className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 touch-scroll-x no-scrollbar sm:gap-4"
       >
         {LIGHT_AND_WEATHER_ITEMS.map((item) => {
           const isSelected =
@@ -451,7 +451,7 @@ function LightAndWeatherRow({
               type="button"
               onClick={() => handleSelectItem(item)}
               aria-pressed={isSelected}
-              className="group w-[205px] shrink-0 snap-start text-left focus:outline-none cursor-pointer sm:w-[228px] lg:w-[240px]"
+              className="group w-[62vw] max-w-[232px] shrink-0 snap-start text-left focus:outline-none cursor-pointer sm:w-[228px] sm:max-w-none lg:w-[240px]"
             >
               <div
                 className={`relative aspect-[9/14] w-full overflow-hidden rounded-[14px] bg-[#111113] transition-all duration-200 ${
@@ -464,7 +464,7 @@ function LightAndWeatherRow({
                   src={item.image}
                   alt={item.title}
                   loading="lazy"
-                  className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                  className="h-full w-full object-cover media-hdr transition-transform duration-500 ease-out group-hover:scale-[1.04]"
                 />
                 {/* Bottom-left translucent circular icon badge matching reference */}
                 <span
@@ -509,7 +509,7 @@ export function PresetCarousels({
   return (
     <section
       id="scenes"
-      className="mx-auto max-w-[1400px] space-y-16 px-4 py-16 sm:px-6 lg:px-8 lg:py-24"
+      className="mx-auto max-w-[1400px] space-y-12 px-4 py-12 sm:space-y-16 sm:px-6 sm:py-16 lg:px-8 lg:py-24"
     >
       <PlacesToRideRow onSelectRecipe={onSelectRecipe} />
 

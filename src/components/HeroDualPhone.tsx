@@ -167,8 +167,8 @@ export function HeroDualPhone({
   }, [activeSlide.cardValue, activeSlide.word, cardText, headlineText, phase]);
 
   return (
-    <section className="relative overflow-hidden border-b border-[#222224] bg-[#050505] pb-12 pt-10 sm:pb-14 sm:pt-14 lg:pb-16 lg:pt-16">
-      <div className="mx-auto grid max-w-[1400px] grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
+    <section className="relative overflow-hidden border-b border-[#222224] bg-[#050505] pb-10 pt-8 sm:pb-14 sm:pt-14 lg:pb-16 lg:pt-16">
+      <div className="mx-auto grid max-w-[1400px] grid-cols-1 items-center gap-8 px-4 sm:gap-12 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
         {/* Left Column: Metallic Chrome Headline + Synced Lime Typewriter + CTAs */}
         <motion.div
           initial={{ opacity: 0, y: 14 }}
@@ -176,7 +176,7 @@ export function HeroDualPhone({
           transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
           className="lg:col-span-6"
         >
-          <h1 className="text-[clamp(2.2rem,4.1vw,3.9rem)] font-bold uppercase leading-[1.06] tracking-[0.04em]">
+          <h1 className="text-[clamp(1.62rem,7.2vw,2.6rem)] font-bold uppercase leading-[1.06] tracking-[0.03em] sm:text-[clamp(2.2rem,4.1vw,3.9rem)] sm:tracking-[0.04em]">
             <span
               style={{ fontFamily: '"Michroma", var(--font-display)' }}
               className="block font-normal text-chrome whitespace-nowrap"
@@ -197,12 +197,12 @@ export function HeroDualPhone({
             add a car chase.
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center gap-3.5">
+          <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-3.5">
             <div className="rotating-beam-btn-ring inline-flex rounded-[8px] p-[2px] shadow-[0_0_32px_rgba(200,255,0,0.36),0_10px_30px_rgba(200,255,0,0.22)]">
               <button
                 type="button"
                 onClick={onUploadClick}
-                className="inline-flex items-center justify-center gap-2 rounded-[6px] bg-[#C8FF00] px-6 py-3.5 text-sm font-extrabold uppercase tracking-wide text-[#050505] shadow-[inset_0_1px_0_rgba(255,255,255,0.72)] hover:bg-[#d8ff40] transition-colors whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 rounded-[6px] bg-[#C8FF00] px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-[#050505] shadow-[inset_0_1px_0_rgba(255,255,255,0.72)] hover:bg-[#d8ff40] transition-colors whitespace-nowrap cursor-pointer sm:px-6 sm:py-3.5 sm:text-sm"
               >
                 <span>{activeSlide.ctaLabel}</span>
                 <ArrowRight className="h-4 w-4 stroke-[2.6]" aria-hidden="true" />
@@ -212,7 +212,7 @@ export function HeroDualPhone({
             <button
               type="button"
               onClick={onSeeExamples}
-              className="inline-flex items-center justify-center rounded-md border border-[#303034] bg-[#111113] px-6 py-3.5 text-sm font-semibold uppercase tracking-wide text-zinc-100 hover:border-white/50 hover:text-white transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center justify-center rounded-md border border-[#303034] bg-[#111113] px-5 py-3 text-xs font-semibold uppercase tracking-wide text-zinc-100 hover:border-white/50 hover:text-white transition-colors whitespace-nowrap cursor-pointer sm:px-6 sm:py-3.5 sm:text-sm"
             >
               See Examples
             </button>
@@ -223,12 +223,12 @@ export function HeroDualPhone({
         <div className="lg:col-span-6">
           <div className="relative mx-auto grid max-w-[460px] grid-cols-2 items-center gap-3.5 sm:max-w-[500px] sm:gap-5 lg:ml-auto lg:mr-0 lg:max-w-[520px]">
             {/* Phone 1: Original Raw Clip */}
-            <div className="relative overflow-hidden rounded-[44px] border border-white/15 bg-[#2a2a2e]/90 p-[6px] shadow-[0_32px_90px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.22)] sm:rounded-[50px] sm:p-[7px]">
-              <div className="relative aspect-[9/19.2] w-full overflow-hidden rounded-[38px] bg-[#0b0b0e] sm:rounded-[43px]">
+            <div className="relative overflow-hidden rounded-[32px] border border-white/15 bg-[#2a2a2e]/90 p-[5px] shadow-[0_32px_90px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.22)] sm:rounded-[50px] sm:p-[7px]">
+              <div className="relative aspect-[9/19.2] w-full overflow-hidden rounded-[27px] bg-[#0b0b0e] sm:rounded-[43px]">
                 {/* Authentic iPhone Dynamic Island */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-1/2 top-3 z-30 h-[20px] w-[68px] -translate-x-1/2 rounded-full bg-black sm:top-3.5 sm:h-[25px] sm:w-[86px]"
+                  className="pointer-events-none absolute left-1/2 top-2.5 z-30 h-[16px] w-[54px] -translate-x-1/2 rounded-full bg-black sm:top-3.5 sm:h-[25px] sm:w-[86px]"
                 />
 
                 {/* Active + next slide kept mounted for seamless zero-gap transitions */}
@@ -257,16 +257,16 @@ export function HeroDualPhone({
 
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-28 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
 
-                <span className="pointer-events-none absolute left-3 top-11 z-20 rounded-full bg-black/65 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md sm:left-3.5 sm:top-13">
+                <span className="pointer-events-none absolute left-2.5 top-8 z-20 rounded-full bg-black/65 px-2.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-md sm:left-3.5 sm:top-13 sm:px-3 sm:py-1 sm:text-[11px]">
                   Your clip
                 </span>
 
                 {/* Floating bottom card matching reference screenshot */}
-                <div className="pointer-events-none absolute bottom-3.5 left-3 right-3 z-20 rounded-[20px] border border-white/10 bg-black/78 px-3.5 py-3 backdrop-blur-md sm:bottom-4 sm:left-3.5 sm:right-3.5 sm:rounded-[22px] sm:px-4 sm:py-3.5">
-                  <p className="text-[10px] font-medium text-zinc-400 sm:text-[11px]">
+                <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 z-20 rounded-[16px] border border-white/10 bg-black/78 px-2.5 py-2 backdrop-blur-md sm:bottom-4 sm:left-3.5 sm:right-3.5 sm:rounded-[22px] sm:px-4 sm:py-3.5">
+                  <p className="text-[9.5px] font-medium text-zinc-400 sm:text-[11px]">
                     {activeSlide.cardLabel}
                   </p>
-                  <p className="mt-0.5 flex min-h-[1.35em] items-center truncate text-xs font-bold text-white sm:text-[15px]">
+                  <p className="mt-0.5 flex min-h-[1.35em] items-center truncate text-[11px] font-bold text-white sm:text-[15px]">
                     <span>{cardText}</span>
                     {phase !== 'holding' && (
                       <span
@@ -282,18 +282,18 @@ export function HeroDualPhone({
             {/* Center Electric Lime Arrow Connector */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-1/2 z-40 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[3px] border-[#050505] bg-[#C8FF00] text-[#050505] shadow-[0_0_32px_rgba(200,255,0,0.52)] sm:h-13 sm:w-13"
+              className="pointer-events-none absolute left-1/2 top-1/2 z-40 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[3px] border-[#050505] bg-[#C8FF00] text-[#050505] shadow-[0_0_32px_rgba(200,255,0,0.52)] sm:h-13 sm:w-13"
             >
-              <ArrowRight className="h-5 w-5 stroke-[2.7]" />
+              <ArrowRight className="h-4 w-4 stroke-[2.7] sm:h-5 sm:w-5" />
             </div>
 
             {/* Phone 2: NextWallStreet Swapped Clip */}
-            <div className="relative overflow-hidden rounded-[44px] border border-[#C8FF00]/55 bg-[#3c4d0f]/85 p-[6px] shadow-[0_0_52px_rgba(200,255,0,0.18),0_32px_90px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(200,255,0,0.35)] sm:rounded-[50px] sm:p-[7px]">
-              <div className="relative aspect-[9/19.2] w-full overflow-hidden rounded-[38px] bg-[#0b0b0e] sm:rounded-[43px]">
+            <div className="relative overflow-hidden rounded-[32px] border border-[#C8FF00]/55 bg-[#3c4d0f]/85 p-[5px] shadow-[0_0_52px_rgba(200,255,0,0.18),0_32px_90px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(200,255,0,0.35)] sm:rounded-[50px] sm:p-[7px]">
+              <div className="relative aspect-[9/19.2] w-full overflow-hidden rounded-[27px] bg-[#0b0b0e] sm:rounded-[43px]">
                 {/* Authentic iPhone Dynamic Island */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-1/2 top-3 z-30 h-[20px] w-[68px] -translate-x-1/2 rounded-full bg-black sm:top-3.5 sm:h-[25px] sm:w-[86px]"
+                  className="pointer-events-none absolute left-1/2 top-2.5 z-30 h-[16px] w-[54px] -translate-x-1/2 rounded-full bg-black sm:top-3.5 sm:h-[25px] sm:w-[86px]"
                 />
 
                 {HERO_SLIDES.map((slide, idx) => {
@@ -319,7 +319,7 @@ export function HeroDualPhone({
                   );
                 })}
 
-                <span className="pointer-events-none absolute left-3 top-11 z-20 rounded-full bg-[#C8FF00] px-3 py-1 text-[11px] font-bold text-[#050505] sm:left-3.5 sm:top-13">
+                <span className="pointer-events-none absolute left-2.5 top-8 z-20 rounded-full bg-[#C8FF00] px-2.5 py-0.5 text-[10px] font-bold text-[#050505] sm:left-3.5 sm:top-13 sm:px-3 sm:py-1 sm:text-[11px]">
                   NextWallStreet
                 </span>
               </div>

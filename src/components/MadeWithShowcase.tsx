@@ -15,28 +15,28 @@ const OVERLOOK_LOOKS: LookVariant[] = [
   {
     id: 'sunset',
     label: 'Sunset',
-    image: '/assets/aistudio/sunset_sun__1__80df47c6.jpg',
+    image: '/assets/hd/light-sunset-hd.jpg',
     swatchClass: 'from-[#f4a261] via-[#c85a17] to-[#2e1508]',
     glowStyle: 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(200,98,28,0.46) 0%, rgba(72,30,12,0.18) 52%, transparent 78%)',
   },
   {
     id: 'snow',
     label: 'Snow',
-    image: '/assets/aistudio/snow__1__76b44363.jpg',
+    image: '/assets/hd/look-snow-hd.jpg',
     swatchClass: 'from-[#e2f1ff] via-[#7ba6cc] to-[#23384d]',
     glowStyle: 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(125,180,225,0.34) 0%, rgba(35,58,82,0.18) 52%, transparent 78%)',
   },
   {
     id: 'storm',
     label: 'Storm',
-    image: '/assets/aistudio/lightning_storm_4fd645f2.jpg',
+    image: '/assets/hd/look-storm-hd.jpg',
     swatchClass: 'from-[#94a3b8] via-[#475569] to-[#0f172a]',
     glowStyle: 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(100,116,139,0.38) 0%, rgba(15,23,42,0.22) 52%, transparent 78%)',
   },
   {
     id: 'night',
     label: 'Night',
-    image: '/assets/aistudio/night__2__ae4c0b1f.jpg',
+    image: '/assets/hd/look-night-hd.jpg',
     swatchClass: 'from-[#334155] via-[#1e293b] to-[#05070b]',
     glowStyle: 'radial-gradient(ellipse 68% 62% at 50% 42%, rgba(56,74,104,0.34) 0%, rgba(8,12,20,0.24) 52%, transparent 78%)',
   },
@@ -80,12 +80,12 @@ const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
     presetId: 'sunset-beach-wheelie',
     promptNote: 'None. Just the clip and one pick.',
     ctaFootnote: 'Opens the editor with Sunset Beach picked',
-    thumbImage: '/demos/posters/sunset-after.jpg',
+    thumbImage: '/assets/hd/ride-after-hd.jpg',
     clipDurationLabel: '17 seconds',
-    inputCard1Image: '/demos/posters/sunset-before.jpg',
+    inputCard1Image: '/assets/hd/ride-before-hd.jpg',
     inputCard2Title: 'Place',
     inputCard2Caption: 'Sunset Beach',
-    inputCard2Image: '/assets/aistudio/image_a801e554.png',
+    inputCard2Image: '/assets/hd/place-sunset-beach-ref-hd.jpg',
     inputCard2Type: 'image',
     mediaType: 'video',
     beforeVideoUrl: '/assets/aistudio/ride-before_e605d2ea.mp4',
@@ -104,12 +104,12 @@ const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
     presetId: 'beach-cruiser-pursuit',
     promptNote: 'None. Just the clip and one pick.',
     ctaFootnote: 'Opens the editor with the Beach Cruiser picked',
-    thumbImage: '/demos/posters/police-chase.jpg',
+    thumbImage: '/assets/hd/police-chase-hd.jpg',
     clipDurationLabel: '5 seconds',
-    inputCard1Image: '/demos/posters/sunset-before.jpg',
+    inputCard1Image: '/assets/hd/ride-before-hd.jpg',
     inputCard2Title: 'Chase car',
     inputCard2Caption: 'Beach Cruiser',
-    inputCard2Image: '/assets/aistudio/image_10e87926.png',
+    inputCard2Image: '/assets/hd/chase-suv-hd.jpg',
     inputCard2Type: 'image',
     mediaType: 'video',
     beforeVideoUrl: '/assets/aistudio/ride-before_e605d2ea.mp4',
@@ -128,12 +128,12 @@ const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
     presetId: 'rider-turned-raider',
     promptNote: 'None. Just the clip and one pick.',
     ctaFootnote: 'Opens the editor with Raider picked',
-    thumbImage: '/demos/posters/character-after.jpg',
+    thumbImage: '/assets/hd/character-after-hd.jpg',
     clipDurationLabel: '13 seconds',
-    inputCard1Image: '/assets/aistudio/image_365da13d.png',
+    inputCard1Image: '/assets/hd/character-before-hd.jpg',
     inputCard2Title: 'Character',
     inputCard2Caption: 'Raider',
-    inputCard2Image: '/assets/aistudio/image_8e377184.png',
+    inputCard2Image: '/assets/hd/character-raider-hd.jpg',
     inputCard2Type: 'image',
     mediaType: 'video',
     beforeVideoUrl: '/assets/aistudio/character-before_ca27fdd9.mp4',
@@ -152,12 +152,12 @@ const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
     presetId: 'fall-overlook',
     promptNote: 'None. Just the clip and one pick.',
     ctaFootnote: 'Opens the editor with Fall Landscape picked',
-    thumbImage: '/assets/aistudio/image_6b1d891b.png',
+    thumbImage: '/assets/hd/fall-after-hd.jpg',
     clipDurationLabel: '15 seconds',
-    inputCard1Image: '/assets/aistudio/image_128e312a.png',
+    inputCard1Image: '/assets/hd/light-before-hd.jpg',
     inputCard2Title: 'Place',
     inputCard2Caption: 'Fall Landscape',
-    inputCard2Image: '/assets/aistudio/image_6b1d891b.png',
+    inputCard2Image: '/assets/hd/place-fall-landscape.jpg',
     inputCard2Type: 'image',
     mediaType: 'video',
     beforeVideoUrl: '/assets/aistudio/fall-after_63b492c8.mp4',
@@ -176,12 +176,12 @@ const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
     presetId: 'truck-night-garage',
     promptNote: 'None. Just the clip and one pick.',
     ctaFootnote: 'Opens the editor with Car Garage picked',
-    thumbImage: '/assets/aistudio/image_3d3e9040.png',
+    thumbImage: '/assets/hd/place-car-garage-hd.jpg',
     clipDurationLabel: '11 seconds',
     inputCard1Video: '/assets/aistudio/car-before_a58c2119.mp4',
     inputCard2Title: 'Place',
     inputCard2Caption: 'Car Garage',
-    inputCard2Image: '/assets/aistudio/image_3d3e9040.png',
+    inputCard2Image: '/assets/hd/place-car-garage-hd.jpg',
     inputCard2Type: 'image',
     mediaType: 'video',
     beforeVideoUrl: '/assets/aistudio/car-before_a58c2119.mp4',
@@ -200,9 +200,9 @@ const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
     presetId: 'white-bike-to-red-bike',
     promptNote: 'None. Just the clip and one pick.',
     ctaFootnote: 'Opens the editor',
-    thumbImage: '/demos/posters/bike-after.jpg',
+    thumbImage: '/assets/hd/bike-after-hd.jpg',
     clipDurationLabel: '10 seconds',
-    inputCard1Image: '/assets/aistudio/image_23cd66cd.png',
+    inputCard1Image: '/assets/hd/bike-before-hd.jpg',
     inputCard2Title: 'New bike',
     inputCard2Caption: 'Photos of the new bike',
     inputCard2Type: 'camera',
@@ -223,14 +223,14 @@ const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
     presetId: 'one-overlook-four-looks',
     promptNote: 'None. Pick a look and a strength.',
     ctaFootnote: 'Opens the editor with Sunset picked',
-    thumbImage: '/assets/aistudio/sunset_sun__1__80df47c6.jpg',
+    thumbImage: '/assets/hd/light-sunset-hd.jpg',
     clipDurationLabel: 'First frame',
-    inputCard1Image: '/assets/aistudio/image_128e312a.png',
+    inputCard1Image: '/assets/hd/light-before-hd.jpg',
     inputCard2Title: 'Look',
     inputCard2Caption: 'Sunset',
     inputCard2Type: 'look-swatch',
     mediaType: 'image-looks',
-    beforeImageUrl: '/assets/aistudio/image_128e312a.png',
+    beforeImageUrl: '/assets/hd/light-before-hd.jpg',
     glowStyle: OVERLOOK_LOOKS[0].glowStyle,
   },
 ];
@@ -310,7 +310,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
   return (
     <section
       id="showcase"
-      className="border-y border-[#222224] bg-[#050505] py-16 sm:py-20 lg:py-24"
+      className="border-y border-[#222224] bg-[#050505] py-12 sm:py-20 lg:py-24"
     >
       <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
         <div className="mb-8">
@@ -336,7 +336,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
             <p className="mb-3 px-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
               Made with NextWallStreet
             </p>
-            <div className="flex flex-row gap-2 overflow-x-auto pb-1 no-scrollbar lg:flex-col lg:gap-1.5 lg:overflow-visible lg:pb-0">
+            <div className="flex flex-row gap-2 overflow-x-auto pb-1 snap-x snap-mandatory touch-scroll-x no-scrollbar lg:flex-col lg:gap-1.5 lg:overflow-visible lg:pb-0">
               {SHOWCASE_ENTRIES.map((entry, idx) => {
                 const isActive = idx === activeIndex;
                 return (
@@ -345,7 +345,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                     type="button"
                     onClick={() => handleSelectEntry(idx)}
                     aria-pressed={isActive}
-                    className={`group flex shrink-0 items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-all cursor-pointer lg:w-full ${
+                    className={`group flex shrink-0 snap-start items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-all cursor-pointer lg:w-full ${
                       isActive
                         ? 'bg-[#19191c] ring-1 ring-white/15'
                         : 'hover:bg-white/[0.04]'
@@ -356,7 +356,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                         src={entry.thumbImage}
                         alt={entry.title}
                         loading="lazy"
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-cover media-hdr"
                       />
                     </div>
                     <div className="min-w-0 pr-1">
@@ -378,7 +378,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
           </aside>
 
           {/* Column 2: Center Floating Preview Stage with Dynamic Ambient Glow */}
-          <div className="relative flex min-h-[500px] items-center justify-center overflow-hidden bg-[#050505] px-4 py-10 sm:min-h-[560px] lg:min-h-[600px]">
+          <div className="relative flex min-h-[440px] items-center justify-center overflow-hidden bg-[#050505] px-4 py-8 sm:min-h-[560px] sm:py-10 lg:min-h-[600px]">
             {/* Ambient radial glow tinted to the active build / look */}
             <div
               aria-hidden="true"
@@ -393,7 +393,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
             />
 
             {/* Floating Rounded Preview Card */}
-            <div className="relative z-10 w-full max-w-[290px] overflow-hidden rounded-[22px] bg-[#0b0b0d] shadow-[0_28px_70px_rgba(0,0,0,0.88)] ring-1 ring-white/12 sm:max-w-[310px]">
+            <div className="relative z-10 w-full max-w-[min(78vw,280px)] overflow-hidden rounded-[22px] bg-[#0b0b0d] shadow-[0_28px_70px_rgba(0,0,0,0.88)] ring-1 ring-white/12 sm:max-w-[310px]">
               <div className="relative aspect-[9/16] w-full overflow-hidden bg-[#0b0b0d]">
                 {isLooksEntry ? (
                   <>
@@ -402,7 +402,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                       alt="Original overlook bike"
                       loading="eager"
                       decoding="sync"
-                      className={`absolute inset-0 h-full w-full object-cover ${
+                      className={`absolute inset-0 h-full w-full object-cover media-hdr ${
                         isManualLooks ? 'transition-opacity duration-500' : ''
                       } ${
                         viewMode === 'before' ? 'z-10 opacity-100' : 'z-0 opacity-0'
@@ -415,7 +415,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                         alt={`${look.label} overlook result`}
                         loading="eager"
                         decoding="sync"
-                        className={`absolute inset-0 h-full w-full object-cover ${
+                        className={`absolute inset-0 h-full w-full object-cover media-hdr ${
                           isManualLooks ? 'transition-opacity duration-500' : ''
                         } ${
                           viewMode === 'after' && idx === activeLookIndex
@@ -572,7 +572,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                         src={activeEntry.inputCard1Image}
                         alt="Their clip thumbnail"
                         loading="lazy"
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-cover media-hdr"
                       />
                     )}
                   </div>
@@ -598,7 +598,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                         src={activeEntry.inputCard2Image}
                         alt={activeEntry.inputCard2Caption}
                         loading="lazy"
-                        className="h-full w-full object-cover"
+                        className="h-full w-full object-cover media-hdr"
                       />
                     )}
                   </div>

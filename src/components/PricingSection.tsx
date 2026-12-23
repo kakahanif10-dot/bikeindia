@@ -166,7 +166,7 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
       {/* HOW IT WORKS — 3 Visual Steps */}
       <section
         id="how-it-works"
-        className="mx-auto max-w-[1400px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24"
+        className="mx-auto max-w-[1400px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-24"
       >
         <div className="max-w-2xl">
           <h2
@@ -241,7 +241,7 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
                             src={option.image}
                             alt={option.alt}
                             loading="lazy"
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            className="h-full w-full object-cover media-hdr transition-transform duration-300 group-hover:scale-105"
                           />
                           {isSelected && (
                             <span

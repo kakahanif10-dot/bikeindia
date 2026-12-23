@@ -168,6 +168,29 @@
   transform-origin: center;
 }
 
+/* Crisp HDR-calibrated clarity for real photos and looping videos */
+.media-hdr {
+  filter: contrast(1.04) saturate(1.07);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translateZ(0);
+}
+
+/* Smooth momentum touch scrolling for horizontal carousels on mobile */
+.touch-scroll-x {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+/* Eliminate mobile tap flash and 300ms delay for native-feeling ergonomics */
+@media (pointer: coarse) {
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scan-beam-vertical,
   .shimmer-border-lime,

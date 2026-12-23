@@ -9,7 +9,7 @@ interface ToolCardsRowProps {
 
 export function ToolCardsRow({ onOpenTool }: ToolCardsRowProps) {
   return (
-    <section id="tools" className="mx-auto max-w-[1400px] px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+    <section id="tools" className="mx-auto max-w-[1400px] px-4 py-12 sm:px-6 sm:py-14 lg:px-8 lg:py-20">
       <div>
         <h2
           style={{ fontFamily: '"Michroma", var(--font-display)' }}
@@ -23,7 +23,7 @@ export function ToolCardsRow({ onOpenTool }: ToolCardsRowProps) {
       </div>
 
       {/* Exact 6-card NextWallStreet horizontal tool row */}
-      <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:grid-cols-3 sm:gap-4 lg:grid-cols-6">
         {TOOL_CARDS.map((tool) => (
           <button
             key={tool.id}
