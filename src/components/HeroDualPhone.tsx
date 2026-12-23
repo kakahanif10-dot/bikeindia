@@ -177,25 +177,25 @@ export function HeroDualPhone({
           transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
           className="lg:col-span-6"
         >
-          <h1 className="text-[clamp(1.62rem,7.2vw,2.6rem)] font-bold uppercase leading-[1.06] tracking-[0.03em] sm:text-[clamp(2.2rem,4.1vw,3.9rem)] sm:tracking-[0.04em]">
-            <span className="block whitespace-nowrap">
+          <h1 className="font-bold uppercase leading-[1.04] tracking-[0.03em] sm:tracking-[0.04em]">
+            <span className="block whitespace-nowrap text-[clamp(2.4rem,12vw,3.9rem)] sm:text-[clamp(3.3rem,6.4vw,5.4rem)]">
               <ChromeText
                 text={activeSlide.prefix}
                 chromeWeight="hero"
                 withGlint
                 stretchX={1.32}
-                stretchY={0.88}
+                stretchY={1.02}
                 letterSpacing={4.8}
                 wordSpacing={18}
                 fontSize={52}
                 viewBoxWidth={activeSlide.prefix.length > 6 ? 705 : 455}
                 viewBoxHeight={78}
                 glintX={20}
-                glintY={24}
-                glintScale={0.92}
+                glintY={21}
+                glintScale={0.96}
               />
             </span>
-            <span className="mt-1 inline-flex min-h-[1.12em] items-center whitespace-nowrap font-display font-extrabold tracking-tight">
+            <span className="mt-1 inline-flex min-h-[1.12em] items-center whitespace-nowrap font-display text-[clamp(1.62rem,7.2vw,2.6rem)] font-extrabold tracking-tight sm:text-[clamp(2.2rem,4.1vw,3.9rem)]">
               <span className="text-[#C8FF00]">{headlineText}</span>
               <span
                 aria-hidden="true"

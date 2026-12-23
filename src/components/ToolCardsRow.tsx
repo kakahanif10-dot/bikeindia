@@ -12,21 +12,21 @@ export function ToolCardsRow({ onOpenTool }: ToolCardsRowProps) {
   return (
     <section id="tools" className="mx-auto max-w-[1400px] px-4 py-12 sm:px-6 sm:py-14 lg:px-8 lg:py-20">
       <div>
-        <h2 className="text-[22px] leading-none sm:text-[28px]">
+        <h2 className="text-[44px] leading-none sm:text-[62px] lg:text-[72px]">
           <ChromeText
             text="TOOLS"
             chromeWeight="hero"
             withGlint
             stretchX={1.32}
-            stretchY={0.88}
+            stretchY={1.02}
             letterSpacing={4.6}
             wordSpacing={14}
             fontSize={52}
             viewBoxWidth={390}
             viewBoxHeight={78}
             glintX={20}
-            glintY={24}
-            glintScale={0.78}
+            glintY={21}
+            glintScale={0.86}
           />
         </h2>
         <p className="mt-2 text-sm text-zinc-400">

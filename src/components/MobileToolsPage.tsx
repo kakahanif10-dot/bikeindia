@@ -79,21 +79,21 @@ interface MobileToolsPageProps {
 export function MobileToolsPage({ onSelectTool }: MobileToolsPageProps) {
   return (
     <section className="mx-auto max-w-[1400px] px-4 pb-12 pt-8 sm:px-6 lg:px-8">
-      <h1 className="text-[22px] leading-none sm:text-[28px]">
+      <h1 className="text-[44px] leading-none sm:text-[62px] lg:text-[72px]">
         <ChromeText
           text="TOOLS"
           chromeWeight="hero"
           withGlint
           stretchX={1.32}
-          stretchY={0.88}
+          stretchY={1.02}
           letterSpacing={4.6}
           wordSpacing={14}
           fontSize={52}
           viewBoxWidth={390}
           viewBoxHeight={78}
           glintX={20}
-          glintY={24}
-          glintScale={0.78}
+          glintY={21}
+          glintScale={0.86}
         />
       </h1>
 

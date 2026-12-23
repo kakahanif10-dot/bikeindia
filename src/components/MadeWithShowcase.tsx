@@ -315,21 +315,21 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
     >
       <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
         <div className="mb-8">
-          <h2 className="text-[18px] leading-none sm:text-[26px]">
+          <h2 className="text-[28px] leading-none sm:text-[44px] lg:text-[56px]">
             <ChromeText
               text="MADE WITH NEXTWALLSTREET"
               chromeWeight="hero"
               withGlint
               stretchX={1.24}
-              stretchY={0.88}
+              stretchY={1.02}
               letterSpacing={3.6}
               wordSpacing={16}
               fontSize={52}
               viewBoxWidth={1540}
               viewBoxHeight={78}
               glintX={20}
-              glintY={24}
-              glintScale={0.76}
+              glintY={21}
+              glintScale={0.82}
             />
           </h2>
           <p className="mt-2 text-sm text-zinc-400">

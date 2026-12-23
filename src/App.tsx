@@ -678,13 +678,13 @@ export default function App() {
         <footer className="relative z-10 border-t border-[#1c1c1f] bg-[#050505]">
           <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-10 px-4 py-14 text-xs sm:px-6 md:grid-cols-[1.6fr_1fr_1fr] lg:px-8">
             <div>
-              <span className="inline-flex text-[15px] leading-none sm:text-[17px]">
+              <span className="inline-flex text-[22px] leading-none sm:text-[28px]">
                 <ChromeText
                   text="NEXTWALLSTREET"
                   chromeWeight="nav"
                   withGlint={false}
                   stretchX={1.24}
-                  stretchY={0.85}
+                  stretchY={0.96}
                   letterSpacing={2.8}
                   wordSpacing={0}
                   fontSize={50}
@@ -899,17 +899,17 @@ export default function App() {
                 className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#222224] bg-[#0b0b0d] shadow-2xl"
               >
                 <div className="flex items-start justify-between gap-4 border-b border-[#1f1f22] px-6 py-4">
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <h2
                       id="ridefx-editor-title"
-                      className="text-[17px] leading-none sm:text-[20px]"
+                      className="text-[28px] leading-none sm:text-[42px]"
                     >
                       <ChromeText
                         text="UPLOAD YOUR CLIP"
                         chromeWeight="hero"
                         withGlint={false}
                         stretchX={1.28}
-                        stretchY={0.88}
+                        stretchY={1.02}
                         letterSpacing={4}
                         wordSpacing={16}
                         fontSize={52}

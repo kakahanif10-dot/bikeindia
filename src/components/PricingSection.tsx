@@ -177,21 +177,21 @@ export function PricingSection({
         className="mx-auto max-w-[1400px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-24"
       >
         <div className="max-w-2xl">
-          <h2 className="text-[20px] leading-none sm:text-[28px]">
+          <h2 className="text-[36px] leading-none sm:text-[54px] lg:text-[66px]">
             <ChromeText
               text="HOW IT WORKS"
               chromeWeight="hero"
               withGlint
               stretchX={1.28}
-              stretchY={0.88}
+              stretchY={1.02}
               letterSpacing={4.2}
               wordSpacing={18}
               fontSize={52}
               viewBoxWidth={840}
               viewBoxHeight={78}
               glintX={20}
-              glintY={24}
-              glintScale={0.78}
+              glintY={21}
+              glintScale={0.84}
             />
           </h2>
           <p className="mt-2 text-sm text-zinc-400">
@@ -522,14 +522,14 @@ export function PricingSection({
               <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
               <span>Pricing</span>
             </p>
-            <h1 className="mt-3 flex flex-col items-center gap-1.5 text-[28px] leading-none sm:text-[40px]">
+            <h1 className="mt-3 flex flex-col items-center gap-2 text-[46px] leading-none sm:text-[68px] lg:text-[80px]">
               <ChromeText
                 text="PICK"
                 chromeWeight="hero"
                 withGlint={false}
                 align="center"
                 stretchX={1.32}
-                stretchY={0.88}
+                stretchY={1.02}
                 letterSpacing={4.6}
                 wordSpacing={14}
                 fontSize={52}
@@ -542,7 +542,7 @@ export function PricingSection({
                 withGlint={false}
                 align="center"
                 stretchX={1.3}
-                stretchY={0.88}
+                stretchY={1.02}
                 letterSpacing={4.4}
                 wordSpacing={18}
                 fontSize={52}
@@ -556,14 +556,14 @@ export function PricingSection({
           </div>
         ) : (
           <div className="mx-auto max-w-2xl text-center">
-            <h2 className="flex justify-center text-[22px] leading-none sm:text-[30px]">
+            <h2 className="flex justify-center text-[44px] leading-none sm:text-[62px] lg:text-[72px]">
               <ChromeText
                 text="PRICING"
                 chromeWeight="hero"
                 withGlint={false}
                 align="center"
                 stretchX={1.32}
-                stretchY={0.88}
+                stretchY={1.02}
                 letterSpacing={4.6}
                 wordSpacing={14}
                 fontSize={52}
@@ -835,14 +835,14 @@ export function PricingSection({
         {/* NEED MORE CREDITS? */}
         <div className="mt-20">
           <div className="text-center">
-            <h2 className="flex justify-center text-[18px] leading-none sm:text-[26px]">
+            <h2 className="flex justify-center text-[32px] leading-none sm:text-[48px] lg:text-[58px]">
               <ChromeText
                 text="NEED MORE CREDITS?"
                 chromeWeight="hero"
                 withGlint={false}
                 align="center"
                 stretchX={1.26}
-                stretchY={0.88}
+                stretchY={1.02}
                 letterSpacing={4}
                 wordSpacing={16}
                 fontSize={52}
@@ -919,14 +919,14 @@ export function PricingSection({
         {/* FAQ */}
         {!standalonePricing && (
         <div id="faq" className="mt-20">
-          <h2 className="flex justify-center text-[20px] leading-none sm:text-[26px]">
+          <h2 className="flex justify-center text-[44px] leading-none sm:text-[60px] lg:text-[70px]">
             <ChromeText
               text="FAQ"
               chromeWeight="hero"
               withGlint={false}
               align="center"
               stretchX={1.32}
-              stretchY={0.88}
+              stretchY={1.02}
               letterSpacing={4.6}
               wordSpacing={14}
               fontSize={52}
@@ -999,7 +999,7 @@ export function PricingSection({
               <h2 className="sr-only">YOUR NEXT POST STARTS HERE.</h2>
               <div
                 aria-hidden="true"
-                className="relative w-full max-w-[1040px] select-none"
+                className="relative w-full max-w-[1220px] select-none"
               >
                 <svg
                   viewBox="0 0 1120 205"
@@ -1124,7 +1124,7 @@ export function PricingSection({
 
                   <g
                     filter="url(#nwsChromeBevel)"
-                    transform="translate(560, 0) scale(1.26, 0.9) translate(-560, 0)"
+                    transform="translate(560, 0) scale(1.28, 1.04) translate(-560, 0)"
                     style={{
                       fontFamily: '"Michroma", "Unbounded", system-ui, sans-serif',
                     }}
