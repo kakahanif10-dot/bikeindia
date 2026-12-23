@@ -222,13 +222,13 @@ export function HeroDualPhone({
         {/* Right Column: Sleek Dual iPhone Pro Mockups */}
         <div className="lg:col-span-6">
           <div className="relative mx-auto grid max-w-[460px] grid-cols-2 items-center gap-3.5 sm:max-w-[500px] sm:gap-5 lg:ml-auto lg:mr-0 lg:max-w-[520px]">
-            {/* Phone 1: Original Raw Clip */}
-            <div className="relative overflow-hidden rounded-[32px] border border-white/15 bg-[#2a2a2e]/90 p-[5px] shadow-[0_32px_90px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.22)] sm:rounded-[50px] sm:p-[7px]">
-              <div className="relative aspect-[9/19.2] w-full overflow-hidden rounded-[27px] bg-[#0b0b0e] sm:rounded-[43px]">
-                {/* Authentic iPhone Dynamic Island */}
+            {/* Phone 1: Original Raw Clip (clean rounded card on mobile, full iPhone Pro frame on sm:/lg:) */}
+            <div className="relative overflow-hidden rounded-[18px] bg-transparent p-0 sm:rounded-[50px] sm:border sm:border-white/15 sm:bg-[#2a2a2e]/90 sm:p-[7px] sm:shadow-[0_32px_90px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.22)]">
+              <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[18px] bg-[#0b0b0e] ring-1 ring-white/10 sm:aspect-[9/19.2] sm:rounded-[43px] sm:ring-0">
+                {/* Authentic iPhone Dynamic Island (sm:/lg: only) */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-1/2 top-2.5 z-30 h-[16px] w-[54px] -translate-x-1/2 rounded-full bg-black sm:top-3.5 sm:h-[25px] sm:w-[86px]"
+                  className="pointer-events-none hidden sm:block sm:absolute sm:left-1/2 sm:top-3.5 sm:z-30 sm:h-[25px] sm:w-[86px] sm:-translate-x-1/2 sm:rounded-full sm:bg-black"
                 />
 
                 {/* Active + next slide kept mounted for seamless zero-gap transitions */}
@@ -257,12 +257,13 @@ export function HeroDualPhone({
 
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-28 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
 
-                <span className="pointer-events-none absolute left-2.5 top-8 z-20 rounded-full bg-black/65 px-2.5 py-0.5 text-[10px] font-semibold text-white backdrop-blur-md sm:left-3.5 sm:top-13 sm:px-3 sm:py-1 sm:text-[11px]">
-                  Your clip
+                <span className="pointer-events-none absolute left-2.5 top-2.5 z-20 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#050505] sm:left-3.5 sm:top-13 sm:bg-black/65 sm:px-3 sm:py-1 sm:text-[11px] sm:font-semibold sm:text-white sm:backdrop-blur-md">
+                  <span className="sm:hidden">Original</span>
+                  <span className="hidden sm:inline">Your clip</span>
                 </span>
 
                 {/* Floating bottom card matching reference screenshot */}
-                <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 z-20 rounded-[16px] border border-white/10 bg-black/78 px-2.5 py-2 backdrop-blur-md sm:bottom-4 sm:left-3.5 sm:right-3.5 sm:rounded-[22px] sm:px-4 sm:py-3.5">
+                <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 z-20 rounded-[12px] border border-white/10 bg-black/78 px-2.5 py-2 backdrop-blur-md sm:bottom-4 sm:left-3.5 sm:right-3.5 sm:rounded-[22px] sm:px-4 sm:py-3.5">
                   <p className="text-[9.5px] font-medium text-zinc-400 sm:text-[11px]">
                     {activeSlide.cardLabel}
                   </p>
@@ -279,21 +280,21 @@ export function HeroDualPhone({
               </div>
             </div>
 
-            {/* Center Electric Lime Arrow Connector */}
+            {/* Center Electric Lime Arrow Connector (sm:/lg: only — clean pair on mobile) */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-1/2 z-40 flex h-9 w-9 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-[3px] border-[#050505] bg-[#C8FF00] text-[#050505] shadow-[0_0_32px_rgba(200,255,0,0.52)] sm:h-13 sm:w-13"
+              className="pointer-events-none hidden sm:flex sm:absolute sm:left-1/2 sm:top-1/2 sm:z-40 sm:h-13 sm:w-13 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:items-center sm:justify-center sm:rounded-full sm:border-[3px] sm:border-[#050505] sm:bg-[#C8FF00] sm:text-[#050505] sm:shadow-[0_0_32px_rgba(200,255,0,0.52)]"
             >
-              <ArrowRight className="h-4 w-4 stroke-[2.7] sm:h-5 sm:w-5" />
+              <ArrowRight className="h-5 w-5 stroke-[2.7]" />
             </div>
 
             {/* Phone 2: NextWallStreet Swapped Clip */}
-            <div className="relative overflow-hidden rounded-[32px] border border-[#C8FF00]/55 bg-[#3c4d0f]/85 p-[5px] shadow-[0_0_52px_rgba(200,255,0,0.18),0_32px_90px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(200,255,0,0.35)] sm:rounded-[50px] sm:p-[7px]">
-              <div className="relative aspect-[9/19.2] w-full overflow-hidden rounded-[27px] bg-[#0b0b0e] sm:rounded-[43px]">
-                {/* Authentic iPhone Dynamic Island */}
+            <div className="relative overflow-hidden rounded-[18px] bg-transparent p-0 sm:rounded-[50px] sm:border sm:border-[#C8FF00]/55 sm:bg-[#3c4d0f]/85 sm:p-[7px] sm:shadow-[0_0_52px_rgba(200,255,0,0.18),0_32px_90px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(200,255,0,0.35)]">
+              <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[18px] bg-[#0b0b0e] ring-1 ring-white/10 sm:aspect-[9/19.2] sm:rounded-[43px] sm:ring-0">
+                {/* Authentic iPhone Dynamic Island (sm:/lg: only) */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-1/2 top-2.5 z-30 h-[16px] w-[54px] -translate-x-1/2 rounded-full bg-black sm:top-3.5 sm:h-[25px] sm:w-[86px]"
+                  className="pointer-events-none hidden sm:block sm:absolute sm:left-1/2 sm:top-3.5 sm:z-30 sm:h-[25px] sm:w-[86px] sm:-translate-x-1/2 sm:rounded-full sm:bg-black"
                 />
 
                 {HERO_SLIDES.map((slide, idx) => {
@@ -319,7 +320,7 @@ export function HeroDualPhone({
                   );
                 })}
 
-                <span className="pointer-events-none absolute left-2.5 top-8 z-20 rounded-full bg-[#C8FF00] px-2.5 py-0.5 text-[10px] font-bold text-[#050505] sm:left-3.5 sm:top-13 sm:px-3 sm:py-1 sm:text-[11px]">
+                <span className="pointer-events-none absolute left-2.5 top-2.5 z-20 rounded-full bg-black/70 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-md sm:left-3.5 sm:top-13 sm:bg-[#C8FF00] sm:px-3 sm:py-1 sm:text-[11px] sm:text-[#050505]">
                   NextWallStreet
                 </span>
               </div>
@@ -328,8 +329,8 @@ export function HeroDualPhone({
         </div>
       </div>
 
-      {/* Centered subtle bottom anchor matching reference */}
-      <div className="mt-10 flex justify-center">
+      {/* Centered subtle bottom anchor matching reference (sm:/lg: only) */}
+      <div className="mt-10 hidden justify-center sm:flex">
         <button
           type="button"
           onClick={onSeeTools || onSeeExamples}

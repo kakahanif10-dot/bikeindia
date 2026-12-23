@@ -6,6 +6,8 @@ import { HeroDualPhone } from './components/HeroDualPhone';
 import { KineticBackground } from './components/KineticBackground';
 import { LoopingVideo } from './components/LoopingVideo';
 import { MadeWithShowcase } from './components/MadeWithShowcase';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import { MobileToolsPage } from './components/MobileToolsPage';
 import { OrderView } from './components/OrderView';
 import {
   PresetCarousels,
@@ -608,10 +610,12 @@ export default function App() {
 
   const orderRouteMatch = path.match(/^\/order\/([a-zA-Z0-9_-]+)$/);
   const isAdminRoute = path === '/admin' || path === '/studio';
+  const isToolsRoute = path === '/tools';
+  const isPricingRoute = path === '/pricing';
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-screen bg-[#050505] text-[#f5f5f7]">
+      <div className="relative min-h-screen bg-[#050505] pb-[72px] text-[#f5f5f7] md:pb-0">
         <KineticBackground />
 
         <TopNav
@@ -626,6 +630,23 @@ export default function App() {
           <AdminStudio onNavigate={navigate} />
         ) : orderRouteMatch ? (
           <OrderView orderId={orderRouteMatch[1]} onNavigate={navigate} />
+        ) : isToolsRoute ? (
+          <main className="relative z-10">
+            <MobileToolsPage
+              onSelectTool={({ recipeId, vehicleType: vt, lookId }) => {
+                selectRecipe(recipeId, { vehicleType: vt, lookId });
+                setEditorOpen(true);
+              }}
+            />
+          </main>
+        ) : isPricingRoute ? (
+          <main className="relative z-10">
+            <PricingSection
+              standalonePricing
+              onSelectPlan={handleOpenPlan}
+              onStartCreating={() => setEditorOpen(true)}
+            />
+          </main>
         ) : (
           <main className="relative z-10">
             {/* 1. Hero Section */}
@@ -837,6 +858,12 @@ export default function App() {
             </div>
           </div>
         </footer>
+
+        <MobileBottomNav
+          activePath={path}
+          onNavigate={navigate}
+          onOpenLogin={() => handleOpenPlan('enthusiast')}
+        />
 
         {/* Editor Modal (opened by CTAs, keeps landing page 100% faithful to NextWallStreet layout) */}
         <AnimatePresence>

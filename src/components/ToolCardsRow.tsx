@@ -51,7 +51,7 @@ export function ToolCardsRow({ onOpenTool }: ToolCardsRowProps) {
                 <h3 className="font-display text-xs font-extrabold uppercase leading-tight tracking-tight text-white sm:text-[13px]">
                   {tool.title}
                 </h3>
-                <p className="mt-1 line-clamp-2 text-[11px] leading-snug text-zinc-300">
+                <p className="mt-1 hidden line-clamp-2 text-[11px] leading-snug text-zinc-300 sm:block">
                   {tool.subtitle}
                 </p>
               </div>

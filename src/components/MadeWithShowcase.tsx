@@ -325,18 +325,18 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
           </p>
         </div>
 
-        {/* Unified 3-Column Rounded Showcase Container */}
+        {/* Unified 3-Column Rounded Showcase Container on Desktop; exact recorder stack on Mobile */}
         <div
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
-          className="overflow-hidden rounded-[22px] border border-[#222224] bg-[#09090b] shadow-[0_28px_80px_rgba(0,0,0,0.85)] lg:grid lg:grid-cols-[265px_1fr_345px]"
+          className="flex flex-col lg:grid lg:grid-cols-[265px_1fr_345px] lg:overflow-hidden lg:rounded-[22px] lg:border lg:border-[#222224] lg:bg-[#09090b] lg:shadow-[0_28px_80px_rgba(0,0,0,0.85)]"
         >
-          {/* Column 1: Build Selector List */}
-          <aside className="border-b border-[#1f1f22] bg-[#0b0b0d] p-3 lg:border-b-0 lg:border-r lg:p-4">
-            <p className="mb-3 px-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+          {/* Column 1: Build Selector List (below preview on mobile, left sidebar on lg:) */}
+          <aside className="order-2 mt-4 lg:order-1 lg:mt-0 lg:border-r lg:border-[#1f1f22] lg:bg-[#0b0b0d] lg:p-4">
+            <p className="mb-3 hidden px-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500 lg:block">
               Made with NextWallStreet
             </p>
-            <div className="flex flex-row gap-2 overflow-x-auto pb-1 snap-x snap-mandatory touch-scroll-x no-scrollbar lg:flex-col lg:gap-1.5 lg:overflow-visible lg:pb-0">
+            <div className="flex flex-row gap-2.5 overflow-x-auto pb-1 snap-x snap-mandatory touch-scroll-x no-scrollbar lg:flex-col lg:gap-1.5 lg:overflow-visible lg:pb-0">
               {SHOWCASE_ENTRIES.map((entry, idx) => {
                 const isActive = idx === activeIndex;
                 return (
@@ -345,10 +345,10 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                     type="button"
                     onClick={() => handleSelectEntry(idx)}
                     aria-pressed={isActive}
-                    className={`group flex shrink-0 snap-start items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-all cursor-pointer lg:w-full ${
+                    className={`group flex w-[62vw] max-w-[235px] shrink-0 snap-start items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-all cursor-pointer lg:w-full lg:max-w-none ${
                       isActive
-                        ? 'bg-[#19191c] ring-1 ring-white/15'
-                        : 'hover:bg-white/[0.04]'
+                        ? 'bg-[#19191c] ring-1 ring-white/20 lg:ring-white/15'
+                        : 'bg-[#0b0b0d] ring-1 ring-[#1e1e22] hover:bg-white/[0.04] lg:bg-transparent lg:ring-0'
                     }`}
                   >
                     <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-[#141416] ring-1 ring-white/10">
@@ -377,8 +377,8 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
             </div>
           </aside>
 
-          {/* Column 2: Center Floating Preview Stage with Dynamic Ambient Glow */}
-          <div className="relative flex min-h-[440px] items-center justify-center overflow-hidden bg-[#050505] px-4 py-8 sm:min-h-[560px] sm:py-10 lg:min-h-[600px]">
+          {/* Column 2: Center Floating Preview Stage (FIRST on mobile, center on lg:) */}
+          <div className="order-1 relative flex min-h-[420px] items-center justify-center overflow-hidden rounded-[22px] bg-[#050505] px-4 py-5 sm:min-h-[560px] sm:py-10 lg:order-2 lg:min-h-[600px] lg:rounded-none">
             {/* Ambient radial glow tinted to the active build / look */}
             <div
               aria-hidden="true"
@@ -536,8 +536,8 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
             </div>
           </div>
 
-          {/* Column 3: "HOW IT WAS MADE" Inspector Panel */}
-          <div className="flex flex-col justify-between border-t border-[#1f1f22] bg-[#0b0b0d] p-5 sm:p-6 lg:border-l lg:border-t-0">
+          {/* Column 3: "HOW IT WAS MADE" Inspector Panel (third on mobile, right column on lg:) */}
+          <div className="order-3 flex flex-col justify-between pt-6 lg:border-l lg:border-[#1f1f22] lg:bg-[#0b0b0d] lg:p-6">
             <div>
               <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
                 How it was made

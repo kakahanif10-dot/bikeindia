@@ -8,6 +8,8 @@ import desertTwilightCta from '../assets/images/desert_twilight_cta_179800132338
 interface PricingSectionProps {
   onSelectPlan: (planId: PlanId) => void;
   onStartCreating: () => void;
+  /** When true, renders the dedicated /pricing view matching the mobile recording (00:47–00:54) */
+  standalonePricing?: boolean;
 }
 
 const HOW_IT_WORKS_OPTIONS = [
@@ -154,7 +156,11 @@ const RIDEFX_FAQS = [
   },
 ];
 
-export function PricingSection({ onSelectPlan, onStartCreating }: PricingSectionProps) {
+export function PricingSection({
+  onSelectPlan,
+  onStartCreating,
+  standalonePricing = false,
+}: PricingSectionProps) {
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
   const [selectedChangeId, setSelectedChangeId] = useState<string>(HOW_IT_WORKS_OPTIONS[0].id);
 
@@ -162,8 +168,9 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
   void PRICING_PLANS;
 
   return (
-    <div className="border-t border-[#1c1c1f] bg-[#050505]">
+    <div className={`${standalonePricing ? '' : 'border-t border-[#1c1c1f] '}bg-[#050505]`}>
       {/* HOW IT WORKS — 3 Visual Steps */}
+      {!standalonePricing && (
       <section
         id="how-it-works"
         className="mx-auto max-w-[1400px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-24"
@@ -180,7 +187,172 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
           </p>
         </div>
 
-        <div className="relative mt-14">
+        {/* Mobile-only vertical numbered timeline matching the recording (00:14–00:19) */}
+        <div className="relative mt-10 md:hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute bottom-10 left-[17px] top-4 w-px bg-[#2a2a2e]"
+          />
+
+          <div className="space-y-10">
+            {/* Step 1 */}
+            <div className="relative flex items-start gap-4">
+              <span
+                aria-hidden="true"
+                className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#3a3a3e] bg-[#0b0b0d] font-mono text-xs font-bold text-white"
+              >
+                1
+              </span>
+              <div className="min-w-0 flex-1 text-left">
+                <div className="relative w-full max-w-[215px] overflow-hidden rounded-[22px] border border-[#2a2a2e] bg-[#0b0b0e] shadow-[0_18px_46px_rgba(0,0,0,0.8)]">
+                  <div className="relative aspect-[9/16] w-full overflow-hidden">
+                    <LoopingVideo
+                      src="/assets/aistudio/ride-before__1__e605d2ea.mp4"
+                      fallbackSrc="/demos/fast/sunset-before.mp4"
+                      ariaLabel="Original raw clip"
+                      className="h-full w-full object-cover"
+                    />
+                    <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-full border border-white/10 bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+                      Your clip
+                    </span>
+                  </div>
+                </div>
+                <span className="mt-4 block font-mono text-[10.5px] font-semibold uppercase tracking-widest text-[#C8FF00]">
+                  Step 1
+                </span>
+                <h3 className="mt-1 font-display text-lg font-bold text-white">
+                  Add your clip
+                </h3>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-400">
+                  A 4–30 second phone video of your bike or vehicle. Parked, riding or driving.
+                </p>
+              </div>
+            </div>
+
+            {/* Step 2 */}
+            <div className="relative flex items-start gap-4">
+              <span
+                aria-hidden="true"
+                className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#3a3a3e] bg-[#0b0b0d] font-mono text-xs font-bold text-white"
+              >
+                2
+              </span>
+              <div className="min-w-0 flex-1 text-left">
+                <div className="flex w-full max-w-[235px] flex-col justify-between rounded-[22px] border border-[#222224] bg-[#111113] p-3.5 text-left shadow-[0_18px_46px_rgba(0,0,0,0.8)]">
+                  <p className="text-xs font-semibold text-zinc-100">Pick a change</p>
+
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    {HOW_IT_WORKS_OPTIONS.map((option) => {
+                      const isSelected = selectedChangeId === option.id;
+                      return (
+                        <button
+                          key={`mobile-${option.id}`}
+                          type="button"
+                          onClick={() => setSelectedChangeId(option.id)}
+                          aria-pressed={isSelected}
+                          className="group text-left focus:outline-none cursor-pointer"
+                        >
+                          <div
+                            className={`relative aspect-[4/5] w-full overflow-hidden rounded-xl border transition-all ${
+                              isSelected
+                                ? 'border-[#C8FF00] ring-1 ring-[#C8FF00]/60 shadow-[0_0_16px_rgba(200,255,0,0.18)]'
+                                : 'border-[#2a2a2e]'
+                            }`}
+                          >
+                            <img
+                              src={option.image}
+                              alt={option.alt}
+                              loading="lazy"
+                              className="h-full w-full object-cover media-hdr"
+                            />
+                            {isSelected && (
+                              <span
+                                aria-hidden="true"
+                                className="absolute right-1.5 top-1.5 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#C8FF00] text-[#050505] shadow"
+                              >
+                                <Check className="h-3 w-3 stroke-[3]" />
+                              </span>
+                            )}
+                          </div>
+                          <span
+                            className={`mt-1 block text-[10.5px] font-semibold ${
+                              isSelected ? 'text-[#C8FF00]' : 'text-zinc-300'
+                            }`}
+                          >
+                            {option.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={onStartCreating}
+                    className="mt-3.5 w-full rounded-lg bg-[#C8FF00] py-2.5 text-center text-[11px] font-extrabold uppercase tracking-wider text-[#050505] transition-colors hover:bg-[#d8ff40] cursor-pointer"
+                  >
+                    Make it
+                  </button>
+                </div>
+
+                <span className="mt-4 block font-mono text-[10.5px] font-semibold uppercase tracking-widest text-[#C8FF00]">
+                  Step 2
+                </span>
+                <h3 className="mt-1 font-display text-lg font-bold text-white">
+                  Pick what to change
+                </h3>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-400">
+                  A new place, a new bike, a new rider, or the light and weather. No prompt needed.
+                </p>
+              </div>
+            </div>
+
+            {/* Step 3 */}
+            <div className="relative flex items-start gap-4">
+              <span
+                aria-hidden="true"
+                className="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#3a3a3e] bg-[#0b0b0d] font-mono text-xs font-bold text-white"
+              >
+                3
+              </span>
+              <div className="min-w-0 flex-1 text-left">
+                <div className="relative w-full max-w-[215px] overflow-hidden rounded-[22px] border border-[#C8FF00]/65 bg-[#0b0b0e] shadow-[0_0_32px_rgba(200,255,0,0.16),0_18px_46px_rgba(0,0,0,0.8)]">
+                  <div className="relative aspect-[9/16] w-full overflow-hidden">
+                    <LoopingVideo
+                      src="/assets/aistudio/ride-after__1__5eb770c8.mp4"
+                      fallbackSrc="/demos/fast/sunset-after.mp4"
+                      ariaLabel="NextWallStreet result video"
+                      className="h-full w-full object-cover"
+                    />
+                    <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-full bg-[#C8FF00] px-2.5 py-1 text-[11px] font-bold text-[#050505]">
+                      NextWallStreet
+                    </span>
+                    <a
+                      href="/assets/aistudio/ride-after__1__5eb770c8.mp4"
+                      download="nextwallstreet-result.mp4"
+                      className="absolute bottom-3 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-[11px] font-bold text-[#050505] shadow-[0_8px_24px_rgba(0,0,0,0.5)] transition-colors hover:bg-[#C8FF00] whitespace-nowrap"
+                    >
+                      <Download className="h-3.5 w-3.5 stroke-[2.4]" aria-hidden="true" />
+                      <span>Download</span>
+                    </a>
+                  </div>
+                </div>
+                <span className="mt-4 block font-mono text-[10.5px] font-semibold uppercase tracking-widest text-[#C8FF00]">
+                  Step 3
+                </span>
+                <h3 className="mt-1 font-display text-lg font-bold text-white">
+                  Get your video
+                </h3>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-400">
+                  Usually ready in 5–15 minutes. We email you when it&apos;s done. Download it and post.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Desktop 3-column horizontal timeline (md+ / Windows — 100% unchanged) */}
+        <div className="relative mt-14 hidden md:block">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute left-[16%] right-[16%] top-[198px] hidden h-px bg-gradient-to-r from-[#C8FF00]/70 via-[#C8FF00]/55 to-[#C8FF00]/70 md:block lg:top-[214px]"
@@ -321,23 +493,48 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
           </div>
         </div>
       </section>
+      )}
 
       {/* PRICING — Exact 3 NextWallStreet Plans + Holiday Special Banner */}
       <section
         id="pricing"
-        className="mx-auto max-w-[1260px] border-t border-[#1c1c1f] px-4 py-16 sm:px-6 lg:px-8 lg:py-24"
+        className={`mx-auto max-w-[1260px] px-4 sm:px-6 lg:px-8 ${
+          standalonePricing
+            ? 'pb-16 pt-10 lg:pb-24 lg:pt-16'
+            : 'border-t border-[#1c1c1f] py-12 sm:py-16 lg:py-24'
+        }`}
       >
-        <div className="mx-auto max-w-2xl text-center">
-          <h2
-            style={{ fontFamily: '"Michroma", var(--font-display)' }}
-            className="text-xl font-normal uppercase tracking-[0.06em] text-chrome sm:text-[28px]"
-          >
-            PRICING
-          </h2>
-          <p className="mt-2.5 text-sm text-zinc-400">
-            Plans from $12/month. Cancel any time.
-          </p>
-        </div>
+        {standalonePricing ? (
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="inline-flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
+              <span>Pricing</span>
+            </p>
+            <h1
+              style={{ fontFamily: '"Michroma", var(--font-display)' }}
+              className="mt-3 text-2xl font-normal uppercase leading-tight tracking-[0.05em] text-chrome sm:text-4xl"
+            >
+              PICK
+              <br />
+              YOUR PLAN.
+            </h1>
+            <p className="mx-auto mt-4 max-w-md text-[13px] leading-relaxed text-zinc-400 sm:text-sm">
+              Every plan includes every tool: Background Swap, Bike Swap, Character Swap, Lighting &amp; Weather, Car Chase and the Image Generator. Longer videos use more credits, and failed renders are refunded automatically.
+            </p>
+          </div>
+        ) : (
+          <div className="mx-auto max-w-2xl text-center">
+            <h2
+              style={{ fontFamily: '"Michroma", var(--font-display)' }}
+              className="text-xl font-normal uppercase tracking-[0.06em] text-chrome sm:text-[28px]"
+            >
+              PRICING
+            </h2>
+            <p className="mt-2.5 text-sm text-zinc-400">
+              Plans from $12/month. Cancel any time.
+            </p>
+          </div>
+        )}
 
         {/* Holiday Special Banner */}
         <div className="mx-auto mt-8 flex max-w-[920px] flex-wrap items-center justify-center gap-3 rounded-xl border border-[#C8FF00]/25 bg-[#0e1107] px-5 py-3 text-center text-xs sm:text-[13px]">
@@ -670,6 +867,7 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
         </div>
 
         {/* FAQ */}
+        {!standalonePricing && (
         <div id="faq" className="mt-20">
           <h2
             style={{ fontFamily: '"Michroma", var(--font-display)' }}
@@ -714,9 +912,11 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
             </a>
           </p>
         </div>
+        )}
       </section>
 
       {/* Bottom Cinematic CTA Banner */}
+      {!standalonePricing && (
       <section className="mx-auto max-w-[1400px] px-4 pb-16 pt-4 sm:px-6 lg:px-8 lg:pb-24">
         <div className="rotating-beam-card-ring relative rounded-[18px] p-[1.5px] shadow-[0_24px_80px_rgba(0,0,0,0.92)]">
           <div className="relative overflow-hidden rounded-[16.5px] bg-[#0a1324]">
@@ -902,6 +1102,7 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
           </div>
         </div>
       </section>
+      )}
     </div>
   );
 }

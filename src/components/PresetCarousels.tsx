@@ -148,7 +148,7 @@ function PlacesToRideRow({
           </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2.5">
+        <div className="hidden shrink-0 items-center gap-2.5 sm:flex">
           <button
             type="button"
             onClick={() => scrollByCards('prev')}
@@ -415,7 +415,7 @@ function LightAndWeatherRow({
           </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2.5">
+        <div className="hidden shrink-0 items-center gap-2.5 sm:flex">
           <button
             type="button"
             onClick={() => scrollByCards('prev')}
