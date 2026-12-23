@@ -315,17 +315,17 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
     >
       <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
         <div className="mb-8">
-          <h2 className="text-[28px] leading-none sm:text-[44px] lg:text-[56px]">
+          <h2 className="pr-1 text-[24px] leading-none sm:text-[42px] lg:text-[54px]">
             <ChromeText
               text="MADE WITH NEXTWALLSTREET"
               chromeWeight="hero"
               withGlint
-              stretchX={1.24}
+              stretchX={1.18}
               stretchY={1.02}
-              letterSpacing={3.6}
-              wordSpacing={16}
+              letterSpacing={2.8}
+              wordSpacing={14}
               fontSize={52}
-              viewBoxWidth={1540}
+              viewBoxWidth={1840}
               viewBoxHeight={78}
               glintX={20}
               glintY={21}

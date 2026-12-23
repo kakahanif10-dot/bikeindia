@@ -9,6 +9,7 @@ import { LoopingVideo } from './components/LoopingVideo';
 import { MadeWithShowcase } from './components/MadeWithShowcase';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { MobileToolsPage } from './components/MobileToolsPage';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { OrderView } from './components/OrderView';
 import {
   PresetCarousels,
@@ -904,6 +905,8 @@ export default function App() {
           onNavigate={navigate}
           onOpenLogin={() => handleOpenPlan('enthusiast')}
         />
+
+        <OfflineIndicator />
 
         {/* Editor Modal (opened by CTAs, keeps landing page 100% faithful to NextWallStreet layout) */}
         <AnimatePresence>

@@ -1,5 +1,6 @@
 import { ChevronDown, Zap } from 'lucide-react';
 import { ChromeText } from './ChromeText';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface TopNavProps {
   credits: number;
@@ -29,7 +30,7 @@ export function TopNav({
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#1c1c1f] bg-[#050505]/92 backdrop-blur-xl">
-      <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-3 px-3 sm:h-16 sm:gap-6 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-2 px-3 sm:h-16 sm:gap-6 sm:px-6 lg:px-8">
         {/* Left: Brand Wordmark + Nav Links */}
         <div className="flex items-center gap-8 min-w-0">
           <a
@@ -38,7 +39,7 @@ export function TopNav({
               e.preventDefault();
               onNavigate('/');
             }}
-            className="inline-flex min-w-0 items-center whitespace-nowrap text-[16px] sm:shrink-0 sm:text-[23px] lg:text-[26px]"
+            className="inline-flex min-w-0 items-center whitespace-nowrap text-[13px] min-[400px]:text-[15px] sm:shrink-0 sm:text-[23px] lg:text-[26px]"
           >
             <ChromeText
               text="NEXTWALLSTREET"
@@ -106,21 +107,23 @@ export function TopNav({
           </nav>
         </div>
 
-        {/* Right: Auth Actions (plus live credit badge when active) */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          {credits > 0 && (
-            <button
-              type="button"
-              onClick={onOpenSignUp}
-              title="Active credit balance"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#222224] bg-[#111113] px-3 py-1.5 font-mono text-[11px] font-medium text-zinc-200 hover:border-[#C8FF00]/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
-            >
-              <Zap className="h-3 w-3 text-[#C8FF00]" aria-hidden="true" />
-              <span>
-                {credits} {credits === 1 ? 'Credit' : 'Credits'}
-              </span>
-            </button>
-          )}
+        {/* Right: Credit Balance + Install App (PWA) + Auth Actions */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <PWAInstallButton />
+
+          <button
+            type="button"
+            onClick={onOpenSignUp}
+            title="Active credit balance"
+            aria-label={`${credits} ${credits === 1 ? 'Credit' : 'Credits'}`}
+            className="inline-flex items-center gap-1 rounded-full border border-[#222224] bg-[#111113] px-2 py-1.5 font-mono text-[10px] font-medium text-zinc-200 hover:border-[#C8FF00]/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums sm:gap-1.5 sm:px-3 sm:text-[11px]"
+          >
+            <Zap className="h-3 w-3 text-[#C8FF00]" aria-hidden="true" />
+            <span className="sm:hidden">{credits} Cr</span>
+            <span className="hidden sm:inline">
+              {credits} {credits === 1 ? 'Credit' : 'Credits'}
+            </span>
+          </button>
 
           <button
             type="button"
@@ -133,7 +136,7 @@ export function TopNav({
           <button
             type="button"
             onClick={onOpenSignUp}
-            className="btn-lime-glow inline-flex items-center justify-center rounded-[8px] px-3.5 py-2 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#050505] transition-all whitespace-nowrap shrink-0 cursor-pointer sm:px-4 sm:py-2 sm:text-[11px]"
+            className="btn-lime-glow inline-flex items-center justify-center rounded-[8px] px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.06em] text-[#050505] transition-all whitespace-nowrap shrink-0 cursor-pointer sm:px-4 sm:py-2 sm:text-[11px]"
           >
             Sign Up
           </button>
