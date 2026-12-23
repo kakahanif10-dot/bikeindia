@@ -348,7 +348,7 @@ export default function App() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Requested-With': 'RideFX',
+          'X-Requested-With': 'NextWallStreet',
           'X-Session-Id': activeSessionId,
           'X-Idempotency-Key': idempotencyKeyRef.current,
         },
@@ -500,7 +500,7 @@ export default function App() {
             {/* 2. TOOLS */}
             <ToolCardsRow onOpenTool={handleOpenTool} />
 
-            {/* 3. MADE WITH RIDEFX */}
+            {/* 3. MADE WITH NEXTWALLSTREET */}
             <MadeWithShowcase onMakeThis={handleMakeThis} />
 
             {/* 4. PLACES TO RIDE & LIGHT AND WEATHER */}
@@ -514,7 +514,7 @@ export default function App() {
           </main>
         )}
 
-        {/* Exact 3-Column RideFX Footer */}
+        {/* Exact 3-Column NextWallStreet Footer */}
         <footer className="relative z-10 border-t border-[#1c1c1f] bg-[#050505]">
           <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-10 px-4 py-14 text-xs sm:px-6 md:grid-cols-[1.6fr_1fr_1fr] lg:px-8">
             <div>
@@ -522,7 +522,7 @@ export default function App() {
                 style={{ fontFamily: '"Michroma", var(--font-display)' }}
                 className="text-base font-normal uppercase tracking-[0.12em] text-chrome"
               >
-                RIDEFX
+                NEXTWALLSTREET
               </span>
               <p className="mt-3 max-w-xs text-[12px] leading-relaxed text-zinc-500">
                 AI video tools built for vehicle and bike creators.
@@ -640,7 +640,7 @@ export default function App() {
                 </li>
                 <li>
                   <a
-                    href="mailto:ridefx546@gmail.com"
+                    href="mailto:support@nextwallstreet.com"
                     className="hover:text-white transition-colors"
                   >
                     Contact
@@ -680,11 +680,11 @@ export default function App() {
           <div className="border-t border-[#18181b]">
             <div className="mx-auto max-w-[1400px] px-4 py-6 text-[11px] text-zinc-500 sm:px-6 lg:px-8">
               <div className="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
-                <span>© 2026 RideFX. All rights reserved.</span>
+                <span>© 2026 NextWallStreet. All rights reserved.</span>
                 <span>Made for riders.</span>
               </div>
               <p className="mt-2 text-[10.5px] text-zinc-600">
-                RideFX uses AI to make videos and pictures. Results may vary, and we
+                NextWallStreet uses AI to make videos and pictures. Results may vary, and we
                 can&apos;t guarantee a perfect result every time. Failed renders are
                 refunded automatically. See our{' '}
                 <button
@@ -700,7 +700,7 @@ export default function App() {
           </div>
         </footer>
 
-        {/* Editor Modal (opened by CTAs, keeps landing page 100% faithful to RideFX layout) */}
+        {/* Editor Modal (opened by CTAs, keeps landing page 100% faithful to NextWallStreet layout) */}
         <AnimatePresence>
           {editorOpen && (
             <div

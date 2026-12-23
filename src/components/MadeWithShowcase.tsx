@@ -318,7 +318,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
             style={{ fontFamily: '"Michroma", var(--font-display)' }}
             className="text-xl font-normal uppercase tracking-[0.06em] text-chrome sm:text-[26px]"
           >
-            Made with RideFX
+            Made with NextWallStreet
           </h2>
           <p className="mt-2 text-sm text-zinc-400">
             Pick one to see the clip, what went in, and make your own.
@@ -334,7 +334,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
           {/* Column 1: Build Selector List */}
           <aside className="border-b border-[#1f1f22] bg-[#0b0b0d] p-3 lg:border-b-0 lg:border-r lg:p-4">
             <p className="mb-3 px-2 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-              Made with RideFX
+              Made with NextWallStreet
             </p>
             <div className="flex flex-row gap-2 overflow-x-auto pb-1 no-scrollbar lg:flex-col lg:gap-1.5 lg:overflow-visible lg:pb-0">
               {SHOWCASE_ENTRIES.map((entry, idx) => {
@@ -462,14 +462,14 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                         fallbackSrc={activeEntry.afterFallbackUrl}
                         active={viewMode === 'after'}
                         priority
-                        ariaLabel={`${activeEntry.title} RideFX result`}
+                        ariaLabel={`${activeEntry.title} NextWallStreet result`}
                         className="h-full w-full object-cover"
                       />
                     </div>
                   </>
                 )}
 
-                {/* Top-center Original / RideFX Pill Toggle */}
+                {/* Top-center Original / NextWallStreet Pill Toggle */}
                 <div
                   role="group"
                   aria-label="Compare original and swapped preview"
@@ -497,7 +497,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                         : 'text-white/85 hover:text-white'
                     }`}
                   >
-                    RideFX
+                    NextWallStreet
                   </button>
                 </div>
 

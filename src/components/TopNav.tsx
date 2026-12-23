@@ -40,7 +40,7 @@ export function TopNav({
             style={{ fontFamily: '"Michroma", var(--font-display)' }}
             className="text-base font-normal uppercase tracking-[0.12em] text-chrome whitespace-nowrap shrink-0 sm:text-lg"
           >
-            RIDEFX
+            NEXTWALLSTREET
           </a>
 
           <nav

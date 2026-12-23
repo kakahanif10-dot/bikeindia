@@ -22,7 +22,7 @@ export function ToolCardsRow({ onOpenTool }: ToolCardsRowProps) {
         </p>
       </div>
 
-      {/* Exact 6-card RideFX horizontal tool row */}
+      {/* Exact 6-card NextWallStreet horizontal tool row */}
       <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         {TOOL_CARDS.map((tool) => (
           <button

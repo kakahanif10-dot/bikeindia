@@ -291,15 +291,15 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
                   <LoopingVideo
                     src="/assets/aistudio/ride-after__1__5eb770c8.mp4"
                     fallbackSrc="/demos/fast/sunset-after.mp4"
-                    ariaLabel="RideFX result video"
+                    ariaLabel="NextWallStreet result video"
                     className="h-full w-full object-cover"
                   />
                   <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-full bg-[#C8FF00] px-2.5 py-1 text-[11px] font-bold text-[#050505]">
-                    RideFX
+                    NextWallStreet
                   </span>
                   <a
                     href="/assets/aistudio/ride-after__1__5eb770c8.mp4"
-                    download="ridefx-result.mp4"
+                    download="nextwallstreet-result.mp4"
                     className="absolute bottom-3.5 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-[11px] font-bold text-[#050505] shadow-[0_8px_24px_rgba(0,0,0,0.5)] transition-colors hover:bg-[#C8FF00] whitespace-nowrap"
                   >
                     <Download className="h-3.5 w-3.5 stroke-[2.4]" aria-hidden="true" />
@@ -322,7 +322,7 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
         </div>
       </section>
 
-      {/* PRICING — Exact 3 RideFX Plans + Holiday Special Banner */}
+      {/* PRICING — Exact 3 NextWallStreet Plans + Holiday Special Banner */}
       <section
         id="pricing"
         className="mx-auto max-w-[1260px] border-t border-[#1c1c1f] px-4 py-16 sm:px-6 lg:px-8 lg:py-24"
@@ -707,10 +707,10 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
           <p className="mt-6 text-center text-xs text-zinc-500">
             More questions? Email{' '}
             <a
-              href="mailto:ridefx546@gmail.com"
+              href="mailto:support@nextwallstreet.com"
               className="text-zinc-300 underline decoration-zinc-600 underline-offset-2 hover:text-white"
             >
-              ridefx546@gmail.com
+              support@nextwallstreet.com
             </a>
           </p>
         </div>

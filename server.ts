@@ -108,7 +108,7 @@ function getHeaderSessionId(req: Request): string | null {
 
 function isSameOriginOrCustomHeader(req: Request): boolean {
   const requestedWith = req.headers['x-requested-with'];
-  if (requestedWith === 'RideFX' || requestedWith === 'NextWallStreet') return true;
+  if (requestedWith === 'NextWallStreet') return true;
   const origin = req.headers.origin;
   const host = req.headers['x-forwarded-host'] || req.headers.host;
   if (!origin || !host) return false;
@@ -752,7 +752,7 @@ async function startServer() {
       : undefined;
 
     if (!matchedRecipe && !legacyPreset) {
-      res.status(400).json({ error: 'Selected RideFX recipe does not exist.' });
+      res.status(400).json({ error: 'Selected NextWallStreet recipe does not exist.' });
       return;
     }
 
@@ -1285,20 +1285,20 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`RideFX server listening on http://localhost:${PORT}`);
+    console.log(`NextWallStreet server listening on http://localhost:${PORT}`);
   });
 }
 
 // Process-level crash guards so transient async rejections never bring down the server
 process.on('unhandledRejection', (reason) => {
-  console.error('[RideFX] Unhandled promise rejection:', reason instanceof Error ? reason.message : 'unknown');
+  console.error('[NextWallStreet] Unhandled promise rejection:', reason instanceof Error ? reason.message : 'unknown');
 });
 
 process.on('uncaughtException', (err) => {
-  console.error('[RideFX] Uncaught exception:', err.message);
+  console.error('[NextWallStreet] Uncaught exception:', err.message);
 });
 
 startServer().catch((err) => {
-  console.error('Failed to start RideFX server:', err);
+  console.error('Failed to start NextWallStreet server:', err);
   process.exit(1);
 });

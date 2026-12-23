@@ -285,7 +285,7 @@ export function HeroDualPhone({
               <ArrowRight className="h-5 w-5 stroke-[2.7]" />
             </div>
 
-            {/* Phone 2: RideFX Swapped Clip */}
+            {/* Phone 2: NextWallStreet Swapped Clip */}
             <div className="relative overflow-hidden rounded-[44px] border border-[#C8FF00]/55 bg-[#3c4d0f]/85 p-[6px] shadow-[0_0_52px_rgba(200,255,0,0.18),0_32px_90px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(200,255,0,0.35)] sm:rounded-[50px] sm:p-[7px]">
               <div className="relative aspect-[9/19.2] w-full overflow-hidden rounded-[38px] bg-[#0b0b0e] sm:rounded-[43px]">
                 {/* Authentic iPhone Dynamic Island */}
@@ -310,7 +310,7 @@ export function HeroDualPhone({
                         fallbackSrc={slide.afterFallbackUrl}
                         priority={isActive || isNext}
                         active={isActive}
-                        ariaLabel={`RideFX result: ${slide.cardValue}`}
+                        ariaLabel={`NextWallStreet result: ${slide.cardValue}`}
                         className="h-full w-full object-cover"
                       />
                     </div>
@@ -318,7 +318,7 @@ export function HeroDualPhone({
                 })}
 
                 <span className="pointer-events-none absolute left-3 top-11 z-20 rounded-full bg-[#C8FF00] px-3 py-1 text-[11px] font-bold text-[#050505] sm:left-3.5 sm:top-13">
-                  RideFX
+                  NextWallStreet
                 </span>
               </div>
             </div>

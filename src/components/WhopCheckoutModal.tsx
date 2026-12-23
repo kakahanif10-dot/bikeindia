@@ -121,13 +121,13 @@ export function WhopCheckoutModal({
               <div>
                 <div className="flex items-center gap-2 font-mono text-xs text-[#C8FF00]">
                   <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>RideFX Checkout · Whop</span>
+                  <span>NextWallStreet Checkout · Whop</span>
                 </div>
                 <h2
                   id="whop-checkout-title"
                   className="mt-1 font-display text-lg font-bold text-white sm:text-xl"
                 >
-                  Choose your RideFX plan
+                  Choose your NextWallStreet plan
                 </h2>
               </div>
               <button
@@ -140,7 +140,7 @@ export function WhopCheckoutModal({
               </button>
             </div>
 
-            {/* 3-Plan Switcher matching RideFX Rider / Basic / Creator */}
+            {/* 3-Plan Switcher matching NextWallStreet Rider / Basic / Creator */}
             <div className="grid grid-cols-3 gap-2.5 border-b border-[#222224] bg-[#050505] px-6 py-3.5">
               {PRICING_PLANS.map((plan) => {
                 const isSelected = plan.id === selectedPlan;

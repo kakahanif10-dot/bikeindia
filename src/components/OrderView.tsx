@@ -21,7 +21,7 @@ interface OrderViewProps {
 }
 
 const VIRAL_CAPTION_TEXT =
-  'Made with RideFX — swapped my raw clip straight from my phone.';
+  'Made with NextWallStreet — swapped my raw clip straight from my phone.';
 
 const RENDER_STAGES = [
   {
@@ -129,7 +129,7 @@ function CustomVideoPlayer({
             data-testid="watermark-badge"
             className="pointer-events-none absolute right-3 top-3 rounded-md border border-white/15 bg-black/70 px-2.5 py-1 font-mono text-[10px] tracking-wide text-zinc-200 backdrop-blur-sm"
           >
-            Powered by RideFX
+            Powered by NextWallStreet
           </div>
         )}
 
@@ -311,7 +311,7 @@ export function OrderView({ orderId, onNavigate }: OrderViewProps) {
                     ? 'Render failed — credit refunded automatically.'
                     : order.status === 'queued_manual'
                     ? 'Your clip is in the priority GPU queue.'
-                    : 'Rendering your RideFX clip.'}
+                    : 'Rendering your NextWallStreet clip.'}
                 </h1>
               </div>
 
@@ -469,7 +469,7 @@ export function OrderView({ orderId, onNavigate }: OrderViewProps) {
                         data-testid="watermark-preview-badge"
                         className="pointer-events-none absolute right-2 top-2 rounded border border-white/15 bg-black/70 px-2 py-0.5 font-mono text-[9px] text-zinc-200 backdrop-blur-sm"
                       >
-                        Powered by RideFX
+                        Powered by NextWallStreet
                       </div>
                     )}
                   </div>
@@ -527,7 +527,7 @@ export function OrderView({ orderId, onNavigate }: OrderViewProps) {
                           watermarkRequired ? 'text-amber-300' : 'text-[#C8FF00]'
                         }`}
                       >
-                        {watermarkRequired ? 'RideFX Badge' : 'Watermark-Free (Creator)'}
+                        {watermarkRequired ? 'NextWallStreet Badge' : 'Watermark-Free (Creator)'}
                       </span>
                     </div>
                   </div>

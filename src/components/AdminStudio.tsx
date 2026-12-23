@@ -247,7 +247,7 @@ export function AdminStudio({ onNavigate }: AdminStudioProps) {
       <div className="flex flex-col gap-4 border-b border-[#222224] pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-mono text-xs text-[#C8FF00]">
-            RideFX Operations · /admin
+            NextWallStreet Operations · /admin
           </p>
           <h1 className="mt-1 font-display text-2xl font-bold text-white sm:text-3xl">
             V2V Clip Queue &amp; Manual Override Studio
