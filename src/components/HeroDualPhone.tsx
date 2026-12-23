@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, ChevronDown } from 'lucide-react';
+import { ChromeText } from './ChromeText';
 import { LoopingVideo } from './LoopingVideo';
 
 interface HeroSlide {
@@ -177,11 +178,19 @@ export function HeroDualPhone({
           className="lg:col-span-6"
         >
           <h1 className="text-[clamp(1.62rem,7.2vw,2.6rem)] font-bold uppercase leading-[1.06] tracking-[0.03em] sm:text-[clamp(2.2rem,4.1vw,3.9rem)] sm:tracking-[0.04em]">
-            <span
-              style={{ fontFamily: '"Michroma", var(--font-display)' }}
-              className="block font-normal text-chrome whitespace-nowrap"
-            >
-              {activeSlide.prefix}
+            <span className="block whitespace-nowrap">
+              <ChromeText
+                text={activeSlide.prefix}
+                withGlint
+                stretchX={1.2}
+                letterSpacing={3.5}
+                fontSize={54}
+                viewBoxWidth={activeSlide.prefix.length > 6 ? 610 : 380}
+                viewBoxHeight={74}
+                glintX={14}
+                glintY={18}
+                glintScale={1.08}
+              />
             </span>
             <span className="mt-1 inline-flex min-h-[1.12em] items-center whitespace-nowrap font-display font-extrabold tracking-tight">
               <span className="text-[#C8FF00]">{headlineText}</span>

@@ -950,22 +950,23 @@ export function PricingSection({
                   <defs>
                     <linearGradient id="nwsChromeFill" x1="0%" y1="0%" x2="0%" y2="100%">
                       <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-                      <stop offset="18%" stopColor="#f3f6fa" stopOpacity="0.98" />
-                      <stop offset="38%" stopColor="#cfd6e0" stopOpacity="0.96" />
-                      <stop offset="48%" stopColor="#8a95a6" stopOpacity="0.95" />
-                      <stop offset="53%" stopColor="#ffffff" stopOpacity="1" />
-                      <stop offset="70%" stopColor="#e2e8f0" stopOpacity="0.97" />
-                      <stop offset="88%" stopColor="#b0bac8" stopOpacity="0.95" />
-                      <stop offset="100%" stopColor="#f1f5f9" stopOpacity="0.99" />
+                      <stop offset="16%" stopColor="#e3eaf3" stopOpacity="0.99" />
+                      <stop offset="36%" stopColor="#728094" stopOpacity="0.98" />
+                      <stop offset="47%" stopColor="#141820" stopOpacity="0.98" />
+                      <stop offset="52%" stopColor="#07090d" stopOpacity="0.99" />
+                      <stop offset="56%" stopColor="#f8fbff" stopOpacity="1" />
+                      <stop offset="72%" stopColor="#b8c3d2" stopOpacity="0.98" />
+                      <stop offset="88%" stopColor="#3c4553" stopOpacity="0.97" />
+                      <stop offset="100%" stopColor="#edf2f8" stopOpacity="1" />
                     </linearGradient>
 
                     <linearGradient id="nwsChromeStroke" x1="0%" y1="0%" x2="0%" y2="100%">
                       <stop offset="0%" stopColor="#ffffff" />
-                      <stop offset="28%" stopColor="#edf2f7" />
-                      <stop offset="48%" stopColor="#a0abc0" />
+                      <stop offset="22%" stopColor="#e8eef6" />
+                      <stop offset="48%" stopColor="#4c5666" />
                       <stop offset="54%" stopColor="#ffffff" />
-                      <stop offset="80%" stopColor="#e4eaf2" />
-                      <stop offset="100%" stopColor="#ffffff" />
+                      <stop offset="80%" stopColor="#8d99aa" />
+                      <stop offset="100%" stopColor="#f8fafc" />
                     </linearGradient>
 
                     <linearGradient id="nwsChromeSheen" x1="0%" y1="0%" x2="100%" y2="0%">

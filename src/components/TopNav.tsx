@@ -1,4 +1,5 @@
 import { ChevronDown, Zap } from 'lucide-react';
+import { ChromeText } from './ChromeText';
 
 interface TopNavProps {
   credits: number;
@@ -37,10 +38,20 @@ export function TopNav({
               e.preventDefault();
               onNavigate('/');
             }}
-            style={{ fontFamily: '"Michroma", var(--font-display)' }}
-            className="text-[12.5px] font-normal uppercase tracking-[0.09em] text-chrome whitespace-nowrap shrink-0 sm:text-lg sm:tracking-[0.12em]"
+            className="inline-flex items-center whitespace-nowrap shrink-0 text-[13px] sm:text-[18px]"
           >
-            NEXTWALLSTREET
+            <ChromeText
+              text="NEXTWALLSTREET"
+              withGlint
+              stretchX={1.16}
+              letterSpacing={2.8}
+              fontSize={52}
+              viewBoxWidth={930}
+              viewBoxHeight={74}
+              glintX={12}
+              glintY={18}
+              glintScale={0.95}
+            />
           </a>
 
           <nav
