@@ -42,17 +42,18 @@ export function TopNav({
           >
             <ChromeText
               text="NEXTWALLSTREET"
+              chromeWeight="nav"
               withGlint
               stretchX={1.24}
-              stretchY={0.84}
-              letterSpacing={2.6}
+              stretchY={0.85}
+              letterSpacing={2.8}
               wordSpacing={0}
               fontSize={50}
-              viewBoxWidth={990}
-              viewBoxHeight={74}
-              glintX={16}
-              glintY={25}
-              glintScale={0.74}
+              viewBoxWidth={1020}
+              viewBoxHeight={76}
+              glintX={18}
+              glintY={24}
+              glintScale={0.78}
             />
           </a>
 
