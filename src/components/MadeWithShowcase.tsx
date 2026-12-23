@@ -109,7 +109,7 @@ const SHOWCASE_ENTRIES: ShowcaseEntry[] = [
     inputCard1Image: '/demos/posters/sunset-before.jpg',
     inputCard2Title: 'Chase car',
     inputCard2Caption: 'Beach Cruiser',
-    inputCard2Image: '/assets/aistudio/image_18c47e11.png',
+    inputCard2Image: '/assets/aistudio/image_10e87926.png',
     inputCard2Type: 'image',
     mediaType: 'video',
     beforeVideoUrl: '/assets/aistudio/ride-before_e605d2ea.mp4',
@@ -244,16 +244,18 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
   const [viewMode, setViewMode] = useState<'after' | 'before'>('after');
   const [activeLookIndex, setActiveLookIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [isManualLooks, setIsManualLooks] = useState(false);
 
   const activeEntry = SHOWCASE_ENTRIES[activeIndex] || SHOWCASE_ENTRIES[0];
   const activeLook = OVERLOOK_LOOKS[activeLookIndex] || OVERLOOK_LOOKS[0];
   const isLooksEntry = activeEntry.mediaType === 'image-looks';
 
-  // Auto-cycle across all 7 showcase builds; on "One overlook, four looks", snap continuously with zero gap
+  // Auto-cycle across all 7 showcase builds; on "One overlook, four looks",
+  // keep the snappy cadence in auto-play, and slow down smoothly when the user clicks it.
   useEffect(() => {
     const isLast = activeEntry.id === 'one-overlook-four-looks';
     if (isPaused && !isLast) return;
-    const delayMs = isLast ? 650 : 6200;
+    const delayMs = isLast ? (isManualLooks ? 2400 : 650) : 6200;
 
     const timer = window.setTimeout(() => {
       if (isLast && activeLookIndex < OVERLOOK_LOOKS.length - 1) {
@@ -261,19 +263,22 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
       } else {
         setActiveLookIndex(0);
         setViewMode('after');
+        setIsManualLooks(false);
         setActiveIndex((prev) => (prev + 1) % SHOWCASE_ENTRIES.length);
       }
     }, delayMs);
 
     return () => window.clearTimeout(timer);
-  }, [activeIndex, activeLookIndex, activeEntry.id, isPaused]);
+  }, [activeIndex, activeLookIndex, activeEntry.id, isPaused, isManualLooks]);
 
   const activeGlow = isLooksEntry ? activeLook.glowStyle : activeEntry.glowStyle;
 
   const handleSelectEntry = (idx: number) => {
+    const selectedIsLooks = SHOWCASE_ENTRIES[idx]?.id === 'one-overlook-four-looks';
     setActiveIndex(idx);
     setViewMode('after');
-    if (SHOWCASE_ENTRIES[idx]?.id === 'one-overlook-four-looks') {
+    setIsManualLooks(selectedIsLooks);
+    if (selectedIsLooks) {
       setActiveLookIndex(0);
     }
   };
@@ -375,7 +380,11 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
             <div
               aria-hidden="true"
               className={`pointer-events-none absolute inset-0 ${
-                isLooksEntry ? '' : 'transition-all duration-300'
+                isLooksEntry
+                  ? isManualLooks
+                    ? 'transition-all duration-500'
+                    : ''
+                  : 'transition-all duration-300'
               }`}
               style={{ background: activeGlow }}
             />
@@ -391,6 +400,8 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                       loading="eager"
                       decoding="sync"
                       className={`absolute inset-0 h-full w-full object-cover ${
+                        isManualLooks ? 'transition-opacity duration-500' : ''
+                      } ${
                         viewMode === 'before' ? 'z-10 opacity-100' : 'z-0 opacity-0'
                       }`}
                     />
@@ -402,6 +413,8 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                         loading="eager"
                         decoding="sync"
                         className={`absolute inset-0 h-full w-full object-cover ${
+                          isManualLooks ? 'transition-opacity duration-500' : ''
+                        } ${
                           viewMode === 'after' && idx === activeLookIndex
                             ? 'z-10 opacity-100'
                             : 'z-0 opacity-0'
@@ -499,6 +512,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                           key={look.id}
                           type="button"
                           onClick={() => {
+                            setIsManualLooks(true);
                             setViewMode('after');
                             setActiveLookIndex(idx);
                           }}
