@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ArrowRight, Check, ChevronDown, Download } from 'lucide-react';
-import { CREDIT_BREAKDOWN_ROWS, FAQ_ITEMS, PRICING_PLANS } from '../data/presets';
+import { ArrowRight, Check, Download, Minus, Plus } from 'lucide-react';
+import { PRICING_PLANS } from '../data/presets';
 import type { PlanId } from '../types';
 import { LoopingVideo } from './LoopingVideo';
 import desertTwilightCta from '../assets/images/desert_twilight_cta_1798001323389.jpg';
@@ -37,42 +37,164 @@ const HOW_IT_WORKS_OPTIONS = [
   },
 ] as const;
 
+interface RideFxPlanCard {
+  id: PlanId;
+  tierLabel: string;
+  popular?: boolean;
+  oldPrice: number;
+  price: number;
+  badge: string;
+  priceNote: string;
+  audience: string;
+  hdVideos: number;
+  carChaseMax: number;
+  lightWeatherMax: number;
+  monthlyCredits: number;
+  extraFeature?: string;
+}
+
+const RIDEFX_PLAN_CARDS: RideFxPlanCard[] = [
+  {
+    id: 'enthusiast',
+    tierLabel: 'RIDER',
+    popular: true,
+    oldPrice: 15,
+    price: 12,
+    badge: 'HOLIDAY SPECIAL · 20% OFF',
+    priceNote: 'Was $15 a month',
+    audience: 'For riders testing the waters.',
+    hdVideos: 5,
+    carChaseMax: 3,
+    lightWeatherMax: 3,
+    monthlyCredits: 120,
+  },
+  {
+    id: 'basic',
+    tierLabel: 'BASIC',
+    oldPrice: 41,
+    price: 34,
+    badge: 'SAVE 17%',
+    priceNote: 'The same credits cost $41 in credit packs',
+    audience: 'For riders posting every week.',
+    hdVideos: 11,
+    carChaseMax: 8,
+    lightWeatherMax: 8,
+    monthlyCredits: 270,
+  },
+  {
+    id: 'pro',
+    tierLabel: 'CREATOR',
+    oldPrice: 91,
+    price: 69,
+    badge: 'SAVE 24%',
+    priceNote: 'The same credits cost $91 in credit packs',
+    audience: 'For creators and business owners.',
+    hdVideos: 25,
+    carChaseMax: 18,
+    lightWeatherMax: 18,
+    monthlyCredits: 600,
+    extraFeature: 'Early access to new tools',
+  },
+];
+
+const CREDIT_PACKS = [
+  {
+    id: 'pack-60',
+    credits: 60,
+    price: 10,
+    hdRange: '2–3 videos',
+    fullHdRange: '1 video',
+    bestValue: false,
+    targetPlan: 'enthusiast' as PlanId,
+  },
+  {
+    id: 'pack-130',
+    credits: 130,
+    price: 20,
+    hdRange: '4–5 videos',
+    fullHdRange: '2–3 videos',
+    bestValue: false,
+    targetPlan: 'basic' as PlanId,
+  },
+  {
+    id: 'pack-230',
+    credits: 230,
+    price: 35,
+    hdRange: '7–10 videos',
+    fullHdRange: '3–5 videos',
+    bestValue: true,
+    targetPlan: 'pro' as PlanId,
+  },
+];
+
+const RIDEFX_FAQS = [
+  {
+    q: 'What clips work best?',
+    a: 'A 4–30 second phone video of your bike or vehicle—parked, riding, or driving—with clear lighting and steady framing.',
+  },
+  {
+    q: 'What photo do I upload?',
+    a: 'When swapping a bike or rider, upload a clear photo showing the new bike or character from a clean angle with good lighting.',
+  },
+  {
+    q: 'Do I have to write a prompt?',
+    a: 'No. Pick a place, bike, rider, chase car, or light and weather look. No prompt needed.',
+  },
+  {
+    q: 'How do credits work?',
+    a: 'Each tool uses credits for every second of video, so longer videos use more. Up to 15 seconds is 3 credits/sec in HD (6 credits/sec Full HD), 16–30 seconds is 10 credits/sec in HD (24 credits/sec Full HD), Car Chase is 4 credits/sec, Lighting & Weather is 4 credits/sec plus 1 per video, and Image Generator is 1 credit per picture.',
+  },
+  {
+    q: 'Can I get a refund?',
+    a: 'Failed renders are refunded automatically back to your credit balance. You can cancel your subscription anytime.',
+  },
+  {
+    q: 'Can I post my videos commercially?',
+    a: 'Yes. All plans include watermark-free exports you can post and use commercially.',
+  },
+];
+
 export function PricingSection({ onSelectPlan, onStartCreating }: PricingSectionProps) {
-  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
   const [selectedChangeId, setSelectedChangeId] = useState<string>(HOW_IT_WORKS_OPTIONS[0].id);
 
+  // Reference PRICING_PLANS so data export stays linked
+  void PRICING_PLANS;
+
   return (
-    <div className="border-t border-[#222224] bg-[#050505]">
-      {/* How It Works — 3 Visual Steps */}
+    <div className="border-t border-[#1c1c1f] bg-[#050505]">
+      {/* HOW IT WORKS — 3 Visual Steps */}
       <section
         id="how-it-works"
         className="mx-auto max-w-[1400px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24"
       >
         <div className="max-w-2xl">
-          <h2 className="font-display text-3xl font-extrabold uppercase tracking-tight text-chrome sm:text-4xl">
-            How it works
+          <h2
+            style={{ fontFamily: '"Michroma", var(--font-display)' }}
+            className="text-xl font-normal uppercase tracking-[0.06em] text-chrome sm:text-[26px]"
+          >
+            HOW IT WORKS
           </h2>
-          <p className="mt-2.5 text-sm text-zinc-400 sm:text-base">
+          <p className="mt-2 text-sm text-zinc-400">
             Three steps. Your first video in minutes.
           </p>
         </div>
 
         <div className="relative mt-14">
-          {/* Horizontal lime connector line linking Step 1, Step 2, and Step 3 on desktop */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute left-[16%] right-[16%] top-[198px] hidden h-px bg-gradient-to-r from-[#C8FF00]/70 via-[#C8FF00]/55 to-[#C8FF00]/70 md:block lg:top-[214px]"
           />
 
           <div className="relative z-10 grid grid-cols-1 items-start gap-12 md:grid-cols-3 md:gap-8 lg:gap-12">
-            {/* Step 1: Add your clip */}
+            {/* Step 1 */}
             <div className="flex flex-col items-center text-center">
               <div className="relative w-full max-w-[210px] overflow-hidden rounded-[26px] border border-[#2a2a2e] bg-[#0b0b0e] shadow-[0_24px_60px_rgba(0,0,0,0.8)] lg:max-w-[228px]">
                 <div className="relative aspect-[9/16] w-full overflow-hidden">
                   <LoopingVideo
                     src="/assets/aistudio/ride-before__1__e605d2ea.mp4"
                     fallbackSrc="/demos/fast/sunset-before.mp4"
-                    ariaLabel="Original raw clip of dirt bike wheelie on cloudy road"
+                    ariaLabel="Original raw clip"
                     className="h-full w-full object-cover"
                   />
                   <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-full border border-white/10 bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
@@ -92,7 +214,7 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
               </p>
             </div>
 
-            {/* Step 2: Pick what to change */}
+            {/* Step 2 */}
             <div className="flex flex-col items-center text-center">
               <div className="flex w-full max-w-[240px] flex-col justify-between rounded-[26px] border border-[#222224] bg-[#111113] p-4 text-left shadow-[0_24px_60px_rgba(0,0,0,0.8)] md:min-h-[373px] lg:min-h-[405px] lg:max-w-[258px]">
                 <p className="text-xs font-semibold text-zinc-100">Pick a change</p>
@@ -162,22 +284,22 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
               </p>
             </div>
 
-            {/* Step 3: Get your video */}
+            {/* Step 3 */}
             <div className="flex flex-col items-center text-center">
               <div className="relative w-full max-w-[210px] overflow-hidden rounded-[26px] border border-[#C8FF00]/65 bg-[#0b0b0e] shadow-[0_0_42px_rgba(200,255,0,0.18),0_24px_60px_rgba(0,0,0,0.8)] lg:max-w-[228px]">
                 <div className="relative aspect-[9/16] w-full overflow-hidden">
                   <LoopingVideo
                     src="/assets/aistudio/ride-after__1__5eb770c8.mp4"
                     fallbackSrc="/demos/fast/sunset-after.mp4"
-                    ariaLabel="Transformed dirt bike wheelie video at sunset beach"
+                    ariaLabel="RideFX result video"
                     className="h-full w-full object-cover"
                   />
                   <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-full bg-[#C8FF00] px-2.5 py-1 text-[11px] font-bold text-[#050505]">
-                    NextWallStreet
+                    RideFX
                   </span>
                   <a
                     href="/assets/aistudio/ride-after__1__5eb770c8.mp4"
-                    download="nextwallstreet-result.mp4"
+                    download="ridefx-result.mp4"
                     className="absolute bottom-3.5 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-[11px] font-bold text-[#050505] shadow-[0_8px_24px_rgba(0,0,0,0.5)] transition-colors hover:bg-[#C8FF00] whitespace-nowrap"
                   >
                     <Download className="h-3.5 w-3.5 stroke-[2.4]" aria-hidden="true" />
@@ -200,133 +322,363 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
         </div>
       </section>
 
-      {/* Strict 2-Plan Pricing Section */}
+      {/* PRICING — Exact 3 RideFX Plans + Holiday Special Banner */}
       <section
         id="pricing"
-        className="mx-auto max-w-[1200px] border-t border-[#222224] px-4 py-16 sm:px-6 lg:px-8 lg:py-20"
+        className="mx-auto max-w-[1260px] border-t border-[#1c1c1f] px-4 py-16 sm:px-6 lg:px-8 lg:py-24"
       >
         <div className="mx-auto max-w-2xl text-center">
-          <p className="font-mono text-xs uppercase tracking-widest text-[#C8FF00]">
-            Transparent USD Billing · No Free Trial
-          </p>
-          <h2 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-chrome sm:text-4xl">
-            CHOOSE YOUR CREDIT PLAN
+          <h2
+            style={{ fontFamily: '"Michroma", var(--font-display)' }}
+            className="text-xl font-normal uppercase tracking-[0.06em] text-chrome sm:text-[28px]"
+          >
+            PRICING
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-zinc-400 sm:text-base">
-            Browsing demos and scrubbing showcases is always free. Unlock 4K Video-to-Video
-            rendering with monthly credits—cancel anytime in one click.
+          <p className="mt-2.5 text-sm text-zinc-400">
+            Plans from $12/month. Cancel any time.
           </p>
         </div>
 
-        <div className="mt-12 grid grid-cols-1 items-stretch gap-6 md:grid-cols-2">
-          {PRICING_PLANS.map((plan) => {
+        {/* Holiday Special Banner */}
+        <div className="mx-auto mt-8 flex max-w-[920px] flex-wrap items-center justify-center gap-3 rounded-xl border border-[#C8FF00]/25 bg-[#0e1107] px-5 py-3 text-center text-xs sm:text-[13px]">
+          <span className="rounded bg-[#C8FF00] px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#050505]">
+            Holiday Special
+          </span>
+          <p className="text-zinc-300">
+            <strong className="font-semibold text-white">Rider is now $12 a month,</strong>{' '}
+            down from $15. Every tool included.
+          </p>
+        </div>
+
+        {/* 3-Column Plan Cards */}
+        <div className="mt-10 grid grid-cols-1 items-stretch gap-5 lg:grid-cols-3">
+          {RIDEFX_PLAN_CARDS.map((plan) => {
             const isPopular = Boolean(plan.popular);
             return (
               <div
                 key={plan.id}
-                className={`relative rounded-2xl p-[1px] ${
-                  isPopular ? 'shimmer-border-lime' : 'bg-[#222224]'
+                className={`relative flex h-full flex-col justify-between rounded-2xl border p-6 sm:p-7 ${
+                  isPopular
+                    ? 'border-[#C8FF00]/70 bg-[#0b0d07] shadow-[0_0_48px_rgba(200,255,0,0.08)]'
+                    : 'border-[#222224] bg-[#0b0b0d]'
                 }`}
               >
-                <div className="flex h-full flex-col justify-between rounded-[15px] bg-[#111113] p-7 sm:p-8">
-                  <div>
-                    <div className="flex items-center justify-between gap-3">
-                      <h3 className="font-display text-xl font-bold text-white">
-                        {plan.name}
-                      </h3>
-                      {isPopular && (
-                        <span className="rounded-md bg-[#C8FF00] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#050505] whitespace-nowrap">
-                          Most Popular
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="mt-2 text-sm text-zinc-400">{plan.audience}</p>
-
-                    <div className="mt-6 flex items-baseline gap-2 border-b border-[#222224] pb-6">
-                      <span className="font-display text-4xl font-extrabold text-white tabular-nums sm:text-5xl">
-                        ${plan.priceUsd}
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-zinc-300">
+                      {plan.tierLabel}
+                    </span>
+                    {isPopular && (
+                      <span className="rounded-full bg-[#C8FF00] px-2.5 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider text-[#050505]">
+                        Most Popular
                       </span>
-                      <span className="font-mono text-xs text-zinc-400">USD / month</span>
-                      <span className="ml-auto font-mono text-xs font-semibold text-[#C8FF00] tabular-nums">
-                        {plan.creditsPerMonth} credits
-                      </span>
-                    </div>
-
-                    <ul className="mt-6 space-y-3 text-sm text-zinc-200">
-                      {plan.features.map((feat) => (
-                        <li key={feat} className="flex items-start gap-2.5">
-                          <Check
-                            className="mt-0.5 h-4 w-4 shrink-0 text-[#C8FF00]"
-                            aria-hidden="true"
-                          />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    )}
                   </div>
 
+                  {/* Price row */}
+                  <div className="mt-4 flex items-baseline gap-2.5">
+                    <span className="font-display text-2xl font-bold text-[#95a846] line-through tabular-nums sm:text-[26px]">
+                      ${plan.oldPrice}
+                    </span>
+                    <span className="font-display text-4xl font-extrabold text-white tabular-nums sm:text-[42px]">
+                      ${plan.price}
+                    </span>
+                    <span className="text-xs text-zinc-400">/ month</span>
+                  </div>
+
+                  <div className="mt-3">
+                    <span className="inline-block rounded bg-[#C8FF00]/90 px-2 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider text-[#050505]">
+                      {plan.badge}
+                    </span>
+                  </div>
+
+                  <p className="mt-2 text-[11.5px] text-zinc-500">{plan.priceNote}</p>
+                  <p className="mt-3 text-xs text-zinc-300">{plan.audience}</p>
+
+                  {/* Quota highlight */}
+                  <div className="mt-6 border-t border-[#1e1e22] pt-5">
+                    <p className="text-[11px] text-zinc-400">Up to</p>
+                    <p className="mt-1 flex items-baseline gap-2">
+                      <span className="font-display text-3xl font-extrabold text-[#C8FF00] tabular-nums">
+                        {plan.hdVideos}
+                      </span>
+                      <span className="text-sm font-bold text-white">
+                        HD videos a month
+                      </span>
+                    </p>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">
+                      8-second HD clips with Background, Bike or Character Swap
+                    </p>
+
+                    <div className="mt-3 space-y-1 text-[11.5px] text-zinc-400">
+                      <div className="flex items-center justify-between">
+                        <span>or Car Chase</span>
+                        <span className="font-semibold text-zinc-200 tabular-nums">
+                          up to {plan.carChaseMax}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>or Lighting &amp; Weather</span>
+                        <span className="font-semibold text-zinc-200 tabular-nums">
+                          up to {plan.lightWeatherMax}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Feature checkmarks */}
+                  <ul className="mt-6 space-y-2.5 border-t border-[#1e1e22] pt-5 text-xs text-zinc-200">
+                    <li className="flex items-start gap-2">
+                      <Check
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C8FF00]"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Background Swap, Bike Swap and Character Swap in HD or Full HD
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <Check
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C8FF00]"
+                        aria-hidden="true"
+                      />
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <span>Lighting &amp; Weather and Car Chase in HD</span>
+                        <span className="rounded bg-[#C8FF00] px-1.5 py-0.5 font-mono text-[8.5px] font-extrabold uppercase leading-none text-[#050505]">
+                          New
+                        </span>
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <Check
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C8FF00]"
+                        aria-hidden="true"
+                      />
+                      <span>Image Generator</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <Check
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C8FF00]"
+                        aria-hidden="true"
+                      />
+                      <span>No watermark</span>
+                    </li>
+                    <li className="flex items-start gap-2">
+                      <Check
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C8FF00]"
+                        aria-hidden="true"
+                      />
+                      <span>Top up with credit packs anytime</span>
+                    </li>
+                    {plan.extraFeature && (
+                      <li className="flex items-start gap-2">
+                        <Check
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#C8FF00]"
+                          aria-hidden="true"
+                        />
+                        <span>{plan.extraFeature}</span>
+                      </li>
+                    )}
+                  </ul>
+                </div>
+
+                <div className="mt-7">
                   <button
                     type="button"
                     onClick={() => onSelectPlan(plan.id)}
-                    className={`mt-8 inline-flex w-full items-center justify-center gap-2 rounded-md px-5 py-3.5 text-sm font-bold uppercase tracking-wide transition-colors cursor-pointer ${
+                    className={`w-full rounded-lg px-5 py-3 text-xs font-extrabold uppercase tracking-[0.08em] transition-colors cursor-pointer ${
                       isPopular
                         ? 'bg-[#C8FF00] text-[#050505] hover:bg-[#d8ff40]'
-                        : 'border border-[#38383d] bg-[#1a1a1d] text-white hover:border-[#C8FF00] hover:text-[#C8FF00]'
+                        : 'bg-[#f4f4f5] text-[#050505] hover:bg-[#C8FF00]'
                     }`}
                   >
-                    <span>{plan.ctaLabel}</span>
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    Get Started
                   </button>
+                  <p className="mt-3 text-center text-[10.5px] text-zinc-500">
+                    Renews monthly. Cancel anytime.
+                  </p>
+                  <p className="mt-0.5 text-center text-[10px] text-zinc-600">
+                    {plan.monthlyCredits} credits every month · longer videos use more
+                  </p>
                 </div>
               </div>
             );
           })}
         </div>
 
-        {/* How Credits Work Table */}
-        <div className="mt-14 overflow-hidden rounded-2xl border border-[#222224] bg-[#111113]">
-          <div className="border-b border-[#222224] px-6 py-4">
-            <h3 className="font-display text-base font-bold text-white">
+        {/* How credits work card */}
+        <div className="mx-auto mt-14 max-w-[740px] rounded-2xl border border-[#222224] bg-[#0b0b0d] p-6 sm:p-8">
+          <div className="text-center">
+            <h3 className="font-display text-sm font-bold text-white sm:text-base">
               How credits work
             </h3>
-            <p className="mt-1 text-xs text-zinc-400">
-              Simple flat rate — 1 credit renders 1 complete geometry-locked 4K MP4 clip.
+            <p className="mt-1 text-[11.5px] text-zinc-400">
+              Each tool uses credits for every second of video, so longer videos use more.
             </p>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[600px] text-left text-xs sm:text-sm">
-              <thead>
-                <tr className="border-b border-[#222224] bg-[#0b0b0d] font-mono text-[11px] uppercase tracking-wider text-zinc-400">
-                  <th className="px-6 py-3 font-medium">Render Workflow</th>
-                  <th className="px-6 py-3 font-medium">Supported Vehicles</th>
-                  <th className="px-6 py-3 font-medium">Cost</th>
-                  <th className="px-6 py-3 font-medium">Output</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#222224]">
-                {CREDIT_BREAKDOWN_ROWS.map((row) => (
-                  <tr key={row.action} className="hover:bg-white/[0.02]">
-                    <td className="px-6 py-3.5 font-medium text-zinc-100">{row.action}</td>
-                    <td className="px-6 py-3.5 text-zinc-400">{row.vehicle}</td>
-                    <td className="px-6 py-3.5 font-mono font-semibold text-[#C8FF00] tabular-nums">
-                      {row.credits}
-                    </td>
-                    <td className="px-6 py-3.5 text-zinc-300">{row.output}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+
+          <div className="mt-6">
+            <p className="text-[11px] font-semibold text-zinc-200">
+              Background Swap, Bike Swap and Character Swap
+            </p>
+            <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-[#1f1f22] bg-[#08080a] p-4">
+                <p className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-zinc-500">
+                  Up to 15 seconds
+                </p>
+                <div className="mt-2.5 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-400">HD</span>
+                    <span className="font-semibold text-white tabular-nums">
+                      3 credits / sec
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-400">Full HD</span>
+                    <span className="font-semibold text-white tabular-nums">
+                      6 credits / sec
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#1f1f22] bg-[#08080a] p-4">
+                <p className="font-mono text-[9.5px] font-semibold uppercase tracking-wider text-zinc-500">
+                  16–30 seconds
+                </p>
+                <div className="mt-2.5 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-400">HD</span>
+                    <span className="font-semibold text-white tabular-nums">
+                      10 credits / sec
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-400">Full HD</span>
+                    <span className="font-semibold text-white tabular-nums">
+                      24 credits / sec
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-6">
+            <p className="text-[11px] font-semibold text-zinc-200">Everything else</p>
+            <div className="mt-2 divide-y divide-[#1a1a1d] border-t border-[#1a1a1d] text-xs">
+              <div className="flex items-center justify-between py-2.5">
+                <span className="text-zinc-400">Car Chase, HD</span>
+                <span className="font-semibold text-white tabular-nums">4 credits / sec</span>
+              </div>
+              <div className="flex items-center justify-between py-2.5">
+                <span className="text-zinc-400">Lighting &amp; Weather, HD</span>
+                <span className="font-semibold text-white tabular-nums">
+                  4 credits / sec, plus 1 per video
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-2.5">
+                <span className="text-zinc-400">Image Generator</span>
+                <span className="font-semibold text-white tabular-nums">
+                  1 credit / picture
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <p className="mt-4 text-center text-[11px] text-zinc-500">
+            Example: a 10-second HD Swap uses{' '}
+            <strong className="font-semibold text-zinc-300">30 credits</strong>, and a
+            10-second Car Chase uses{' '}
+            <strong className="font-semibold text-zinc-300">40 credits.</strong>
+          </p>
+        </div>
+
+        {/* NEED MORE CREDITS? */}
+        <div className="mt-20">
+          <div className="text-center">
+            <h2
+              style={{ fontFamily: '"Michroma", var(--font-display)' }}
+              className="text-lg font-normal uppercase tracking-[0.06em] text-chrome sm:text-[24px]"
+            >
+              NEED MORE CREDITS?
+            </h2>
+            <p className="mt-2 text-xs text-zinc-400 sm:text-sm">
+              Members can top up any time. Top-up credits last 90 days.
+            </p>
+            <p className="mx-auto mt-4 inline-block rounded-full border border-[#222224] bg-[#0b0b0d] px-4 py-1.5 text-[11px] text-zinc-400">
+              Credit packs are for members. Pick a plan first, then top up any time.
+            </p>
+          </div>
+
+          <div className="mx-auto mt-8 grid max-w-[1100px] grid-cols-1 gap-4 md:grid-cols-3">
+            {CREDIT_PACKS.map((pack) => (
+              <button
+                key={pack.id}
+                type="button"
+                onClick={() => onSelectPlan(pack.targetPlan)}
+                className={`relative flex flex-col justify-between rounded-2xl border p-6 text-left transition-colors cursor-pointer ${
+                  pack.bestValue
+                    ? 'border-[#C8FF00]/65 bg-[#0c0e07] hover:border-[#C8FF00]'
+                    : 'border-[#222224] bg-[#0b0b0d] hover:border-white/30'
+                }`}
+              >
+                {pack.bestValue && (
+                  <span className="absolute right-4 top-0 -translate-y-1/2 rounded-full bg-[#C8FF00] px-2.5 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider text-[#050505]">
+                    Best Value
+                  </span>
+                )}
+
+                <div>
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="font-display text-2xl font-extrabold text-white tabular-nums">
+                        {pack.credits}
+                      </p>
+                      <p className="text-[11px] text-zinc-500">credits</p>
+                    </div>
+                    <p className="font-display text-2xl font-extrabold text-white tabular-nums">
+                      ${pack.price}
+                    </p>
+                  </div>
+
+                  <div className="mt-5 space-y-1.5 border-t border-[#1e1e22] pt-4 text-xs">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-base font-extrabold text-white tabular-nums">
+                        {pack.hdRange}
+                      </span>
+                      <span className="text-[11px] text-zinc-400">in HD</span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                      <span>Full HD</span>
+                      <span className="font-semibold text-zinc-200 tabular-nums">
+                        {pack.fullHdRange}
+                      </span>
+                    </div>
+                    <p className="pt-1 text-[10.5px] text-zinc-500">
+                      Use within 90 days, while you have a plan
+                    </p>
+                  </div>
+                </div>
+
+                <p className="mt-4 text-center text-[10.5px] font-medium text-zinc-500">
+                  Members only
+                </p>
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* FAQ Accordion */}
-        <div className="mt-16">
-          <h3 className="text-center font-display text-2xl font-bold text-chrome">
-            FREQUENTLY ASKED
-          </h3>
-          <div className="mx-auto mt-8 max-w-3xl divide-y divide-[#222224] rounded-2xl border border-[#222224] bg-[#111113]">
-            {FAQ_ITEMS.map((item, idx) => {
+        {/* FAQ */}
+        <div id="faq" className="mt-20">
+          <h2
+            style={{ fontFamily: '"Michroma", var(--font-display)' }}
+            className="text-center text-lg font-normal uppercase tracking-[0.06em] text-chrome sm:text-[24px]"
+          >
+            FAQ
+          </h2>
+          <div className="mx-auto mt-8 max-w-[820px] divide-y divide-[#1e1e22] border-y border-[#1e1e22]">
+            {RIDEFX_FAQS.map((item, idx) => {
               const isOpen = openFaqIndex === idx;
               return (
                 <div key={item.q}>
@@ -334,18 +686,17 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                    className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left text-sm font-semibold text-zinc-100 hover:text-[#C8FF00] transition-colors cursor-pointer"
+                    className="flex w-full items-center justify-between gap-4 py-4 text-left text-xs font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer sm:text-sm"
                   >
                     <span>{item.q}</span>
-                    <ChevronDown
-                      className={`h-4 w-4 shrink-0 text-zinc-400 transition-transform duration-200 ${
-                        isOpen ? 'rotate-180 text-[#C8FF00]' : ''
-                      }`}
-                      aria-hidden="true"
-                    />
+                    {isOpen ? (
+                      <Minus className="h-4 w-4 shrink-0 text-[#C8FF00]" aria-hidden="true" />
+                    ) : (
+                      <Plus className="h-4 w-4 shrink-0 text-zinc-500" aria-hidden="true" />
+                    )}
                   </button>
                   {isOpen && (
-                    <p className="px-6 pb-5 text-sm leading-relaxed text-zinc-400">
+                    <p className="pb-4 text-xs leading-relaxed text-zinc-400 sm:text-sm">
                       {item.a}
                     </p>
                   )}
@@ -353,10 +704,19 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
               );
             })}
           </div>
+          <p className="mt-6 text-center text-xs text-zinc-500">
+            More questions? Email{' '}
+            <a
+              href="mailto:ridefx546@gmail.com"
+              className="text-zinc-300 underline decoration-zinc-600 underline-offset-2 hover:text-white"
+            >
+              ridefx546@gmail.com
+            </a>
+          </p>
         </div>
       </section>
 
-      {/* Full-Width Cinematic Bottom CTA Banner matching RideFX reference with rotating light beams */}
+      {/* Bottom Cinematic CTA Banner */}
       <section className="mx-auto max-w-[1400px] px-4 pb-16 pt-4 sm:px-6 lg:px-8 lg:pb-24">
         <div className="rotating-beam-card-ring relative rounded-[18px] p-[1.5px] shadow-[0_24px_80px_rgba(0,0,0,0.92)]">
           <div className="relative overflow-hidden rounded-[16.5px] bg-[#0a1324]">
@@ -367,7 +727,6 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
               className="absolute inset-0 h-full w-full object-cover object-[50%_58%] brightness-[1.18] contrast-[1.06] saturate-[1.18]"
             />
 
-            {/* Minimal atmospheric veil preserving the cobalt starry sky, glowing sunset band & red dirt bike */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0b1b3a]/15 via-transparent to-[#050608]/25"
@@ -378,7 +737,6 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
             />
 
             <div className="relative z-10 flex min-h-[360px] flex-col items-center justify-center px-4 py-16 text-center sm:min-h-[430px] sm:px-8 sm:py-20 lg:min-h-[490px] lg:py-24">
-              {/* Screen-reader accessible heading paired with liquid-chrome extended SVG emblem */}
               <h2 className="sr-only">YOUR NEXT POST STARTS HERE.</h2>
               <div
                 aria-hidden="true"
@@ -390,7 +748,6 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
                   role="presentation"
                 >
                   <defs>
-                    {/* Authentic horizon-reflected metallic chrome fill inside the letters */}
                     <linearGradient id="nwsChromeFill" x1="0%" y1="0%" x2="0%" y2="100%">
                       <stop offset="0%" stopColor="#eef4ff" stopOpacity="0.95" />
                       <stop offset="22%" stopColor="#9fb0c8" stopOpacity="0.72" />
@@ -401,7 +758,6 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
                       <stop offset="100%" stopColor="#15181f" stopOpacity="0.92" />
                     </linearGradient>
 
-                    {/* Razor-sharp brushed silver-white bevel edge stroke */}
                     <linearGradient id="nwsChromeStroke" x1="0%" y1="0%" x2="0%" y2="100%">
                       <stop offset="0%" stopColor="#ffffff" />
                       <stop offset="28%" stopColor="#d8e0eb" />
@@ -411,7 +767,6 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
                       <stop offset="100%" stopColor="#f5f8fc" />
                     </linearGradient>
 
-                    {/* Gentle sweeping specular sheen across the chrome letters */}
                     <linearGradient id="nwsChromeSheen" x1="0%" y1="0%" x2="100%" y2="0%">
                       <stop offset="0%" stopColor="#ffffff" stopOpacity="0" />
                       <stop offset="44%" stopColor="#ffffff" stopOpacity="0" />
@@ -428,7 +783,6 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
                       />
                     </linearGradient>
 
-                    {/* Soft circular lens-flare glow behind the top-left star on Y */}
                     <radialGradient id="nwsFlareGlow" cx="50%" cy="50%" r="50%">
                       <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
                       <stop offset="28%" stopColor="#e6f2ff" stopOpacity="0.72" />
@@ -447,7 +801,6 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
                     textAnchor="middle"
                     letterSpacing="4.5"
                   >
-                    {/* Base dark outline for crisp 3D depth over sky */}
                     <text
                       x="560"
                       y="76"
@@ -469,7 +822,6 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
                       STARTS HERE.
                     </text>
 
-                    {/* Liquid chrome fill + crisp silver rim */}
                     <text
                       x="560"
                       y="76"
@@ -493,7 +845,6 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
                       STARTS HERE.
                     </text>
 
-                    {/* Animated specular glint sweeping horizontally across the chrome */}
                     <text
                       x="560"
                       y="76"
@@ -512,7 +863,6 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
                     </text>
                   </g>
 
-                  {/* Signature white lens-flare star sparkle perched directly on the top-left tip of Y */}
                   <g transform="translate(106, 30)">
                     <g className="chrome-glint">
                       <circle cx="0" cy="0" r="24" fill="url(#nwsFlareGlow)" />
@@ -532,10 +882,9 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
               </div>
 
               <p className="mt-4 max-w-xl text-[15px] font-medium text-white/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] sm:mt-5 sm:text-[17px]">
-                Plans from $19/month. Upload your first clip in under a minute.
+                Plans from $12/month. Upload your first clip in under a minute.
               </p>
 
-              {/* Vibrant electric lime CTA with soft asphalt underglow & seam-free rotating rim beam */}
               <div className="rotating-beam-btn-ring mt-8 inline-flex rounded-[12px] p-[2px] shadow-[0_14px_52px_rgba(200,255,0,0.52),0_0_26px_rgba(200,255,0,0.34)] sm:mt-9">
                 <button
                   type="button"

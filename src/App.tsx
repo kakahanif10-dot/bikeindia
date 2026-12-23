@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MotionConfig } from 'framer-motion';
-import { ArrowRight, Bike, Car, Film, Loader2, Lock } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { ArrowRight, Bike, Car, Film, Loader2, Lock, X } from 'lucide-react';
 import { AdminStudio } from './components/AdminStudio';
 import { HeroDualPhone } from './components/HeroDualPhone';
 import { KineticBackground } from './components/KineticBackground';
@@ -48,15 +48,25 @@ function readRoutePath(): string {
   return window.location.pathname || '/';
 }
 
+const EDITOR_OPTIONS = [
+  { id: 'harley-route66', label: 'Background Swap — Sunset Beach' },
+  { id: 'gta-vinewood', label: 'Background Swap — Night Garage' },
+  { id: 'fast-furious-vault', label: 'Car Chase — Beach Cruiser' },
+  { id: 'fortnite-tilted', label: 'Character Swap — Raider' },
+  { id: 'soa-coastal-fog', label: 'Weather — Snow & Fog' },
+  { id: 'initial-d-akina', label: 'Lighting — Golden Sunset' },
+] as const;
+
 export default function App() {
   const [path, setPath] = useState<string>(readRoutePath);
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('enthusiast');
 
-  // Inline Video-to-Video Studio state
+  // Editor modal state
   const [selectedPresetId, setSelectedPresetId] = useState('gta-vinewood');
-  const [vehicleType, setVehicleType] = useState<VehicleType>('car');
+  const [vehicleType, setVehicleType] = useState<VehicleType>('motorcycle');
   const [aspectRatio, setAspectRatio] = useState<AspectRatioOption>('9:16');
   const [uploadedClip, setUploadedClip] = useState<UploadedClip | null>(null);
   const [scanState, setScanState] = useState<'idle' | 'scanning' | 'locked'>('idle');
@@ -96,6 +106,15 @@ export default function App() {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+
+  useEffect(() => {
+    if (!editorOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEditorOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editorOpen]);
 
   const fetchMyOrders = useCallback(async (sessionId: string) => {
     try {
@@ -226,7 +245,6 @@ export default function App() {
     if (isSubmittingRef.current || generating) return;
     setGenerateError(null);
 
-    // STRICT NO-FREE-TRIAL PAYWALL: zero credits immediately triggers Whop Embedded Checkout
     if (!session || session.credits < 1) {
       setSelectedPlan('enthusiast');
       setCheckoutOpen(true);
@@ -235,7 +253,7 @@ export default function App() {
 
     if (!uploadedClip || scanState !== 'locked') {
       setGenerateError(
-        'Upload a raw .mp4/.mov/.webm clip and wait for geometry lock to finish first.'
+        'Upload a phone video (.mp4/.mov/.webm) and wait for it to finish preparing.'
       );
       return;
     }
@@ -277,7 +295,7 @@ export default function App() {
       }
       if (!res.ok) {
         idempotencyKeyRef.current = null;
-        setGenerateError(data.error || 'Could not start clip swap render.');
+        setGenerateError(data.error || 'Could not start video render.');
         return;
       }
       idempotencyKeyRef.current = null;
@@ -290,6 +308,7 @@ export default function App() {
           ...prev.filter((o) => o.id !== data.order.id),
         ]);
       }
+      setEditorOpen(false);
       navigate(`/order/${data.order.id}`);
     } catch {
       setGenerateError('Network error starting render. Please try again.');
@@ -308,14 +327,14 @@ export default function App() {
     idempotencyKeyRef.current = null;
     setSelectedPresetId(tool.defaultPresetId);
     setVehicleType(tool.defaultVehicle);
-    scrollToId('studio');
+    setEditorOpen(true);
   };
 
   const handleMakeThis = (item: ShowcaseItem) => {
     idempotencyKeyRef.current = null;
     setSelectedPresetId(item.presetId);
     setVehicleType(item.vehicleType);
-    scrollToId('studio');
+    setEditorOpen(true);
   };
 
   const handleSelectPresetCard = (preset: MotionPreset) => {
@@ -326,12 +345,16 @@ export default function App() {
     } else if (preset.vehicleFocus === 'car') {
       setVehicleType('car');
     }
-    scrollToId('studio');
+    setEditorOpen(true);
   };
 
   const selectedPreset =
     CAR_PRESETS.find((p) => p.id === selectedPresetId) || CAR_PRESETS[0];
   const hasCredits = Boolean(session && session.credits >= 1);
+
+  const selectedOptionLabel =
+    EDITOR_OPTIONS.find((opt) => opt.id === selectedPresetId)?.label ||
+    'Background Swap — Night Garage';
 
   const orderRouteMatch = path.match(/^\/order\/([a-zA-Z0-9_-]+)$/);
   const isAdminRoute = path === '/admin' || path === '/studio';
@@ -355,349 +378,63 @@ export default function App() {
           <OrderView orderId={orderRouteMatch[1]} onNavigate={navigate} />
         ) : (
           <main className="relative z-10">
-            {/* 1. RideFX Hero Section with Dual Vertical Phone Video Mockups */}
+            {/* 1. Hero Section */}
             <HeroDualPhone
-              onUploadClick={() => scrollToId('studio')}
+              onUploadClick={() => setEditorOpen(true)}
               onSeeExamples={() => scrollToId('showcase')}
+              onSeeTools={() => scrollToId('tools')}
             />
 
-            {/* 2. Tool Cards Row (4 Vertical Looping Video Cards) */}
+            {/* 2. TOOLS */}
             <ToolCardsRow onOpenTool={handleOpenTool} />
 
-            {/* 3. Made With NextWallStreet 3-Column Interactive Showcase */}
+            {/* 3. MADE WITH RIDEFX */}
             <MadeWithShowcase onMakeThis={handleMakeThis} />
 
-            {/* 4. Streamlined Inline Video-to-Video Studio Panel */}
-            <section
-              id="studio"
-              className="mx-auto max-w-[1400px] px-4 pt-16 sm:px-6 lg:px-8 lg:pt-24"
-            >
-              <div className="rounded-3xl border border-[#222224] bg-[#0e0e11] p-6 sm:p-8 lg:p-10">
-                <div className="mb-8 flex flex-col justify-between gap-3 border-b border-[#222224] pb-6 sm:flex-row sm:items-end">
-                  <div>
-                    <p className="font-mono text-xs uppercase tracking-widest text-[#C8FF00]">
-                      Video-to-Video Clip Swap Editor
-                    </p>
-                    <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-chrome sm:text-3xl">
-                      UPLOAD YOUR CLIP &amp; LOCK YOUR RIDE
-                    </h2>
-                  </div>
-                  <p className="max-w-sm text-xs leading-relaxed text-zinc-400">
-                    Supports raw handheld .mp4 / .mov / .webm (4–10s, max 50MB). Rendering
-                    requires an active credit plan.
-                  </p>
-                </div>
-
-                <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-                  {/* Left: Uploader + Vehicle & Ratio Controls + Paywalled CTA */}
-                  <div className="space-y-6 lg:col-span-7">
-                    <StudioDropzone
-                      clip={uploadedClip}
-                      scanState={scanState}
-                      onFileSelected={(file) => void handleFileSelected(file)}
-                      onClear={handleClearClip}
-                      errorMessage={uploadError}
-                    />
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                      {/* Vehicle Type Lock Selector */}
-                      <div className="space-y-2 rounded-xl border border-[#222224] bg-[#09090b] p-4">
-                        <p className="text-xs font-semibold text-zinc-100">
-                          2. Vehicle geometry lock
-                        </p>
-                        <div className="grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setVehicleType('car')}
-                            aria-pressed={vehicleType === 'car'}
-                            className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                              vehicleType === 'car'
-                                ? 'border-[#C8FF00] bg-[#C8FF00]/12 text-[#C8FF00]'
-                                : 'border-[#222224] bg-[#111113] text-zinc-400 hover:text-zinc-100'
-                            }`}
-                          >
-                            <Car className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Car / Cabrio</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setVehicleType('motorcycle')}
-                            aria-pressed={vehicleType === 'motorcycle'}
-                            className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                              vehicleType === 'motorcycle'
-                                ? 'border-[#C8FF00] bg-[#C8FF00]/12 text-[#C8FF00]'
-                                : 'border-[#222224] bg-[#111113] text-zinc-400 hover:text-zinc-100'
-                            }`}
-                          >
-                            <Bike className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Harley / Bike</span>
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Export Framing Selector */}
-                      <div className="space-y-2 rounded-xl border border-[#222224] bg-[#09090b] p-4">
-                        <p className="text-xs font-semibold text-zinc-100">
-                          3. Export framing
-                        </p>
-                        <div className="grid grid-cols-2 gap-2">
-                          {(['9:16', '16:9'] as const).map((ratio) => (
-                            <button
-                              key={ratio}
-                              type="button"
-                              onClick={() => setAspectRatio(ratio)}
-                              aria-pressed={aspectRatio === ratio}
-                              className={`rounded-md border px-3 py-2 font-mono text-xs font-semibold transition-colors cursor-pointer ${
-                                aspectRatio === ratio
-                                  ? 'border-[#C8FF00] bg-[#C8FF00]/12 text-[#C8FF00]'
-                                  : 'border-[#222224] bg-[#111113] text-zinc-400 hover:text-zinc-100'
-                              }`}
-                            >
-                              {ratio === '9:16' ? '9:16 Reels' : '16:9 Wide'}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Scene selector quick dropdown */}
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                      <label htmlFor="preset-select" className="text-xs font-semibold text-zinc-200">
-                        4. Target universe ({CAR_PRESETS.length} presets)
-                      </label>
-                      <select
-                        id="preset-select"
-                        value={selectedPresetId}
-                        onChange={(e) => {
-                          idempotencyKeyRef.current = null;
-                          setSelectedPresetId(e.target.value);
-                        }}
-                        className="w-full rounded-md border border-[#2c2c30] bg-[#050505] px-3 py-2 text-xs text-zinc-100 focus:border-[#C8FF00] focus:outline-none sm:w-80"
-                      >
-                        {CAR_PRESETS.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.title}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {generateError && (
-                      <p role="alert" className="text-xs font-medium text-rose-400">
-                        {generateError}
-                      </p>
-                    )}
-
-                    {/* Whop Paywall Gate inside Studio Editor */}
-                    {!hasCredits && (
-                      <div className="rounded-xl border border-[#C8FF00]/35 bg-[#C8FF00]/[0.05] p-4">
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                          <div className="min-w-0">
-                            <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#C8FF00]">
-                              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>Whop Paywall · Credits Required</span>
-                            </p>
-                            <p className="mt-1 text-xs leading-relaxed text-zinc-300">
-                              Previewing scenes is free. Activate a Whop credit plan to unlock 4K video rendering.
-                            </p>
-                          </div>
-                          <div className="flex shrink-0 flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenPlan('enthusiast')}
-                              className="rounded-md bg-[#C8FF00] px-3 py-2 text-[11px] font-extrabold text-[#050505] hover:bg-[#d8ff40] transition-colors cursor-pointer"
-                            >
-                              $19/mo · 5 Credits
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenPlan('pro')}
-                              className="rounded-md border border-white/20 bg-[#111113] px-3 py-2 text-[11px] font-semibold text-white hover:border-[#C8FF00] hover:text-[#C8FF00] transition-colors cursor-pointer"
-                            >
-                              $69/mo · 25 Credits
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => void handleGenerate()}
-                      disabled={generating || scanState === 'scanning'}
-                      aria-busy={generating}
-                      className="flex w-full items-center justify-center gap-2 rounded-md bg-[#C8FF00] px-6 py-4 text-sm font-extrabold uppercase tracking-wide text-[#050505] hover:bg-[#d8ff40] disabled:cursor-not-allowed disabled:opacity-65 transition-colors cursor-pointer"
-                    >
-                      {generating ? (
-                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      ) : !hasCredits ? (
-                        <Lock className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Film className="h-4 w-4" aria-hidden="true" />
-                      )}
-                      <span>
-                        {generating
-                          ? 'Starting 4K Clip Swap...'
-                          : !hasCredits
-                          ? 'Unlock with Whop to Generate (1 Credit)'
-                          : 'Generate 4K Video (1 Credit)'}
-                      </span>
-                      {!generating && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
-                    </button>
-
-                    {/* Persistent Recent Orders Strip */}
-                    {myOrders.length > 0 && (
-                      <div className="border-t border-[#222224] pt-4">
-                        <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
-                          <span>Your Recent Renders ({myOrders.length})</span>
-                          {session?.customerEmail && <span>{session.customerEmail}</span>}
-                        </div>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          {myOrders.slice(0, 5).map((ord) => (
-                            <button
-                              key={ord.id}
-                              type="button"
-                              onClick={() => navigate(`/order/${ord.id}`)}
-                              className="inline-flex items-center gap-2 rounded-md border border-[#222224] bg-[#050505] px-3 py-1.5 text-xs text-zinc-200 hover:border-[#C8FF00] hover:text-[#C8FF00] transition-colors cursor-pointer"
-                            >
-                              <span className="font-mono font-semibold">{ord.id}</span>
-                              <span className="text-zinc-600">·</span>
-                              <span className="max-w-[150px] truncate">{ord.presetName}</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Right: Selected Universe Live Looping <video> Preview */}
-                  <div className="lg:col-span-5">
-                    <div className="overflow-hidden rounded-2xl border border-[#222224] bg-[#09090b]">
-                      <div className="relative aspect-[9/12] max-h-[460px] w-full overflow-hidden bg-black">
-                        <LoopingVideo
-                          src={selectedPreset.videoUrl}
-                          fallbackSrc={selectedPreset.fallbackVideoUrl}
-                          fallbackFilterClass={selectedPreset.fallbackFilterClass}
-                          ariaLabel={`Selected preset preview: ${selectedPreset.title}`}
-                          className="h-full w-full object-cover"
-                        />
-                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
-                        {selectedPreset.badge && (
-                          <span className="pointer-events-none absolute left-4 top-4 rounded-md bg-[#C8FF00] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#050505]">
-                            {selectedPreset.badge}
-                          </span>
-                        )}
-                        {!hasCredits && (
-                          <button
-                            type="button"
-                            onClick={() => handleOpenPlan('enthusiast')}
-                            className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-[#C8FF00]/40 bg-black/75 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#C8FF00] backdrop-blur-md hover:bg-black/90 transition-colors cursor-pointer"
-                          >
-                            <Lock className="h-3 w-3" aria-hidden="true" />
-                            <span>Whop Paywall</span>
-                          </button>
-                        )}
-                        <div className="pointer-events-none absolute inset-x-4 bottom-4">
-                          <p className="font-mono text-[11px] text-[#C8FF00]">
-                            Active Universe · {selectedPreset.category}
-                          </p>
-                          <h3 className="mt-0.5 font-display text-base font-bold text-white">
-                            {selectedPreset.title}
-                          </h3>
-                          <p className="mt-1 text-xs leading-relaxed text-zinc-300">
-                            {selectedPreset.tagline}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* 5. Places to ride & Light and weather Carousels */}
+            {/* 4. PLACES TO RIDE & LIGHT AND WEATHER */}
             <PresetCarousels
               selectedPresetId={selectedPresetId}
               onSelectPreset={handleSelectPresetCard}
             />
 
-            {/* 6. 3-Step Guide, 2 Plans, Credit Table, FAQ Accordion & Bottom CTA */}
+            {/* 5. HOW IT WORKS, PRICING, HOW CREDITS WORK, NEED MORE CREDITS, FAQ & BOTTOM CTA */}
             <PricingSection
               onSelectPlan={handleOpenPlan}
-              onStartCreating={() => scrollToId('studio')}
+              onStartCreating={() => setEditorOpen(true)}
             />
           </main>
         )}
 
-        {/* 4-Column RideFX Footer (Strictly NO Admin link) */}
-        <footer className="relative z-10 border-t border-[#222224] bg-[#050505]">
-          <div className="mx-auto grid max-w-[1400px] grid-cols-2 gap-8 px-4 py-14 text-xs sm:px-6 md:grid-cols-4 lg:px-8">
-            <div className="col-span-2 md:col-span-1">
-              <span className="font-display text-sm font-extrabold tracking-tight text-chrome">
-                NEXTWALLSTREET
+        {/* Exact 3-Column RideFX Footer */}
+        <footer className="relative z-10 border-t border-[#1c1c1f] bg-[#050505]">
+          <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-10 px-4 py-14 text-xs sm:px-6 md:grid-cols-[1.6fr_1fr_1fr] lg:px-8">
+            <div>
+              <span
+                style={{ fontFamily: '"Michroma", var(--font-display)' }}
+                className="text-base font-normal uppercase tracking-[0.12em] text-chrome"
+              >
+                RIDEFX
               </span>
-              <p className="mt-3 max-w-xs leading-relaxed text-zinc-500">
-                Video-to-video clip swap studio built for car enthusiasts, Harley-Davidson
-                riders, and dealerships across the US, UK, and Australia.
+              <p className="mt-3 max-w-xs text-[12px] leading-relaxed text-zinc-500">
+                AI video tools built for vehicle and bike creators.
               </p>
             </div>
 
             <div>
-              <h4 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
-                Studio
+              <h4 className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                Tools
               </h4>
-              <ul className="mt-3 space-y-2.5 text-zinc-500">
+              <ul className="mt-3.5 space-y-2.5 text-zinc-400">
                 <li>
                   <button
                     type="button"
-                    onClick={() => scrollToId('studio')}
-                    className="hover:text-[#C8FF00] transition-colors cursor-pointer"
+                    onClick={() => {
+                      setSelectedPresetId('harley-route66');
+                      setEditorOpen(true);
+                    }}
+                    className="hover:text-white transition-colors cursor-pointer"
                   >
-                    Upload Clip
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => scrollToId('showcase')}
-                    className="hover:text-[#C8FF00] transition-colors cursor-pointer"
-                  >
-                    Showcase
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => scrollToId('scenes')}
-                    className="hover:text-[#C8FF00] transition-colors cursor-pointer"
-                  >
-                    Places &amp; Weather
-                  </button>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <h4 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
-                Scenes
-              </h4>
-              <ul className="mt-3 space-y-2.5 text-zinc-500">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => scrollToId('places-to-ride')}
-                    className="hover:text-[#C8FF00] transition-colors cursor-pointer"
-                  >
-                    Places to Ride
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => scrollToId('light-and-weather')}
-                    className="hover:text-[#C8FF00] transition-colors cursor-pointer"
-                  >
-                    Light &amp; Weather
+                    Background Swap
                   </button>
                 </li>
                 <li>
@@ -706,53 +443,411 @@ export default function App() {
                     onClick={() => {
                       setSelectedPresetId('harley-route66');
                       setVehicleType('motorcycle');
-                      scrollToId('studio');
+                      setEditorOpen(true);
                     }}
-                    className="hover:text-[#C8FF00] transition-colors cursor-pointer"
+                    className="hover:text-white transition-colors cursor-pointer"
                   >
-                    Harley Route 66
+                    Bike Swap
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedPresetId('fortnite-tilted');
+                      setEditorOpen(true);
+                    }}
+                    className="hover:text-white transition-colors cursor-pointer"
+                  >
+                    Character Swap
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => scrollToId('light-and-weather')}
+                    className="hover:text-white transition-colors cursor-pointer"
+                  >
+                    Lighting &amp; Weather
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedPresetId('fast-furious-vault');
+                      setEditorOpen(true);
+                    }}
+                    className="hover:text-white transition-colors cursor-pointer"
+                  >
+                    Car Chase
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => setEditorOpen(true)}
+                    className="hover:text-white transition-colors cursor-pointer"
+                  >
+                    Image Generator
                   </button>
                 </li>
               </ul>
             </div>
 
             <div>
-              <h4 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
-                Plans &amp; Billing
+              <h4 className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-zinc-400">
+                Company
               </h4>
-              <ul className="mt-3 space-y-2.5 text-zinc-500">
+              <ul className="mt-3.5 space-y-2.5 text-zinc-400">
                 <li>
                   <button
                     type="button"
-                    onClick={() => handleOpenPlan('enthusiast')}
-                    className="hover:text-[#C8FF00] transition-colors cursor-pointer"
+                    onClick={() => scrollToId('pricing')}
+                    className="hover:text-white transition-colors cursor-pointer"
                   >
-                    Enthusiast · $19/mo
+                    Pricing
                   </button>
                 </li>
                 <li>
                   <button
                     type="button"
-                    onClick={() => handleOpenPlan('pro')}
-                    className="hover:text-[#C8FF00] transition-colors cursor-pointer"
+                    onClick={() => scrollToId('faq')}
+                    className="hover:text-white transition-colors cursor-pointer"
                   >
-                    Pro Dealer · $69/mo
+                    FAQ
                   </button>
                 </li>
                 <li>
-                  <span className="text-zinc-600">USD Billing · Cancel Anytime</span>
+                  <button
+                    type="button"
+                    onClick={() => scrollToId('pricing')}
+                    className="hover:text-white transition-colors cursor-pointer"
+                  >
+                    Promotions
+                  </button>
+                </li>
+                <li>
+                  <a
+                    href="mailto:ridefx546@gmail.com"
+                    className="hover:text-white transition-colors"
+                  >
+                    Contact
+                  </a>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => scrollToId('faq')}
+                    className="hover:text-white transition-colors cursor-pointer"
+                  >
+                    Terms
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => scrollToId('faq')}
+                    className="hover:text-white transition-colors cursor-pointer"
+                  >
+                    Privacy
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => scrollToId('faq')}
+                    className="hover:text-white transition-colors cursor-pointer"
+                  >
+                    Refunds
+                  </button>
                 </li>
               </ul>
             </div>
           </div>
 
           <div className="border-t border-[#18181b]">
-            <div className="mx-auto flex max-w-[1400px] flex-col items-start justify-between gap-2 px-4 py-5 text-[11px] text-zinc-600 sm:flex-row sm:items-center sm:px-6 lg:px-8">
-              <span>© 2026 NextWallStreet.com. All rights reserved.</span>
-              <span>US · UK · AU Automotive &amp; Motorcycle Video Studio</span>
+            <div className="mx-auto max-w-[1400px] px-4 py-6 text-[11px] text-zinc-500 sm:px-6 lg:px-8">
+              <div className="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
+                <span>© 2026 RideFX. All rights reserved.</span>
+                <span>Made for riders.</span>
+              </div>
+              <p className="mt-2 text-[10.5px] text-zinc-600">
+                RideFX uses AI to make videos and pictures. Results may vary, and we
+                can&apos;t guarantee a perfect result every time. Failed renders are
+                refunded automatically. See our{' '}
+                <button
+                  type="button"
+                  onClick={() => scrollToId('faq')}
+                  className="underline decoration-zinc-700 underline-offset-2 hover:text-zinc-400 cursor-pointer"
+                >
+                  Terms
+                </button>
+                .
+              </p>
             </div>
           </div>
         </footer>
+
+        {/* Editor Modal (opened by CTAs, keeps landing page 100% faithful to RideFX layout) */}
+        <AnimatePresence>
+          {editorOpen && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="ridefx-editor-title"
+            >
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setEditorOpen(false)}
+                className="absolute inset-0 bg-black/85 backdrop-blur-sm"
+              />
+
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 12 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#222224] bg-[#0b0b0d] shadow-2xl"
+              >
+                <div className="flex items-start justify-between gap-4 border-b border-[#1f1f22] px-6 py-4">
+                  <div>
+                    <h2
+                      id="ridefx-editor-title"
+                      style={{ fontFamily: '"Michroma", var(--font-display)' }}
+                      className="text-base font-normal uppercase tracking-[0.06em] text-chrome sm:text-lg"
+                    >
+                      UPLOAD YOUR CLIP
+                    </h2>
+                    <p className="mt-1 text-xs text-zinc-400">
+                      {selectedOptionLabel}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditorOpen(false)}
+                    aria-label="Close editor"
+                    className="rounded-md border border-[#2a2a2e] p-1.5 text-zinc-400 hover:border-white/40 hover:text-white cursor-pointer"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="overflow-y-auto p-6">
+                  <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+                    <div className="space-y-5 lg:col-span-7">
+                      <StudioDropzone
+                        clip={uploadedClip}
+                        scanState={scanState}
+                        onFileSelected={(file) => void handleFileSelected(file)}
+                        onClear={handleClearClip}
+                        errorMessage={uploadError}
+                      />
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="space-y-2 rounded-xl border border-[#222224] bg-[#08080a] p-3.5">
+                          <p className="text-xs font-semibold text-zinc-100">2. Vehicle</p>
+                          <div className="grid grid-cols-2 gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setVehicleType('motorcycle')}
+                              aria-pressed={vehicleType === 'motorcycle'}
+                              className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                                vehicleType === 'motorcycle'
+                                  ? 'border-[#C8FF00] bg-[#C8FF00]/12 text-[#C8FF00]'
+                                  : 'border-[#222224] bg-[#111113] text-zinc-400 hover:text-zinc-100'
+                              }`}
+                            >
+                              <Bike className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Bike</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setVehicleType('car')}
+                              aria-pressed={vehicleType === 'car'}
+                              className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                                vehicleType === 'car'
+                                  ? 'border-[#C8FF00] bg-[#C8FF00]/12 text-[#C8FF00]'
+                                  : 'border-[#222224] bg-[#111113] text-zinc-400 hover:text-zinc-100'
+                              }`}
+                            >
+                              <Car className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Vehicle</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2 rounded-xl border border-[#222224] bg-[#08080a] p-3.5">
+                          <p className="text-xs font-semibold text-zinc-100">3. Framing</p>
+                          <div className="grid grid-cols-2 gap-2">
+                            {(['9:16', '16:9'] as const).map((ratio) => (
+                              <button
+                                key={ratio}
+                                type="button"
+                                onClick={() => setAspectRatio(ratio)}
+                                aria-pressed={aspectRatio === ratio}
+                                className={`rounded-md border px-3 py-2 font-mono text-xs font-semibold transition-colors cursor-pointer ${
+                                  aspectRatio === ratio
+                                    ? 'border-[#C8FF00] bg-[#C8FF00]/12 text-[#C8FF00]'
+                                    : 'border-[#222224] bg-[#111113] text-zinc-400 hover:text-zinc-100'
+                                }`}
+                              >
+                                {ratio === '9:16' ? '9:16' : '16:9'}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <label
+                          htmlFor="preset-select"
+                          className="text-xs font-semibold text-zinc-200"
+                        >
+                          4. Pick what to change
+                        </label>
+                        <select
+                          id="preset-select"
+                          value={selectedPresetId}
+                          onChange={(e) => {
+                            idempotencyKeyRef.current = null;
+                            setSelectedPresetId(e.target.value);
+                          }}
+                          className="w-full rounded-md border border-[#2c2c30] bg-[#050505] px-3 py-2 text-xs text-zinc-100 focus:border-[#C8FF00] focus:outline-none sm:w-72"
+                        >
+                          {EDITOR_OPTIONS.map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {generateError && (
+                        <p role="alert" className="text-xs font-medium text-rose-400">
+                          {generateError}
+                        </p>
+                      )}
+
+                      {!hasCredits && (
+                        <div className="rounded-xl border border-[#C8FF00]/35 bg-[#C8FF00]/[0.05] p-4">
+                          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="min-w-0">
+                              <p className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#C8FF00]">
+                                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Whop Paywall · Plan Required</span>
+                              </p>
+                              <p className="mt-1 text-xs text-zinc-300">
+                                Plans from $12/month. Pick a plan to unlock video generation.
+                              </p>
+                            </div>
+                            <div className="flex shrink-0 flex-wrap gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenPlan('enthusiast')}
+                                className="rounded-md bg-[#C8FF00] px-2.5 py-1.5 text-[11px] font-extrabold text-[#050505] hover:bg-[#d8ff40] cursor-pointer"
+                              >
+                                Rider $12
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenPlan('basic')}
+                                className="rounded-md border border-white/20 bg-[#111113] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:border-[#C8FF00] cursor-pointer"
+                              >
+                                Basic $34
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenPlan('pro')}
+                                className="rounded-md border border-white/20 bg-[#111113] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:border-[#C8FF00] cursor-pointer"
+                              >
+                                Creator $69
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => void handleGenerate()}
+                        disabled={generating || scanState === 'scanning'}
+                        aria-busy={generating}
+                        className="flex w-full items-center justify-center gap-2 rounded-md bg-[#C8FF00] px-6 py-3.5 text-xs font-extrabold uppercase tracking-wider text-[#050505] hover:bg-[#d8ff40] disabled:cursor-not-allowed disabled:opacity-65 transition-colors cursor-pointer sm:text-sm"
+                      >
+                        {generating ? (
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        ) : !hasCredits ? (
+                          <Lock className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Film className="h-4 w-4" aria-hidden="true" />
+                        )}
+                        <span>
+                          {generating
+                            ? 'Starting render...'
+                            : !hasCredits
+                            ? 'Unlock with Whop to Make It'
+                            : 'Make It'}
+                        </span>
+                        {!generating && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
+                      </button>
+
+                      {myOrders.length > 0 && (
+                        <div className="border-t border-[#1f1f22] pt-3">
+                          <p className="font-mono text-[10.5px] text-zinc-400">
+                            Your videos ({myOrders.length})
+                          </p>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            {myOrders.slice(0, 4).map((ord) => (
+                              <button
+                                key={ord.id}
+                                type="button"
+                                onClick={() => {
+                                  setEditorOpen(false);
+                                  navigate(`/order/${ord.id}`);
+                                }}
+                                className="inline-flex items-center gap-2 rounded-md border border-[#222224] bg-[#050505] px-2.5 py-1 text-xs text-zinc-200 hover:border-[#C8FF00] cursor-pointer"
+                              >
+                                <span className="font-mono font-semibold">{ord.id}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Right: Clean Video Preview */}
+                    <div className="lg:col-span-5">
+                      <div className="overflow-hidden rounded-2xl border border-[#222224] bg-[#050505]">
+                        <div className="relative aspect-[9/14] max-h-[430px] w-full overflow-hidden bg-black">
+                          <LoopingVideo
+                            src={selectedPreset.videoUrl}
+                            fallbackSrc={selectedPreset.fallbackVideoUrl}
+                            ariaLabel="Selected tool preview"
+                            className="h-full w-full object-cover"
+                          />
+                          {!hasCredits && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenPlan('enthusiast')}
+                              className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#C8FF00]/40 bg-black/75 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#C8FF00] backdrop-blur-md hover:bg-black/90 transition-colors cursor-pointer"
+                            >
+                              <Lock className="h-3 w-3" aria-hidden="true" />
+                              <span>Whop Paywall</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
 
         <WhopCheckoutModal
           isOpen={checkoutOpen}

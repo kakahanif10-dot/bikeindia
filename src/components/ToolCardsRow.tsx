@@ -9,19 +9,16 @@ interface ToolCardsRowProps {
 
 export function ToolCardsRow({ onOpenTool }: ToolCardsRowProps) {
   return (
-    <section className="mx-auto max-w-[1400px] px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-        <div>
-          <p className="font-mono text-xs uppercase tracking-widest text-[#C8FF00]">
-            AI Clip Swap Tools
-          </p>
-          <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-chrome sm:text-3xl">
-            BUILT FOR CARS &amp; CRUISERS
-          </h2>
-        </div>
-        <p className="max-w-md text-sm text-zinc-400">
-          Pick a workflow to preload the studio editor with calibrated geometry locks for
-          cars, cabriolets, or moving motorcycles.
+    <section id="tools" className="mx-auto max-w-[1400px] px-4 py-14 sm:px-6 lg:px-8 lg:py-20">
+      <div>
+        <h2
+          style={{ fontFamily: '"Michroma", var(--font-display)' }}
+          className="text-xl font-normal uppercase tracking-[0.06em] text-chrome sm:text-[26px]"
+        >
+          TOOLS
+        </h2>
+        <p className="mt-2 text-sm text-zinc-400">
+          Every one starts with a clip from your phone.
         </p>
       </div>
 

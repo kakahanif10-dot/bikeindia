@@ -121,13 +121,13 @@ export function WhopCheckoutModal({
               <div>
                 <div className="flex items-center gap-2 font-mono text-xs text-[#C8FF00]">
                   <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Whop Embedded Checkout · NextWallStreet.com</span>
+                  <span>RideFX Checkout · Whop</span>
                 </div>
                 <h2
                   id="whop-checkout-title"
                   className="mt-1 font-display text-lg font-bold text-white sm:text-xl"
                 >
-                  Activate credits to render your 4K clip
+                  Choose your RideFX plan
                 </h2>
               </div>
               <button
@@ -140,8 +140,8 @@ export function WhopCheckoutModal({
               </button>
             </div>
 
-            {/* Plan Switcher */}
-            <div className="grid grid-cols-2 gap-3 border-b border-[#222224] bg-[#050505] px-6 py-3.5">
+            {/* 3-Plan Switcher matching RideFX Rider / Basic / Creator */}
+            <div className="grid grid-cols-3 gap-2.5 border-b border-[#222224] bg-[#050505] px-6 py-3.5">
               {PRICING_PLANS.map((plan) => {
                 const isSelected = plan.id === selectedPlan;
                 return (
@@ -155,24 +155,23 @@ export function WhopCheckoutModal({
                         : 'border-[#222224] bg-[#111113] hover:border-zinc-500'
                     }`}
                   >
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-sm font-semibold text-zinc-100">
-                        {plan.id === 'enthusiast' ? 'Enthusiast' : 'Pro / Dealer'}
+                    <div className="flex items-baseline justify-between gap-1">
+                      <span className="text-xs font-bold text-zinc-100 sm:text-sm">
+                        {plan.name}
                       </span>
-                      <span className="font-mono text-sm font-bold text-[#C8FF00] tabular-nums">
-                        ${plan.priceUsd}/mo
+                      <span className="font-mono text-xs font-bold text-[#C8FF00] tabular-nums sm:text-sm">
+                        ${plan.priceUsd}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-[11px] text-zinc-400 tabular-nums">
-                      {plan.creditsPerMonth} Credits ·{' '}
-                      {plan.id === 'pro' ? 'Watermark-Free' : 'Subtle Badge'}
+                    <p className="mt-0.5 text-[10.5px] text-zinc-400 tabular-nums">
+                      {plan.creditsPerMonth} credits · No watermark
                     </p>
                   </button>
                 );
               })}
             </div>
 
-            {/* Persistent Email Binding / Account Login */}
+            {/* Email Binding */}
             <form
               onSubmit={handleSaveEmail}
               className="flex flex-col gap-2 border-b border-[#222224] bg-[#111113] px-6 py-3 sm:flex-row sm:items-center"
@@ -187,7 +186,7 @@ export function WhopCheckoutModal({
               <input
                 id="buyer-email-bind"
                 type="email"
-                placeholder="you@example.com — recover credits across devices"
+                placeholder="you@example.com"
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
                 required
@@ -211,7 +210,7 @@ export function WhopCheckoutModal({
               </p>
             )}
 
-            {/* Embedded Whop Checkout Frame or Setup Info */}
+            {/* Embedded Whop Checkout Frame or Plan Summary */}
             <div className="overflow-y-auto px-6 py-5">
               {checkoutUrl ? (
                 <div className="overflow-hidden rounded-xl border border-[#222224] bg-[#0e0e12]">
@@ -230,7 +229,7 @@ export function WhopCheckoutModal({
                         {activePlanObj.name}
                       </h3>
                       <p className="mt-1 text-xs text-zinc-400">
-                        Instant delivery · Cancel anytime in 1 click · No free trial
+                        Renews monthly · Cancel anytime · No watermark
                       </p>
                     </div>
                     <div className="text-right">
@@ -238,7 +237,7 @@ export function WhopCheckoutModal({
                         ${activePlanObj.priceUsd}
                       </div>
                       <div className="font-mono text-[11px] font-semibold text-[#C8FF00] tabular-nums">
-                        +{activePlanObj.creditsPerMonth} credits
+                        {activePlanObj.creditsPerMonth} credits / mo
                       </div>
                     </div>
                   </div>
@@ -275,7 +274,7 @@ export function WhopCheckoutModal({
                       in environment settings. Checkout automatically syncs your{' '}
                       <code className="font-mono text-[11px]">userSessionId</code> so{' '}
                       <code className="font-mono text-[11px]">/api/webhooks/whop</code> credits
-                      the exact buyer upon payment.
+                      your account upon payment.
                     </p>
                   </div>
 

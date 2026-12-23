@@ -27,7 +27,7 @@ export type OrderStatus =
   | 'completed'
   | 'failed';
 
-export type PlanId = 'enthusiast' | 'pro';
+export type PlanId = 'enthusiast' | 'basic' | 'pro';
 
 export interface MotionPreset {
   id: string;

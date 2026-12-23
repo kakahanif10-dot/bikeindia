@@ -46,10 +46,10 @@ export function StudioDropzone({
     <div className="space-y-2">
       <div className="flex items-center justify-between text-xs">
         <label htmlFor="clip-upload-input" className="font-semibold text-zinc-100">
-          1. Upload your car or Harley clip
+          1. Upload your clip
         </label>
         <span className="font-mono text-[11px] text-zinc-400">
-          MP4 / MOV / WebM · 4–10s · Max 50MB
+          MP4 / MOV / WebM · 4–30s · Max 50MB
         </span>
       </div>
 
@@ -96,10 +96,10 @@ export function StudioDropzone({
             <Upload className="h-5 w-5" aria-hidden="true" />
           </div>
           <p className="mt-3 text-sm font-semibold text-zinc-100">
-            Drop raw car, cabriolet, or Harley-Davidson clip
+            Drop a phone video of your bike or vehicle
           </p>
           <p className="mt-1 text-xs text-zinc-400">
-            Click to browse or drag .mp4 / .mov / .webm (4–10s, max 50MB)
+            Click to browse or drag .mp4 / .mov / .webm (4–30s, max 50MB)
           </p>
         </div>
       ) : (
@@ -122,7 +122,7 @@ export function StudioDropzone({
                 <div className="scan-beam-vertical h-16 w-full bg-gradient-to-b from-transparent via-[#C8FF00]/45 to-transparent border-b border-[#C8FF00]" />
                 <div className="absolute inset-x-0 bottom-3 flex justify-center">
                   <span className="rounded-full border border-[#C8FF00]/70 bg-black/85 px-3 py-1 font-mono text-[11px] font-medium text-[#C8FF00] backdrop-blur-sm">
-                    Locking vehicle geometry, wheels &amp; chrome...
+                    Preparing your clip...
                   </span>
                 </div>
               </div>

@@ -1,74 +1,190 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight } from 'lucide-react';
-import { HERO_DEMO_PAIRS } from '../data/presets';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import { LoopingVideo } from './LoopingVideo';
 
-const CYCLING_WORDS = ['BACKGROUND.', 'WEATHER.', 'UNIVERSE.', 'REALITY.'];
+interface HeroSlide {
+  id: string;
+  prefix: string;
+  word: string;
+  ctaLabel: string;
+  cardLabel: string;
+  cardValue: string;
+  beforeVideoUrl: string;
+  beforeFallbackUrl: string;
+  afterVideoUrl: string;
+  afterFallbackUrl: string;
+}
+
+const HERO_SLIDES: HeroSlide[] = [
+  {
+    id: 'background',
+    prefix: 'SWAP ANY',
+    word: 'BACKGROUND.',
+    ctaLabel: 'UPLOAD YOUR CLIP',
+    cardLabel: 'New place',
+    cardValue: 'Sunset Beach',
+    beforeVideoUrl: '/assets/aistudio/ride-before__1__e605d2ea.mp4',
+    beforeFallbackUrl: '/demos/fast/sunset-before.mp4',
+    afterVideoUrl: '/assets/aistudio/ride-after__1__5eb770c8.mp4',
+    afterFallbackUrl: '/demos/fast/sunset-after.mp4',
+  },
+  {
+    id: 'car-chase',
+    prefix: 'ADD A',
+    word: 'CAR CHASE.',
+    ctaLabel: 'TRY CAR CHASE',
+    cardLabel: 'Chase car',
+    cardValue: 'Beach Cruiser',
+    beforeVideoUrl: '/assets/aistudio/ride-before__1__e605d2ea.mp4',
+    beforeFallbackUrl: '/demos/fast/sunset-before.mp4',
+    afterVideoUrl: '/assets/aistudio/police-chase_90df3bf9.mp4',
+    afterFallbackUrl: '/demos/fast/police-chase.mp4',
+  },
+  {
+    id: 'rider',
+    prefix: 'SWAP ANY',
+    word: 'RIDER.',
+    ctaLabel: 'UPLOAD YOUR CLIP',
+    cardLabel: 'New rider',
+    cardValue: 'Raider',
+    beforeVideoUrl: '/assets/aistudio/character-before_ca27fdd9.mp4',
+    beforeFallbackUrl: '/demos/fast/character-after.mp4',
+    afterVideoUrl: '/assets/aistudio/character-after__1__4e1d5f06.mp4',
+    afterFallbackUrl: '/demos/fast/character-after.mp4',
+  },
+  {
+    id: 'bike',
+    prefix: 'SWAP ANY',
+    word: 'BIKE.',
+    ctaLabel: 'UPLOAD YOUR CLIP',
+    cardLabel: 'New bike',
+    cardValue: 'Red Suron',
+    beforeVideoUrl: '/assets/aistudio/bike-before_469ce0a0.mp4',
+    beforeFallbackUrl: '/demos/fast/bike-after.mp4',
+    afterVideoUrl: '/assets/aistudio/bike-after__1__b4a5c582.mp4',
+    afterFallbackUrl: '/demos/fast/bike-after.mp4',
+  },
+  {
+    id: 'weather',
+    prefix: 'SWAP ANY',
+    word: 'WEATHER.',
+    ctaLabel: 'UPLOAD YOUR CLIP',
+    cardLabel: 'New weather',
+    cardValue: 'Snow',
+    beforeVideoUrl: '/assets/aistudio/snow-before__1__190f8de4.mp4',
+    beforeFallbackUrl: '/demos/fast/snow-before.mp4',
+    afterVideoUrl: '/assets/aistudio/snow-after__1__3fddb339.mp4',
+    afterFallbackUrl: '/demos/fast/snow-after.mp4',
+  },
+  {
+    id: 'light',
+    prefix: 'SWAP ANY',
+    word: 'LIGHT.',
+    ctaLabel: 'UPLOAD YOUR CLIP',
+    cardLabel: 'New light',
+    cardValue: 'Golden sunset',
+    beforeVideoUrl: '/assets/aistudio/light-before_10f5b0ef.mp4',
+    beforeFallbackUrl: '/assets/aistudio/light-golden-sunset_56678954.mp4',
+    afterVideoUrl: '/assets/aistudio/light-golden-sunset_56678954.mp4',
+    afterFallbackUrl: '/demos/fast/lighting-sunset.mp4',
+  },
+  {
+    id: 'place',
+    prefix: 'SWAP ANY',
+    word: 'PLACE.',
+    ctaLabel: 'UPLOAD YOUR CLIP',
+    cardLabel: 'New place',
+    cardValue: 'Night garage',
+    beforeVideoUrl: '/assets/aistudio/car-before_a58c2119.mp4',
+    beforeFallbackUrl: '/assets/aistudio/car-after_8c0d0ae0.mp4',
+    afterVideoUrl: '/assets/aistudio/car-after_8c0d0ae0.mp4',
+    afterFallbackUrl: '/assets/aistudio/car-after_8c0d0ae0.mp4',
+  },
+];
 
 interface HeroDualPhoneProps {
   onUploadClick: () => void;
   onSeeExamples: () => void;
+  onSeeTools?: () => void;
 }
 
-export function HeroDualPhone({ onUploadClick, onSeeExamples }: HeroDualPhoneProps) {
-  const [wordIndex, setWordIndex] = useState(0);
-  const [displayText, setDisplayText] = useState(CYCLING_WORDS[0]);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [demoIndex, setDemoIndex] = useState(0);
+export function HeroDualPhone({
+  onUploadClick,
+  onSeeExamples,
+  onSeeTools,
+}: HeroDualPhoneProps) {
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [headlineText, setHeadlineText] = useState(HERO_SLIDES[0].word);
+  const [cardText, setCardText] = useState(HERO_SLIDES[0].cardValue);
+  const [phase, setPhase] = useState<'typing' | 'holding' | 'deleting'>('holding');
 
-  // Typewriter cycling effect matching RideFX hero headline
+  const activeSlide = HERO_SLIDES[slideIndex] || HERO_SLIDES[0];
+  const nextSlideIndex = (slideIndex + 1) % HERO_SLIDES.length;
+
+  // Synchronized typewriter animation driving both the hero headline word
+  // and the floating card text inside Phone 1, paired with video transitions.
   useEffect(() => {
-    const target = CYCLING_WORDS[wordIndex];
+    const targetWord = activeSlide.word;
+    const targetCard = activeSlide.cardValue;
     let timeoutId: number;
 
-    if (!isDeleting && displayText === target) {
-      timeoutId = window.setTimeout(() => setIsDeleting(true), 1900);
-    } else if (isDeleting && displayText === '') {
-      setIsDeleting(false);
-      setWordIndex((prev) => (prev + 1) % CYCLING_WORDS.length);
-      return;
-    } else {
-      const nextLen = isDeleting ? displayText.length - 1 : displayText.length + 1;
-      const delay = isDeleting ? 48 : 88;
+    if (phase === 'holding') {
       timeoutId = window.setTimeout(() => {
-        setDisplayText(target.slice(0, nextLen));
-      }, delay);
+        setPhase('deleting');
+      }, 3800);
+    } else if (phase === 'deleting') {
+      if (headlineText.length > 0 || cardText.length > 0) {
+        timeoutId = window.setTimeout(() => {
+          setHeadlineText((prev) => prev.slice(0, Math.max(0, prev.length - 1)));
+          setCardText((prev) => prev.slice(0, Math.max(0, prev.length - 1)));
+        }, 38);
+      } else {
+        setSlideIndex((prev) => (prev + 1) % HERO_SLIDES.length);
+        setPhase('typing');
+        return;
+      }
+    } else {
+      const doneHeadline = headlineText.length >= targetWord.length;
+      const doneCard = cardText.length >= targetCard.length;
+
+      if (!doneHeadline || !doneCard) {
+        timeoutId = window.setTimeout(() => {
+          if (!doneHeadline) {
+            setHeadlineText(targetWord.slice(0, headlineText.length + 1));
+          }
+          if (!doneCard) {
+            setCardText(targetCard.slice(0, cardText.length + 1));
+          }
+        }, 62);
+      } else {
+        setPhase('holding');
+        return;
+      }
     }
 
     return () => window.clearTimeout(timeoutId);
-  }, [displayText, isDeleting, wordIndex]);
-
-  // Auto-cycle between the two real attached before/after clips (Sunset Beach & Snow Blizzard).
-  // Keying on demoIndex resets the timer whenever the user manually picks a loop.
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setDemoIndex((prev) => (prev + 1) % 2);
-    }, 10000);
-    return () => window.clearTimeout(timer);
-  }, [demoIndex]);
-
-  const activePair = HERO_DEMO_PAIRS[demoIndex] || HERO_DEMO_PAIRS[0];
-  const isWeatherSwap = activePair.id === 'hero-snow-blizzard';
+  }, [activeSlide.cardValue, activeSlide.word, cardText, headlineText, phase]);
 
   return (
-    <section className="relative overflow-hidden border-b border-[#222224] bg-[#050505] pb-16 pt-10 sm:pb-20 sm:pt-14 lg:pb-24 lg:pt-16">
+    <section className="relative overflow-hidden border-b border-[#222224] bg-[#050505] pb-12 pt-10 sm:pb-14 sm:pt-14 lg:pb-16 lg:pt-16">
       <div className="mx-auto grid max-w-[1400px] grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8">
-        {/* Left Column: Metallic Chrome Typewriter Headline + Lime CTAs */}
+        {/* Left Column: Metallic Chrome Headline + Synced Lime Typewriter + CTAs */}
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
           className="lg:col-span-6"
         >
-          <p className="font-mono text-xs font-medium tracking-widest text-[#C8FF00]">
-            Video-to-Video Clip Swap · Cars &amp; Motorcycles
-          </p>
-
-          <h1 className="mt-4 font-display text-[clamp(2.05rem,3.6vw,3.45rem)] font-extrabold leading-[1.06] tracking-tight">
-            <span className="block text-chrome whitespace-nowrap">SWAP ANY</span>
-            <span className="mt-1 inline-flex min-h-[1.12em] items-center whitespace-nowrap">
-              <span className="text-[#C8FF00]">{displayText}</span>
+          <h1 className="text-[clamp(2.2rem,4.1vw,3.9rem)] font-bold uppercase leading-[1.06] tracking-[0.04em]">
+            <span
+              style={{ fontFamily: '"Michroma", var(--font-display)' }}
+              className="block font-normal text-chrome whitespace-nowrap"
+            >
+              {activeSlide.prefix}
+            </span>
+            <span className="mt-1 inline-flex min-h-[1.12em] items-center whitespace-nowrap font-display font-extrabold tracking-tight">
+              <span className="text-[#C8FF00]">{headlineText}</span>
               <span
                 aria-hidden="true"
                 className="ml-1 inline-block h-[0.86em] w-[3px] bg-[#C8FF00] align-middle"
@@ -76,20 +192,19 @@ export function HeroDualPhone({ onUploadClick, onSeeExamples }: HeroDualPhonePro
             </span>
           </h1>
 
-          <p className="mt-5 max-w-xl text-base leading-relaxed text-zinc-400 sm:text-lg">
-            Film your ride once. Swap the location, weather, or lighting into 4K
-            live-action footage while locking your exact bike, car, wheels, and rider
-            frame-by-frame.
+          <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-zinc-400 sm:text-base">
+            Film your ride once. Swap the bike, rider, location, weather or lighting. Or
+            add a car chase.
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3.5">
             <button
               type="button"
               onClick={onUploadClick}
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-[#C8FF00] px-6 py-3.5 text-sm font-bold uppercase tracking-wide text-[#050505] shadow-[0_0_28px_rgba(200,255,0,0.28)] hover:bg-[#d8ff40] transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 rounded-md bg-[#C8FF00] px-6 py-3.5 text-sm font-extrabold uppercase tracking-wide text-[#050505] shadow-[0_0_28px_rgba(200,255,0,0.28)] hover:bg-[#d8ff40] transition-colors whitespace-nowrap cursor-pointer"
             >
-              <span>Upload Your Clip</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              <span>{activeSlide.ctaLabel}</span>
+              <ArrowRight className="h-4 w-4 stroke-[2.6]" aria-hidden="true" />
             </button>
 
             <button
@@ -100,29 +215,9 @@ export function HeroDualPhone({ onUploadClick, onSeeExamples }: HeroDualPhonePro
               See Examples
             </button>
           </div>
-
-          {/* Interactive switcher for Sunset Beach, Snow Blizzard, BMW & Harley */}
-          <div className="mt-8 flex flex-wrap items-center gap-2 text-xs">
-            <span className="mr-1 text-zinc-500">Live loops:</span>
-            {HERO_DEMO_PAIRS.map((pair, idx) => (
-              <button
-                key={pair.id}
-                type="button"
-                onClick={() => setDemoIndex(idx)}
-                aria-pressed={idx === demoIndex}
-                className={`rounded-md border px-3 py-1.5 font-medium transition-colors cursor-pointer whitespace-nowrap ${
-                  idx === demoIndex
-                    ? 'border-[#C8FF00] bg-[#C8FF00]/12 text-[#C8FF00]'
-                    : 'border-[#222224] bg-[#111113] text-zinc-400 hover:border-zinc-500 hover:text-zinc-200'
-                }`}
-              >
-                {pair.label}
-              </button>
-            ))}
-          </div>
         </motion.div>
 
-        {/* Right Column: Sleek Dual iPhone Pro Mockups matching reference screenshot */}
+        {/* Right Column: Sleek Dual iPhone Pro Mockups */}
         <div className="lg:col-span-6">
           <div className="relative mx-auto grid max-w-[460px] grid-cols-2 items-center gap-3.5 sm:max-w-[500px] sm:gap-5 lg:ml-auto lg:mr-0 lg:max-w-[520px]">
             {/* Phone 1: Original Raw Clip */}
@@ -134,24 +229,24 @@ export function HeroDualPhone({ onUploadClick, onSeeExamples }: HeroDualPhonePro
                   className="pointer-events-none absolute left-1/2 top-3 z-30 h-[20px] w-[68px] -translate-x-1/2 rounded-full bg-black sm:top-3.5 sm:h-[25px] sm:w-[86px]"
                 />
 
-                {/* Pre-warmed stacked buffers: Sunset & Snow stay mounted for 0ms instant crossfade */}
-                {HERO_DEMO_PAIRS.map((pair, idx) => {
-                  const isActive = idx === demoIndex;
-                  const shouldPrewarm = idx <= 1;
-                  if (!shouldPrewarm && !isActive) return null;
+                {/* Active + next slide kept mounted for seamless zero-gap transitions */}
+                {HERO_SLIDES.map((slide, idx) => {
+                  const isActive = idx === slideIndex;
+                  const isNext = idx === nextSlideIndex;
+                  if (!isActive && !isNext) return null;
                   return (
                     <div
-                      key={`${pair.id}-before-layer`}
+                      key={`${slide.id}-before-layer`}
                       className={`absolute inset-0 transition-opacity duration-300 will-change-[opacity] ${
                         isActive ? 'z-10 opacity-100' : 'z-0 opacity-0 pointer-events-none'
                       }`}
                     >
                       <LoopingVideo
-                        src={pair.beforeVideoUrl}
-                        fallbackSrc={pair.beforeFallbackUrl}
-                        priority={isActive || idx === 0}
+                        src={slide.beforeVideoUrl}
+                        fallbackSrc={slide.beforeFallbackUrl}
+                        priority={isActive || isNext}
                         active={isActive}
-                        ariaLabel={`Original raw clip: ${pair.label}`}
+                        ariaLabel={`Original raw clip: ${slide.cardValue}`}
                         className="h-full w-full object-cover"
                       />
                     </div>
@@ -165,12 +260,18 @@ export function HeroDualPhone({ onUploadClick, onSeeExamples }: HeroDualPhonePro
                 </span>
 
                 {/* Floating bottom card matching reference screenshot */}
-                <div className="pointer-events-none absolute bottom-3.5 left-3 right-3 z-20 rounded-[20px] border border-white/10 bg-black/75 px-3.5 py-3 backdrop-blur-md sm:bottom-4 sm:left-3.5 sm:right-3.5 sm:rounded-[22px] sm:px-4 sm:py-3.5">
+                <div className="pointer-events-none absolute bottom-3.5 left-3 right-3 z-20 rounded-[20px] border border-white/10 bg-black/78 px-3.5 py-3 backdrop-blur-md sm:bottom-4 sm:left-3.5 sm:right-3.5 sm:rounded-[22px] sm:px-4 sm:py-3.5">
                   <p className="text-[10px] font-medium text-zinc-400 sm:text-[11px]">
-                    {isWeatherSwap ? 'New weather' : 'New place'}
+                    {activeSlide.cardLabel}
                   </p>
-                  <p className="mt-0.5 truncate text-xs font-bold text-white sm:text-[15px]">
-                    {activePair.newUniverse}
+                  <p className="mt-0.5 flex min-h-[1.35em] items-center truncate text-xs font-bold text-white sm:text-[15px]">
+                    <span>{cardText}</span>
+                    {phase !== 'holding' && (
+                      <span
+                        aria-hidden="true"
+                        className="ml-0.5 inline-block h-[0.95em] w-[1.5px] bg-white/80 align-middle"
+                      />
+                    )}
                   </p>
                 </div>
               </div>
@@ -193,24 +294,23 @@ export function HeroDualPhone({ onUploadClick, onSeeExamples }: HeroDualPhonePro
                   className="pointer-events-none absolute left-1/2 top-3 z-30 h-[20px] w-[68px] -translate-x-1/2 rounded-full bg-black sm:top-3.5 sm:h-[25px] sm:w-[86px]"
                 />
 
-                {HERO_DEMO_PAIRS.map((pair, idx) => {
-                  const isActive = idx === demoIndex;
-                  const shouldPrewarm = idx <= 1;
-                  if (!shouldPrewarm && !isActive) return null;
+                {HERO_SLIDES.map((slide, idx) => {
+                  const isActive = idx === slideIndex;
+                  const isNext = idx === nextSlideIndex;
+                  if (!isActive && !isNext) return null;
                   return (
                     <div
-                      key={`${pair.id}-after-layer`}
+                      key={`${slide.id}-after-layer`}
                       className={`absolute inset-0 transition-opacity duration-300 will-change-[opacity] ${
                         isActive ? 'z-10 opacity-100' : 'z-0 opacity-0 pointer-events-none'
                       }`}
                     >
                       <LoopingVideo
-                        src={pair.afterVideoUrl}
-                        fallbackSrc={pair.afterFallbackUrl}
-                        fallbackFilterClass={pair.afterFallbackFilterClass}
-                        priority={isActive || idx === 0}
+                        src={slide.afterVideoUrl}
+                        fallbackSrc={slide.afterFallbackUrl}
+                        priority={isActive || isNext}
                         active={isActive}
-                        ariaLabel={`NextWallStreet result: ${pair.newUniverse}`}
+                        ariaLabel={`RideFX result: ${slide.cardValue}`}
                         className="h-full w-full object-cover"
                       />
                     </div>
@@ -218,12 +318,24 @@ export function HeroDualPhone({ onUploadClick, onSeeExamples }: HeroDualPhonePro
                 })}
 
                 <span className="pointer-events-none absolute left-3 top-11 z-20 rounded-full bg-[#C8FF00] px-3 py-1 text-[11px] font-bold text-[#050505] sm:left-3.5 sm:top-13">
-                  NextWallStreet
+                  RideFX
                 </span>
               </div>
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Centered subtle bottom anchor matching reference */}
+      <div className="mt-10 flex justify-center">
+        <button
+          type="button"
+          onClick={onSeeTools || onSeeExamples}
+          className="inline-flex flex-col items-center gap-0.5 text-xs font-medium text-zinc-400 hover:text-white transition-colors cursor-pointer"
+        >
+          <span>See every tool</span>
+          <ChevronDown className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
+        </button>
       </div>
     </section>
   );
