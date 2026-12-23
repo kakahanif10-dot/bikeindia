@@ -21,7 +21,7 @@ interface OrderViewProps {
 }
 
 const VIRAL_CAPTION_TEXT =
-  'Swapped my raw clip into a live-action universe on NextWallStreet.com';
+  'Made with RideFX — swapped my raw clip straight from my phone.';
 
 const RENDER_STAGES = [
   {
@@ -129,7 +129,7 @@ function CustomVideoPlayer({
             data-testid="watermark-badge"
             className="pointer-events-none absolute right-3 top-3 rounded-md border border-white/15 bg-black/70 px-2.5 py-1 font-mono text-[10px] tracking-wide text-zinc-200 backdrop-blur-sm"
           >
-            Powered by NextWallStreet.com
+            Powered by RideFX
           </div>
         )}
 
@@ -306,10 +306,12 @@ export function OrderView({ orderId, onNavigate }: OrderViewProps) {
                 </div>
                 <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-chrome sm:text-3xl">
                   {order.status === 'completed'
-                    ? 'Your 4K clip swap is ready.'
+                    ? 'Your video is ready.'
+                    : order.status === 'failed'
+                    ? 'Render failed — credit refunded automatically.'
                     : order.status === 'queued_manual'
                     ? 'Your clip is in the priority GPU queue.'
-                    : 'Rendering your universe swap.'}
+                    : 'Rendering your RideFX clip.'}
                 </h1>
               </div>
 
@@ -467,7 +469,7 @@ export function OrderView({ orderId, onNavigate }: OrderViewProps) {
                         data-testid="watermark-preview-badge"
                         className="pointer-events-none absolute right-2 top-2 rounded border border-white/15 bg-black/70 px-2 py-0.5 font-mono text-[9px] text-zinc-200 backdrop-blur-sm"
                       >
-                        Powered by NextWallStreet.com
+                        Powered by RideFX
                       </div>
                     )}
                   </div>
@@ -478,12 +480,42 @@ export function OrderView({ orderId, onNavigate }: OrderViewProps) {
                         {order.originalFileName}
                       </span>
                     </div>
+                    {order.toolLabel && (
+                      <div className="flex justify-between gap-2">
+                        <span className="text-zinc-500">Tool</span>
+                        <span className="font-mono text-zinc-200">{order.toolLabel}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between gap-2">
-                      <span className="text-zinc-500">Vehicle Type</span>
-                      <span className="font-mono text-zinc-200 capitalize">
-                        {order.vehicleType === 'motorcycle' ? 'Harley / Cruiser' : 'Car / Cabriolet'}
+                      <span className="text-zinc-500">Vehicle</span>
+                      <span className="font-mono text-zinc-200">
+                        {order.vehicleType === 'motorcycle' ? 'Bike' : 'Car or truck'}
                       </span>
                     </div>
+                    {order.lookId && (
+                      <div className="flex justify-between gap-2">
+                        <span className="text-zinc-500">Look</span>
+                        <span className="font-mono capitalize text-zinc-200">
+                          {order.lookId}
+                        </span>
+                      </div>
+                    )}
+                    {order.placeLabel && (
+                      <div className="flex justify-between gap-2">
+                        <span className="text-zinc-500">Place</span>
+                        <span className="truncate font-mono text-zinc-200">
+                          {order.placeLabel}
+                        </span>
+                      </div>
+                    )}
+                    {typeof order.strength === 'number' && (
+                      <div className="flex justify-between gap-2">
+                        <span className="text-zinc-500">Strength</span>
+                        <span className="font-mono text-zinc-200 tabular-nums">
+                          {Math.round(order.strength * 100)}%
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between gap-2">
                       <span className="text-zinc-500">Aspect Ratio</span>
                       <span className="font-mono text-zinc-200">{order.aspectRatio}</span>
@@ -495,7 +527,7 @@ export function OrderView({ orderId, onNavigate }: OrderViewProps) {
                           watermarkRequired ? 'text-amber-300' : 'text-[#C8FF00]'
                         }`}
                       >
-                        {watermarkRequired ? 'Badge (Enthusiast)' : 'Watermark-Free (Pro)'}
+                        {watermarkRequired ? 'RideFX Badge' : 'Watermark-Free (Creator)'}
                       </span>
                     </div>
                   </div>

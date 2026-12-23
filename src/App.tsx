@@ -1,22 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { ArrowRight, Bike, Car, Film, Loader2, Lock, X } from 'lucide-react';
+import { ArrowRight, Bike, Car, Film, ImagePlus, Loader2, Lock, X } from 'lucide-react';
 import { AdminStudio } from './components/AdminStudio';
 import { HeroDualPhone } from './components/HeroDualPhone';
 import { KineticBackground } from './components/KineticBackground';
 import { LoopingVideo } from './components/LoopingVideo';
 import { MadeWithShowcase } from './components/MadeWithShowcase';
 import { OrderView } from './components/OrderView';
-import { PresetCarousels } from './components/PresetCarousels';
+import {
+  PresetCarousels,
+  type CarouselRecipeSelection,
+} from './components/PresetCarousels';
 import { PricingSection } from './components/PricingSection';
 import { StudioDropzone, type UploadedClip } from './components/StudioDropzone';
 import { ToolCardsRow } from './components/ToolCardsRow';
 import { TopNav } from './components/TopNav';
 import { WhopCheckoutModal } from './components/WhopCheckoutModal';
-import { CAR_PRESETS } from './data/presets';
+import {
+  OVERLOOK_LOOK_IDS,
+  OVERLOOK_LOOK_PROMPTS,
+  RIDEFX_RECIPES,
+  TOOL_TO_RECIPE_ID,
+  getRideFxRecipe,
+  type OverlookLookId,
+} from './data/ridefxRecipes';
 import type {
   AspectRatioOption,
-  MotionPreset,
   PlanId,
   SessionInfo,
   ShowcaseItem,
@@ -24,6 +33,12 @@ import type {
   VehicleType,
   VideoOrder,
 } from './types';
+
+interface ReferencePhotoState {
+  url: string;
+  fileName: string;
+  previewUrl: string;
+}
 
 const SESSION_STORAGE_KEY = 'nws_user_session_id';
 
@@ -48,15 +63,6 @@ function readRoutePath(): string {
   return window.location.pathname || '/';
 }
 
-const EDITOR_OPTIONS = [
-  { id: 'harley-route66', label: 'Background Swap — Sunset Beach' },
-  { id: 'gta-vinewood', label: 'Background Swap — Night Garage' },
-  { id: 'fast-furious-vault', label: 'Car Chase — Beach Cruiser' },
-  { id: 'fortnite-tilted', label: 'Character Swap — Raider' },
-  { id: 'soa-coastal-fog', label: 'Weather — Snow & Fog' },
-  { id: 'initial-d-akina', label: 'Lighting — Golden Sunset' },
-] as const;
-
 export default function App() {
   const [path, setPath] = useState<string>(readRoutePath);
   const [session, setSession] = useState<SessionInfo | null>(null);
@@ -64,8 +70,14 @@ export default function App() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('enthusiast');
 
-  // Editor modal state
-  const [selectedPresetId, setSelectedPresetId] = useState('gta-vinewood');
+  // Editor modal state — strictly driven by the 7 Made with RideFX recipes
+  const [selectedRecipeId, setSelectedRecipeId] = useState<string>('sunset-beach-wheelie');
+  const [selectedLookId, setSelectedLookId] = useState<OverlookLookId>('sunset');
+  const [strength, setStrength] = useState<number>(0.78);
+  const [placeLabel, setPlaceLabel] = useState<string | null>(null);
+  const [referencePhoto, setReferencePhoto] = useState<ReferencePhotoState | null>(null);
+  const [referenceUploading, setReferenceUploading] = useState(false);
+  const [referenceError, setReferenceError] = useState<string | null>(null);
   const [vehicleType, setVehicleType] = useState<VehicleType>('motorcycle');
   const [aspectRatio, setAspectRatio] = useState<AspectRatioOption>('9:16');
   const [uploadedClip, setUploadedClip] = useState<UploadedClip | null>(null);
@@ -212,7 +224,14 @@ export default function App() {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error || 'Could not upload video clip.');
       }
-      return (await res.json()) as { url: string; fileName: string };
+      return (await res.json()) as {
+        url: string;
+        fileName: string;
+        durationSec?: number;
+        width?: number;
+        height?: number;
+        normalized?: boolean;
+      };
     })();
 
     try {
@@ -221,6 +240,10 @@ export default function App() {
         url: uploaded.url,
         fileName: uploaded.fileName,
         localPreviewUrl,
+        durationSec: uploaded.durationSec,
+        width: uploaded.width,
+        height: uploaded.height,
+        normalized: uploaded.normalized,
       });
       setScanState('locked');
     } catch (err) {
@@ -239,6 +262,56 @@ export default function App() {
     setScanState('idle');
     setUploadError(null);
     setGenerateError(null);
+  };
+
+  const handleClearReferencePhoto = () => {
+    if (referencePhoto?.previewUrl) {
+      URL.revokeObjectURL(referencePhoto.previewUrl);
+    }
+    setReferencePhoto(null);
+    setReferenceError(null);
+  };
+
+  const handleReferencePhotoSelected = async (file: File) => {
+    setReferenceError(null);
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setReferenceError('Use a JPG, PNG, or WebP reference photo.');
+      return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      setReferenceError('Reference photo must be under 12MB.');
+      return;
+    }
+    const localPreviewUrl = URL.createObjectURL(file);
+    setReferenceUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('photo', file);
+      const res = await fetch('/api/upload-photo', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.url) {
+        URL.revokeObjectURL(localPreviewUrl);
+        setReferenceError(data.error || 'Could not upload reference photo.');
+        return;
+      }
+      if (referencePhoto?.previewUrl) {
+        URL.revokeObjectURL(referencePhoto.previewUrl);
+      }
+      setReferencePhoto({
+        url: String(data.url),
+        fileName: String(data.fileName || file.name),
+        previewUrl: localPreviewUrl,
+      });
+      idempotencyKeyRef.current = null;
+    } catch {
+      URL.revokeObjectURL(localPreviewUrl);
+      setReferenceError('Network error uploading reference photo.');
+    } finally {
+      setReferenceUploading(false);
+    }
   };
 
   const handleGenerate = async () => {
@@ -275,16 +348,27 @@ export default function App() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Requested-With': 'NextWallStreet',
+          'X-Requested-With': 'RideFX',
           'X-Session-Id': activeSessionId,
           'X-Idempotency-Key': idempotencyKeyRef.current,
         },
         body: JSON.stringify({
-          presetId: selectedPresetId,
+          recipeId: selectedRecipeId,
+          presetId: selectedRecipeId,
           aspectRatio,
           vehicleType,
           videoUrl: uploadedClip.url,
           fileName: uploadedClip.fileName,
+          lookId:
+            selectedRecipeId === 'one-overlook-four-looks'
+              ? selectedLookId
+              : undefined,
+          strength,
+          placeLabel: placeLabel || undefined,
+          referenceImageUrl:
+            selectedRecipe.supportsReferenceImage && referencePhoto?.url
+              ? referencePhoto.url
+              : undefined,
         }),
       });
       const data = await res.json();
@@ -323,38 +407,66 @@ export default function App() {
     setCheckoutOpen(true);
   };
 
-  const handleOpenTool = (tool: ToolCardItem) => {
+  const selectRecipe = (
+    nextRecipeId: string,
+    opts?: {
+      vehicleType?: VehicleType;
+      lookId?: OverlookLookId;
+      placeLabel?: string | null;
+    }
+  ) => {
+    const matched = getRideFxRecipe(nextRecipeId) || RIDEFX_RECIPES[0];
     idempotencyKeyRef.current = null;
-    setSelectedPresetId(tool.defaultPresetId);
-    setVehicleType(tool.defaultVehicle);
+    setSelectedRecipeId(matched.id);
+    setStrength(matched.defaultStrength);
+    setVehicleType(opts?.vehicleType || matched.defaultVehicle);
+    setPlaceLabel(opts?.placeLabel ?? null);
+    if (opts?.lookId) {
+      setSelectedLookId(opts.lookId);
+    }
+    if (!matched.supportsReferenceImage) {
+      handleClearReferencePhoto();
+    }
+    setGenerateError(null);
+  };
+
+  const handleOpenTool = (tool: ToolCardItem) => {
+    const targetRecipeId = TOOL_TO_RECIPE_ID[tool.id] || 'sunset-beach-wheelie';
+    selectRecipe(targetRecipeId, { vehicleType: tool.defaultVehicle });
     setEditorOpen(true);
   };
 
   const handleMakeThis = (item: ShowcaseItem) => {
-    idempotencyKeyRef.current = null;
-    setSelectedPresetId(item.presetId);
-    setVehicleType(item.vehicleType);
+    const targetRecipeId = item.recipeId || item.id || 'sunset-beach-wheelie';
+    selectRecipe(targetRecipeId, {
+      vehicleType: item.vehicleType,
+      lookId: item.lookId,
+      placeLabel: item.placeLabel ?? null,
+    });
     setEditorOpen(true);
   };
 
-  const handleSelectPresetCard = (preset: MotionPreset) => {
-    idempotencyKeyRef.current = null;
-    setSelectedPresetId(preset.id);
-    if (preset.vehicleFocus === 'motorcycle') {
-      setVehicleType('motorcycle');
-    } else if (preset.vehicleFocus === 'car') {
-      setVehicleType('car');
-    }
+  const handleSelectCarouselRecipe = (selection: CarouselRecipeSelection) => {
+    selectRecipe(selection.recipeId, {
+      vehicleType: selection.vehicleType,
+      lookId: selection.lookId,
+      placeLabel: selection.placeLabel ?? null,
+    });
     setEditorOpen(true);
   };
 
-  const selectedPreset =
-    CAR_PRESETS.find((p) => p.id === selectedPresetId) || CAR_PRESETS[0];
+  const selectedRecipe = getRideFxRecipe(selectedRecipeId) || RIDEFX_RECIPES[0];
+  const isLooksRecipe = selectedRecipe.id === 'one-overlook-four-looks';
+  const activeLookMeta = OVERLOOK_LOOK_PROMPTS[selectedLookId] || OVERLOOK_LOOK_PROMPTS.sunset;
   const hasCredits = Boolean(session && session.credits >= 1);
 
-  const selectedOptionLabel =
-    EDITOR_OPTIONS.find((opt) => opt.id === selectedPresetId)?.label ||
-    'Background Swap — Night Garage';
+  const selectedOptionLabel = `${selectedRecipe.toolLabel} — ${selectedRecipe.title}${
+    isLooksRecipe
+      ? ` (${activeLookMeta.label} · ${Math.round(strength * 100)}%)`
+      : placeLabel
+      ? ` (${placeLabel})`
+      : ''
+  }`;
 
   const orderRouteMatch = path.match(/^\/order\/([a-zA-Z0-9_-]+)$/);
   const isAdminRoute = path === '/admin' || path === '/studio';
@@ -392,10 +504,7 @@ export default function App() {
             <MadeWithShowcase onMakeThis={handleMakeThis} />
 
             {/* 4. PLACES TO RIDE & LIGHT AND WEATHER */}
-            <PresetCarousels
-              selectedPresetId={selectedPresetId}
-              onSelectPreset={handleSelectPresetCard}
-            />
+            <PresetCarousels onSelectRecipe={handleSelectCarouselRecipe} />
 
             {/* 5. HOW IT WORKS, PRICING, HOW CREDITS WORK, NEED MORE CREDITS, FAQ & BOTTOM CTA */}
             <PricingSection
@@ -429,7 +538,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedPresetId('harley-route66');
+                      selectRecipe('sunset-beach-wheelie');
                       setEditorOpen(true);
                     }}
                     className="hover:text-white transition-colors cursor-pointer"
@@ -441,8 +550,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedPresetId('harley-route66');
-                      setVehicleType('motorcycle');
+                      selectRecipe('white-bike-to-red-bike', { vehicleType: 'motorcycle' });
                       setEditorOpen(true);
                     }}
                     className="hover:text-white transition-colors cursor-pointer"
@@ -454,7 +562,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedPresetId('fortnite-tilted');
+                      selectRecipe('rider-turned-raider');
                       setEditorOpen(true);
                     }}
                     className="hover:text-white transition-colors cursor-pointer"
@@ -465,7 +573,10 @@ export default function App() {
                 <li>
                   <button
                     type="button"
-                    onClick={() => scrollToId('light-and-weather')}
+                    onClick={() => {
+                      selectRecipe('one-overlook-four-looks', { lookId: 'sunset' });
+                      setEditorOpen(true);
+                    }}
                     className="hover:text-white transition-colors cursor-pointer"
                   >
                     Lighting &amp; Weather
@@ -475,7 +586,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      setSelectedPresetId('fast-furious-vault');
+                      selectRecipe('beach-cruiser-pursuit');
                       setEditorOpen(true);
                     }}
                     className="hover:text-white transition-colors cursor-pointer"
@@ -702,28 +813,170 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                        <label
-                          htmlFor="preset-select"
-                          className="text-xs font-semibold text-zinc-200"
-                        >
-                          4. Pick what to change
-                        </label>
-                        <select
-                          id="preset-select"
-                          value={selectedPresetId}
-                          onChange={(e) => {
-                            idempotencyKeyRef.current = null;
-                            setSelectedPresetId(e.target.value);
-                          }}
-                          className="w-full rounded-md border border-[#2c2c30] bg-[#050505] px-3 py-2 text-xs text-zinc-100 focus:border-[#C8FF00] focus:outline-none sm:w-72"
-                        >
-                          {EDITOR_OPTIONS.map((opt) => (
-                            <option key={opt.id} value={opt.id}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
+                      <div className="space-y-3 rounded-xl border border-[#222224] bg-[#08080a] p-3.5">
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                          <label
+                            htmlFor="recipe-select"
+                            className="text-xs font-semibold text-zinc-200"
+                          >
+                            4. Pick what to change
+                          </label>
+                          <select
+                            id="recipe-select"
+                            value={selectedRecipeId}
+                            onChange={(e) => selectRecipe(e.target.value)}
+                            className="w-full rounded-md border border-[#2c2c30] bg-[#050505] px-3 py-2 text-xs text-zinc-100 focus:border-[#C8FF00] focus:outline-none sm:w-80"
+                          >
+                            {RIDEFX_RECIPES.map((recipe) => (
+                              <option key={recipe.id} value={recipe.id}>
+                                {recipe.title} — {recipe.toolLabel}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <p className="text-[11px] leading-relaxed text-zinc-400">
+                          {selectedRecipe.promptHint}
+                        </p>
+
+                        {/* Look selector + Strength slider for "One overlook, four looks" */}
+                        {isLooksRecipe && (
+                          <div className="space-y-3 border-t border-[#1c1c20] pt-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-[11px] font-semibold text-zinc-200">
+                                Look
+                              </span>
+                              <div
+                                role="group"
+                                aria-label="Select lighting and weather look"
+                                className="flex flex-wrap gap-1.5"
+                              >
+                                {OVERLOOK_LOOK_IDS.map((lid) => {
+                                  const meta = OVERLOOK_LOOK_PROMPTS[lid];
+                                  const active = lid === selectedLookId;
+                                  return (
+                                    <button
+                                      key={lid}
+                                      type="button"
+                                      onClick={() => {
+                                        idempotencyKeyRef.current = null;
+                                        setSelectedLookId(lid);
+                                      }}
+                                      aria-pressed={active}
+                                      className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                                        active
+                                          ? 'border-[#C8FF00] bg-[#C8FF00] text-[#050505]'
+                                          : 'border-[#2c2c30] bg-[#111113] text-zinc-300 hover:border-white/40 hover:text-white'
+                                      }`}
+                                    >
+                                      {meta.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between text-[11px]">
+                                <label
+                                  htmlFor="ridefx-strength-slider"
+                                  className="font-semibold text-zinc-200"
+                                >
+                                  Look strength
+                                </label>
+                                <span className="font-mono text-[#C8FF00] tabular-nums">
+                                  {Math.round(strength * 100)}%
+                                </span>
+                              </div>
+                              <input
+                                id="ridefx-strength-slider"
+                                type="range"
+                                min={0.3}
+                                max={1}
+                                step={0.05}
+                                value={strength}
+                                onChange={(e) => {
+                                  idempotencyKeyRef.current = null;
+                                  setStrength(Number(e.target.value));
+                                }}
+                                className="h-1.5 w-full cursor-pointer accent-[#C8FF00]"
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Optional reference photo upload for Bike Swap, Character Swap & Car Chase */}
+                        {selectedRecipe.supportsReferenceImage && (
+                          <div className="space-y-2 border-t border-[#1c1c20] pt-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[11px] font-semibold text-zinc-200">
+                                {selectedRecipe.referenceLabel || 'Optional reference photo'}
+                              </span>
+                              {referencePhoto && (
+                                <button
+                                  type="button"
+                                  onClick={handleClearReferencePhoto}
+                                  className="text-[11px] text-zinc-400 hover:text-rose-400 cursor-pointer"
+                                >
+                                  Remove
+                                </button>
+                              )}
+                            </div>
+
+                            {referencePhoto ? (
+                              <div className="flex items-center gap-3 rounded-lg border border-[#2c2c30] bg-[#050505] p-2">
+                                <img
+                                  src={referencePhoto.previewUrl}
+                                  alt="Reference target"
+                                  className="h-11 w-11 rounded object-cover"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate font-mono text-[11px] text-zinc-200">
+                                    {referencePhoto.fileName}
+                                  </p>
+                                  <p className="text-[10.5px] text-[#C8FF00]">
+                                    Attached for WaveSpeed conditioning
+                                  </p>
+                                </div>
+                              </div>
+                            ) : (
+                              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-[#2f2f35] bg-[#050505] px-3 py-2.5 text-[11px] font-medium text-zinc-300 transition-colors hover:border-[#C8FF00]/65 hover:text-white">
+                                {referenceUploading ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C8FF00]" />
+                                ) : (
+                                  <ImagePlus className="h-3.5 w-3.5 text-[#C8FF00]" />
+                                )}
+                                <span>
+                                  {referenceUploading
+                                    ? 'Uploading photo...'
+                                    : 'Upload JPG / PNG / WebP (optional)'}
+                                </span>
+                                <input
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp"
+                                  className="sr-only"
+                                  disabled={referenceUploading}
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) void handleReferencePhotoSelected(file);
+                                    e.target.value = '';
+                                  }}
+                                />
+                              </label>
+                            )}
+
+                            {selectedRecipe.referenceHint && !referencePhoto && (
+                              <p className="text-[10.5px] text-zinc-500">
+                                {selectedRecipe.referenceHint}
+                              </p>
+                            )}
+                            {referenceError && (
+                              <p role="alert" className="text-[11px] text-rose-400">
+                                {referenceError}
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </div>
 
                       {generateError && (
@@ -819,16 +1072,33 @@ export default function App() {
                       )}
                     </div>
 
-                    {/* Right: Clean Video Preview */}
+                    {/* Right: Clean Recipe Preview */}
                     <div className="lg:col-span-5">
                       <div className="overflow-hidden rounded-2xl border border-[#222224] bg-[#050505]">
                         <div className="relative aspect-[9/14] max-h-[430px] w-full overflow-hidden bg-black">
-                          <LoopingVideo
-                            src={selectedPreset.videoUrl}
-                            fallbackSrc={selectedPreset.fallbackVideoUrl}
-                            ariaLabel="Selected tool preview"
-                            className="h-full w-full object-cover"
-                          />
+                          {isLooksRecipe ? (
+                            <img
+                              src={activeLookMeta.image}
+                              alt={`${activeLookMeta.label} look preview`}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <LoopingVideo
+                              key={selectedRecipe.id}
+                              src={selectedRecipe.previewVideoUrl}
+                              fallbackSrc={selectedRecipe.previewFallbackUrl}
+                              ariaLabel={`${selectedRecipe.title} preview`}
+                              className="h-full w-full object-cover"
+                            />
+                          )}
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent p-3.5">
+                            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#C8FF00]">
+                              {selectedRecipe.toolLabel}
+                            </p>
+                            <p className="mt-0.5 text-sm font-bold text-white">
+                              {selectedRecipe.title}
+                            </p>
+                          </div>
                           {!hasCredits && (
                             <button
                               type="button"

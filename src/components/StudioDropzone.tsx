@@ -7,6 +7,10 @@ export interface UploadedClip {
   url: string;
   fileName: string;
   localPreviewUrl?: string;
+  durationSec?: number;
+  width?: number;
+  height?: number;
+  normalized?: boolean;
 }
 
 interface StudioDropzoneProps {
@@ -150,10 +154,18 @@ export function StudioDropzone({
           </div>
 
           <div className="flex items-center justify-between gap-2 border-t border-[#222224] bg-[#0d0d10] px-3.5 py-2 text-xs">
-            <span className="inline-flex min-w-0 items-center gap-1.5 text-zinc-200">
-              <Film className="h-3.5 w-3.5 shrink-0 text-[#C8FF00]" aria-hidden="true" />
-              <span className="truncate font-mono">{clip.fileName}</span>
-            </span>
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-zinc-200">
+                <Film className="h-3.5 w-3.5 shrink-0 text-[#C8FF00]" aria-hidden="true" />
+                <span className="truncate font-mono">{clip.fileName}</span>
+              </span>
+              {clip.width && clip.height && clip.durationSec ? (
+                <span className="hidden shrink-0 rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 tabular-nums sm:inline">
+                  {clip.width}×{clip.height} · {clip.durationSec.toFixed(1)}s
+                  {clip.normalized ? ' · H.264' : ''}
+                </span>
+              ) : null}
+            </div>
             <button
               type="button"
               onClick={() => inputRef.current?.click()}

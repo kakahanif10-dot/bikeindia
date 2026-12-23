@@ -6,6 +6,14 @@ import crypto from 'node:crypto';
 import multer from 'multer';
 import { createServer as createViteServer } from 'vite';
 import { CAR_PRESETS, buildFinalPrompt } from './src/data/presets';
+import {
+  OVERLOOK_LOOK_PROMPTS,
+  buildRideFxPrompt,
+  getRideFxRecipe,
+  sanitizeOverlookLookId,
+  sanitizePlaceLabel,
+  sanitizeStrength,
+} from './src/data/ridefxRecipes';
 import type { AspectRatioOption, VehicleType, VideoOrder } from './src/types';
 import {
   resolvePlanFromWhopEvent,
@@ -13,10 +21,28 @@ import {
   validateSafeMediaUrl,
 } from './src/utils/studio';
 import {
+  buildHiggsfieldPhotorealisticPrompt,
+  isHiggsfieldConfigured,
+  pollHiggsfieldRequestStatus,
+  submitHiggsfieldVideoEdit,
+} from './server/higgsfield';
+import {
+  detectMediaTools,
+  normalizeVideoForRender,
+  probeVideoFile,
+  resolveOptimalRenderDuration,
+  safeUnlink,
+  verifyImageMagicBytes,
+  verifyVideoMagicBytes,
+} from './server/media';
+import {
+  createRateLimiter,
   hashPasswordScrypt,
   issueAdminToken,
   resolveConfinedPath,
+  sanitizePublicOrder,
   timingSafeEqualsString,
+  validateExternalHttpsUrl,
   verifyAdminToken,
   verifyPasswordScrypt,
   verifyWhopWebhookSignature,
@@ -28,6 +54,7 @@ import {
   bindEmailToSession,
   consumeCredit,
   createOrderRecord,
+  failOrderAndRefundOnce,
   findOrderById,
   generateOrderId,
   getAdminPasswordHash,
@@ -39,7 +66,11 @@ import {
   setAdminPasswordHash,
   updateOrderById,
 } from './server/storage';
-import { submitWaveSpeedGeneration } from './server/wavespeed';
+import {
+  getWaveSpeedEngineSummary,
+  pollWaveSpeedResult,
+  submitWaveSpeedGeneration,
+} from './server/wavespeed';
 
 dotenv.config();
 
@@ -76,7 +107,8 @@ function getHeaderSessionId(req: Request): string | null {
 }
 
 function isSameOriginOrCustomHeader(req: Request): boolean {
-  if (req.headers['x-requested-with'] === 'NextWallStreet') return true;
+  const requestedWith = req.headers['x-requested-with'];
+  if (requestedWith === 'RideFX' || requestedWith === 'NextWallStreet') return true;
   const origin = req.headers.origin;
   const host = req.headers['x-forwarded-host'] || req.headers.host;
   if (!origin || !host) return false;
@@ -105,6 +137,38 @@ function extractAdminBearer(req: Request): string | null {
   return auth.slice('Bearer '.length).trim();
 }
 
+// High-Shield sliding-window rate limiters (IP / session scoped)
+const adminAuthLimiter = createRateLimiter(10, 15 * 60 * 1000);
+const generateLimiter = createRateLimiter(10, 60 * 1000);
+const uploadLimiter = createRateLimiter(15, 60 * 1000);
+const emailBindLimiter = createRateLimiter(10, 15 * 60 * 1000);
+const pollLimiter = createRateLimiter(60, 60 * 1000);
+
+function getClientIp(req: Request): string {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) {
+    return fwd.split(',')[0].trim();
+  }
+  return req.ip || req.socket.remoteAddress || 'unknown';
+}
+
+function enforceRateLimit(
+  limiter: ReturnType<typeof createRateLimiter>,
+  key: string,
+  res: Response,
+  message: string
+): boolean {
+  const decision = limiter(key);
+  if (!decision.allowed) {
+    res.setHeader('Retry-After', String(decision.retryAfterSec));
+    res.status(429).json({
+      error: `${message} Try again in ${decision.retryAfterSec}s.`,
+    });
+    return false;
+  }
+  return true;
+}
+
 function requireAdmin(req: Request, res: Response, next: NextFunction): void {
   const token = extractAdminBearer(req);
   if (!verifyAdminToken(token)) {
@@ -112,6 +176,15 @@ function requireAdmin(req: Request, res: Response, next: NextFunction): void {
     return;
   }
   next();
+}
+
+function resolveLocalVideoPathFromUrl(videoUrl: string): string | null {
+  const localMatch = videoUrl.match(/^\/api\/media\/videos\/([a-zA-Z0-9._-]+)$/);
+  if (!localMatch) return null;
+  const fileName = localMatch[1];
+  if (!sanitizeAllowedExtension(fileName, ALLOWED_VIDEO_EXTS)) return null;
+  const resolved = resolveConfinedPath(UPLOADS_VIDEOS_DIR, fileName);
+  return resolved && fs.existsSync(resolved) ? resolved : null;
 }
 
 /**
@@ -170,6 +243,41 @@ function resolveWaveSpeedVideoPayload(videoUrl: string, req: Request): string {
   const host = req.headers['x-forwarded-host'] || req.headers.host;
   const proto = req.headers['x-forwarded-proto'] || (req.secure ? 'https' : 'http');
   return host ? `${proto}://${host}${videoUrl}` : videoUrl;
+}
+
+/**
+ * Resolves a local relative path (/api/media/... or /assets/...) or external URL
+ * into a publicly accessible HTTPS URL suitable for Higgsfield API (`video_urls` / `image_urls`).
+ */
+function resolvePublicHttpsMediaUrl(rawUrl: string | undefined | null, req: Request): string | null {
+  const trimmed = (rawUrl || '').trim();
+  if (!trimmed) return null;
+
+  if (/^https:\/\//i.test(trimmed)) {
+    const extCheck = validateExternalHttpsUrl(trimmed, { allowHttp: false });
+    return extCheck.valid ? extCheck.url : null;
+  }
+
+  if (!trimmed.startsWith('/')) {
+    return null;
+  }
+
+  const configuredAppUrl = (process.env.APP_URL || '').trim().replace(/\/$/, '');
+  if (configuredAppUrl && /^https:\/\//i.test(configuredAppUrl)) {
+    const candidate = `${configuredAppUrl}${trimmed}`;
+    const check = validateExternalHttpsUrl(candidate, { allowHttp: false });
+    if (check.valid) return check.url;
+  }
+
+  const protoHeader = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim();
+  if (hostHeader && (req.secure || protoHeader === 'https')) {
+    const candidate = `https://${hostHeader}${trimmed}`;
+    const check = validateExternalHttpsUrl(candidate, { allowHttp: false });
+    if (check.valid) return check.url;
+  }
+
+  return null;
 }
 
 const clipUpload = multer({
@@ -244,11 +352,24 @@ const videoUpload = multer({
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+
+  // High-Shield baseline HTTP security headers (iframe-compatible for preview environments)
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    if (IS_PROD) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
 
   // Capture raw body strictly for Whop webhook HMAC signature verification
   app.use(
     express.json({
-      limit: '15mb',
+      limit: '2mb',
       verify: (req: any, _res, buf) => {
         if (req.originalUrl?.startsWith('/api/webhooks/whop')) {
           req.rawBody = buf;
@@ -289,11 +410,35 @@ async function startServer() {
       res.status(404).end();
       return;
     }
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     if (req.query.download === '1') {
-      res.download(resolved, filename);
+      const safeDownloadName = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+      res.download(resolved, safeDownloadName);
       return;
     }
     res.sendFile(resolved);
+  });
+
+  // Public operational health endpoint (zero secrets exposed)
+  app.get('/api/health', async (_req: Request, res: Response) => {
+    const [mediaTools, wsEngine] = await Promise.all([
+      detectMediaTools(),
+      Promise.resolve(getWaveSpeedEngineSummary()),
+    ]);
+    const higgsfieldReady = isHiggsfieldConfigured();
+    res.json({
+      ok: true,
+      uptimeSec: Math.floor(process.uptime()),
+      engine: higgsfieldReady
+        ? 'higgsfield_pro_ready'
+        : wsEngine.healthyKeys > 0
+        ? 'ready'
+        : wsEngine.configuredKeys > 0
+        ? 'cooling_down'
+        : 'queue_fallback',
+      higgsfieldConfigured: higgsfieldReady,
+      mediaTools,
+    });
   });
 
   // Persistent userSessionId + credit wallet info
@@ -318,6 +463,16 @@ async function startServer() {
 
   // Bind or recover customer email linked to persistent credits & orders
   app.post('/api/session/bind-email', (req: Request, res: Response) => {
+    if (
+      !enforceRateLimit(
+        emailBindLimiter,
+        `email:${getClientIp(req)}`,
+        res,
+        'Too many email update attempts.'
+      )
+    ) {
+      return;
+    }
     const incoming = getHeaderSessionId(req);
     const current = getOrCreateSession(incoming);
     const rawEmail = String(req.body?.email || '').trim().toLowerCase();
@@ -342,29 +497,92 @@ async function startServer() {
     });
   });
 
-  // Upload raw car or motorcycle video clip for V2V Clip Swap Studio (4–10s, max 50MB)
+  // Upload & normalize raw video clip (magic-byte check + ffprobe validation + H.264 yuv420p faststart)
   app.post(
     '/api/upload-clip',
+    (req: Request, res: Response, next: NextFunction) => {
+      if (
+        !enforceRateLimit(
+          uploadLimiter,
+          `clip:${getClientIp(req)}`,
+          res,
+          'Too many video uploads.'
+        )
+      ) {
+        return;
+      }
+      next();
+    },
     clipUpload.single('clip'),
-    (req: Request, res: Response) => {
+    async (req: Request, res: Response) => {
       if (!req.file) {
         res.status(400).json({ error: 'No video clip received.' });
         return;
       }
+
+      if (!verifyVideoMagicBytes(req.file.path)) {
+        safeUnlink(req.file.path);
+        res.status(400).json({
+          error: 'Invalid video file signature. Please upload a real .mp4, .mov, or .webm clip.',
+        });
+        return;
+      }
+
+      const probed = await probeVideoFile(req.file.path);
+      if (!probed.ok) {
+        safeUnlink(req.file.path);
+        res.status(400).json({
+          error: probed.error || 'Unable to inspect uploaded video clip.',
+        });
+        return;
+      }
+
+      const normalized = await normalizeVideoForRender(req.file.path, probed);
+      const finalSizeBytes = fs.existsSync(normalized.filePath)
+        ? fs.statSync(normalized.filePath).size
+        : req.file.size;
+
       res.json({
-        url: `/api/media/videos/${req.file.filename}`,
+        url: `/api/media/videos/${normalized.fileName}`,
         fileName: req.file.originalname,
-        sizeBytes: req.file.size,
+        sizeBytes: finalSizeBytes,
+        durationSec: probed.durationSec,
+        width: probed.width,
+        height: probed.height,
+        fps: probed.fps,
+        codec: normalized.normalized ? 'h264' : probed.codec,
+        normalized: normalized.normalized,
       });
     }
   );
-  // Upload car photo (legacy compatibility)
+
+  // Upload reference photo (strict magic-byte check against disguised files)
   app.post(
     '/api/upload-photo',
+    (req: Request, res: Response, next: NextFunction) => {
+      if (
+        !enforceRateLimit(
+          uploadLimiter,
+          `photo:${getClientIp(req)}`,
+          res,
+          'Too many photo uploads.'
+        )
+      ) {
+        return;
+      }
+      next();
+    },
     photoUpload.single('photo'),
     (req: Request, res: Response) => {
       if (!req.file) {
-        res.status(400).json({ error: 'No car photo received.' });
+        res.status(400).json({ error: 'No reference photo received.' });
+        return;
+      }
+      if (!verifyImageMagicBytes(req.file.path)) {
+        safeUnlink(req.file.path);
+        res.status(400).json({
+          error: 'Invalid image file signature. Upload a real JPG, PNG, or WebP photo.',
+        });
         return;
       }
       res.json({
@@ -477,6 +695,17 @@ async function startServer() {
     const session = getOrCreateSession(sessionId);
     setSessionCookie(req, res, session.sessionId);
 
+    if (
+      !enforceRateLimit(
+        generateLimiter,
+        `gen:${session.sessionId}:${getClientIp(req)}`,
+        res,
+        'Too many render requests.'
+      )
+    ) {
+      return;
+    }
+
     // Server-side idempotency guard against double-clicks / slow-network retries
     const idempotencyKey = String(req.headers['x-idempotency-key'] || '').trim();
     if (idempotencyKey && /^[a-zA-Z0-9_-]{8,100}$/.test(idempotencyKey)) {
@@ -485,7 +714,7 @@ async function startServer() {
         const existingOrder = findOrderById(existingOrderId);
         if (existingOrder) {
           res.status(200).json({
-            order: existingOrder,
+            order: sanitizePublicOrder(existingOrder),
             credits: session.credits,
             deduplicated: true,
           });
@@ -504,33 +733,80 @@ async function startServer() {
       return;
     }
 
-    const presetId = String(req.body?.presetId || '').trim();
+    const recipeIdRaw = String(req.body?.recipeId || '').trim();
+    const presetIdRaw = String(req.body?.presetId || '').trim();
     const aspectRatioRaw = String(req.body?.aspectRatio || '9:16').trim();
     const aspectRatio: AspectRatioOption = aspectRatioRaw === '16:9' ? '16:9' : '9:16';
-    const vehicleTypeRaw = String(req.body?.vehicleType || 'car').trim();
-    const vehicleType: VehicleType = vehicleTypeRaw === 'motorcycle' ? 'motorcycle' : 'car';
+    const vehicleTypeRaw = String(req.body?.vehicleType || '').trim();
     const videoUrlRaw = String(req.body?.videoUrl || '').trim();
     const imageUrlRaw = String(req.body?.imageUrl || '').trim();
+    const referenceImageUrlRaw = String(req.body?.referenceImageUrl || '').trim();
     const isVideoInput = Boolean(videoUrlRaw);
     const originalFileName = String(
-      req.body?.fileName || (isVideoInput ? 'raw_clip.mp4' : 'driveway_car.jpg')
+      req.body?.fileName || (isVideoInput ? 'raw_clip.mp4' : 'ride_photo.jpg')
     ).slice(0, 120);
 
-    const preset = CAR_PRESETS.find((p) => p.id === presetId);
-    if (!preset) {
-      res.status(400).json({ error: 'Selected scene preset does not exist.' });
+    const matchedRecipe = getRideFxRecipe(recipeIdRaw) || getRideFxRecipe(presetIdRaw);
+    const legacyPreset = !matchedRecipe
+      ? CAR_PRESETS.find((p) => p.id === presetIdRaw)
+      : undefined;
+
+    if (!matchedRecipe && !legacyPreset) {
+      res.status(400).json({ error: 'Selected RideFX recipe does not exist.' });
       return;
     }
+
+    const vehicleType: VehicleType =
+      vehicleTypeRaw === 'motorcycle'
+        ? 'motorcycle'
+        : vehicleTypeRaw === 'car'
+        ? 'car'
+        : matchedRecipe
+        ? matchedRecipe.defaultVehicle
+        : 'motorcycle';
 
     const safeMedia = validateSafeMediaUrl(isVideoInput ? videoUrlRaw : imageUrlRaw);
     if (!safeMedia.valid) {
       res.status(400).json({
         error: isVideoInput
           ? 'Please upload a valid MP4/MOV/WebM video clip first.'
-          : 'Please upload a valid car clip or photo first.',
+          : 'Please upload a valid video clip or photo first.',
       });
       return;
     }
+    if (!safeMedia.url.startsWith('/api/media/')) {
+      const extMediaCheck = validateExternalHttpsUrl(safeMedia.url, { allowHttp: false });
+      if (!extMediaCheck.valid) {
+        res.status(400).json({ error: extMediaCheck.error });
+        return;
+      }
+    }
+
+    let safeReferenceUrl: string | undefined;
+    if (referenceImageUrlRaw) {
+      const checkedRef = validateSafeMediaUrl(referenceImageUrlRaw);
+      if (!checkedRef.valid) {
+        res.status(400).json({
+          error: 'Optional reference image must be a valid uploaded photo or https:// URL.',
+        });
+        return;
+      }
+      if (!checkedRef.url.startsWith('/api/media/')) {
+        const extRefCheck = validateExternalHttpsUrl(checkedRef.url, { allowHttp: false });
+        if (!extRefCheck.valid) {
+          res.status(400).json({ error: extRefCheck.error });
+          return;
+        }
+      }
+      safeReferenceUrl = checkedRef.url;
+    }
+
+    const requestedLookId = sanitizeOverlookLookId(req.body?.lookId);
+    const requestedStrength = sanitizeStrength(
+      req.body?.strength,
+      matchedRecipe?.defaultStrength ?? 0.75
+    );
+    const requestedPlaceLabel = sanitizePlaceLabel(req.body?.placeLabel);
 
     // Deduct 1 credit atomically before dispatching generation
     if (!consumeCredit(session.sessionId)) {
@@ -542,56 +818,187 @@ async function startServer() {
       return;
     }
 
-    const { prompt: promptUsed, negative_prompt: negativePromptUsed } =
-      buildFinalPrompt(preset.id, aspectRatio, vehicleType);
+    let promptUsed: string;
+    let negativePromptUsed: string;
+    let orderPresetId: string;
+    let orderPresetName: string;
+    let orderPreviewImage: string;
+    let effectiveLookId = requestedLookId;
+    let effectivePlaceLabel = requestedPlaceLabel;
+
+    if (matchedRecipe) {
+      const built = buildRideFxPrompt({
+        recipeId: matchedRecipe.id,
+        vehicleType,
+        aspectRatio,
+        lookId: requestedLookId,
+        strength: requestedStrength,
+        placeLabel: requestedPlaceLabel,
+      });
+      promptUsed = built.prompt;
+      negativePromptUsed = built.negative_prompt;
+      orderPresetId = matchedRecipe.id;
+      orderPresetName = matchedRecipe.title;
+      orderPreviewImage = matchedRecipe.thumbnailImage;
+      effectiveLookId = built.lookId;
+      effectivePlaceLabel = built.placeLabel;
+    } else {
+      const builtLegacy = buildFinalPrompt(legacyPreset!.id, aspectRatio, vehicleType);
+      promptUsed = builtLegacy.prompt;
+      negativePromptUsed = builtLegacy.negative_prompt;
+      orderPresetId = legacyPreset!.id;
+      orderPresetName = legacyPreset!.title;
+      orderPreviewImage = legacyPreset!.previewImage;
+    }
+
     const waveSpeedPayload = isVideoInput
       ? resolveWaveSpeedVideoPayload(safeMedia.url, req)
       : resolveWaveSpeedImagePayload(safeMedia.url);
+    const referenceImagePayload = safeReferenceUrl
+      ? resolveWaveSpeedImagePayload(safeReferenceUrl)
+      : undefined;
+
+    // Match WaveSpeed output duration cleanly to the uploaded clip's real duration (5s or 10s)
+    let optimalDurationSec: 5 | 10 = 5;
+    let sourceDurationSec: number | undefined;
+    let sourceResolution: string | undefined;
+    if (isVideoInput) {
+      const localPath = resolveLocalVideoPathFromUrl(safeMedia.url);
+      if (localPath) {
+        const probed = await probeVideoFile(localPath);
+        if (probed.ok) {
+          sourceDurationSec = probed.durationSec;
+          if (probed.width > 0 && probed.height > 0) {
+            sourceResolution = `${probed.width}x${probed.height}`;
+          }
+          optimalDurationSec = resolveOptimalRenderDuration(probed.durationSec);
+        }
+      }
+    }
+
     const orderId = generateOrderId();
     const nowIso = new Date().toISOString();
 
-    // Watermark badge on $19 Enthusiast plan; removed for $69 Pro plan
+    // Watermark badge on lower plans; removed for Creator (pro) plan
     const watermarkRequired = session.activePlan !== 'pro';
 
-    const wsResult = await submitWaveSpeedGeneration({
-      sourceMediaType: isVideoInput ? 'video' : 'image',
-      mediaDataOrUrl: waveSpeedPayload,
-      prompt: promptUsed,
-      negativePrompt: negativePromptUsed,
-      aspectRatio,
-      vehicleType,
-    });
+    // 1) Primary maximum-quality render engine: Official Higgsfield API (kling-video/omni/video-edit, mode: "pro")
+    let orderStatus: VideoOrder['status'] = 'queued_manual';
+    let orderProvider: VideoOrder['provider'] = 'queue_manual';
+    let orderProviderJobId: string | null = null;
+    let orderVideoUrl: string | null = null;
+    let orderKeySlotUsed: number | null = null;
+    let orderStageIndex = 1;
+    let orderEstimatedWait = 12;
+    let orderNotes = 'High GPU Demand — queued for priority rendering.';
+    let finalPromptUsed = promptUsed;
+
+    const publicVideoHttpsUrl = isVideoInput
+      ? resolvePublicHttpsMediaUrl(safeMedia.url, req)
+      : null;
+
+    const presetRefRelative =
+      effectiveLookId && OVERLOOK_LOOK_PROMPTS[effectiveLookId]
+        ? OVERLOOK_LOOK_PROMPTS[effectiveLookId].image
+        : matchedRecipe?.thumbnailImage || legacyPreset?.previewImage || null;
+
+    const publicRefImageHttpsUrl =
+      resolvePublicHttpsMediaUrl(safeReferenceUrl, req) ||
+      resolvePublicHttpsMediaUrl(presetRefRelative, req);
+
+    const userThemeOrPrompt = matchedRecipe
+      ? [
+          matchedRecipe.title,
+          effectiveLookId ? `${effectiveLookId} lighting and weather` : null,
+          effectivePlaceLabel ? effectivePlaceLabel : null,
+          matchedRecipe.basePrompt,
+        ]
+          .filter(Boolean)
+          .join('. ')
+      : legacyPreset?.scenePrompt || legacyPreset?.title || orderPresetName;
+
+    if (isVideoInput && isHiggsfieldConfigured() && publicVideoHttpsUrl) {
+      const hfResult = await submitHiggsfieldVideoEdit({
+        inputVideoUrl: publicVideoHttpsUrl,
+        backgroundReferenceImageUrl: publicRefImageHttpsUrl,
+        themeOrPrompt: userThemeOrPrompt,
+      });
+
+      finalPromptUsed = hfResult.enhancedPrompt;
+
+      if (hfResult.ok) {
+        orderProvider = 'higgsfield';
+        orderProviderJobId = hfResult.requestId;
+        orderVideoUrl = hfResult.videoUrl;
+        orderStatus = hfResult.videoUrl ? 'completed' : 'rendering';
+        orderStageIndex = hfResult.videoUrl ? 3 : 2;
+        orderEstimatedWait = 2;
+        orderNotes = 'Submitted to Higgsfield Pro video-edit engine.';
+      } else {
+        orderNotes = hfResult.reason || orderNotes;
+      }
+    } else {
+      // Fallback: keep enhanced prompt ready & use WaveSpeed if configured, otherwise queue_manual
+      finalPromptUsed = buildHiggsfieldPhotorealisticPrompt(userThemeOrPrompt);
+      const wsResult = await submitWaveSpeedGeneration({
+        sourceMediaType: isVideoInput ? 'video' : 'image',
+        mediaDataOrUrl: waveSpeedPayload,
+        prompt: promptUsed,
+        negativePrompt: negativePromptUsed,
+        aspectRatio,
+        vehicleType,
+        referenceImage: referenceImagePayload,
+        strength: requestedStrength,
+        durationSec: optimalDurationSec,
+      });
+
+      if (wsResult.ok) {
+        orderProvider = 'wavespeed';
+        orderProviderJobId = wsResult.jobId;
+        orderVideoUrl = wsResult.videoUrl;
+        orderKeySlotUsed = wsResult.keySlotUsed;
+        orderStatus = wsResult.videoUrl ? 'completed' : 'rendering';
+        orderStageIndex = wsResult.videoUrl ? 3 : 2;
+        orderEstimatedWait = 1;
+        orderNotes = `Submitted to render cluster (${optimalDurationSec}s).`;
+      } else if (isVideoInput && isHiggsfieldConfigured() && !publicVideoHttpsUrl) {
+        orderNotes =
+          'Set APP_URL to your public https:// domain so Higgsfield can fetch uploaded video clips.';
+      }
+    }
 
     const newOrder: VideoOrder = {
       id: orderId,
       sessionId: session.sessionId,
       createdAt: nowIso,
       updatedAt: nowIso,
-      status: wsResult.ok
-        ? wsResult.videoUrl
-          ? 'completed'
-          : 'rendering'
-        : 'queued_manual',
-      presetId: preset.id,
-      presetName: preset.title,
+      status: orderStatus,
+      recipeId: matchedRecipe?.id,
+      toolLabel: matchedRecipe?.toolLabel,
+      lookId: effectiveLookId,
+      strength: requestedStrength,
+      referenceImageUrl: safeReferenceUrl,
+      placeLabel: effectivePlaceLabel,
+      sourceDurationSec,
+      sourceResolution,
+      presetId: orderPresetId,
+      presetName: orderPresetName,
       aspectRatio,
       inputMediaType: isVideoInput ? 'video' : 'image',
       vehicleType,
       originalVideoUrl: isVideoInput ? safeMedia.url : undefined,
-      originalImageUrl: isVideoInput ? preset.previewImage : safeMedia.url,
+      originalImageUrl: isVideoInput ? orderPreviewImage : safeMedia.url,
       originalFileName,
-      videoUrl: wsResult.videoUrl,
-      promptUsed,
+      videoUrl: orderVideoUrl,
+      promptUsed: finalPromptUsed,
       negativePromptUsed,
-      provider: wsResult.ok ? 'wavespeed' : 'queue_manual',
-      keySlotUsed: wsResult.keySlotUsed,
-      providerJobId: wsResult.jobId,
-      stageIndex: wsResult.ok ? (wsResult.videoUrl ? 3 : 2) : 1,
+      provider: orderProvider,
+      keySlotUsed: orderKeySlotUsed,
+      providerJobId: orderProviderJobId,
+      stageIndex: orderStageIndex,
       watermarkRequired,
-      estimatedWaitMinutes: wsResult.ok ? 1 : 12,
-      notes: wsResult.ok
-        ? 'Submitted to WaveSpeedAI V2V render cluster.'
-        : 'High GPU Demand — queued for priority rendering.',
+      estimatedWaitMinutes: orderEstimatedWait,
+      notes: orderNotes,
     };
 
     createOrderRecord(newOrder);
@@ -601,30 +1008,98 @@ async function startServer() {
 
     const updatedSession = getOrCreateSession(session.sessionId);
     res.status(201).json({
-      order: newOrder,
+      order: sanitizePublicOrder(newOrder),
       credits: updatedSession.credits,
     });
   });
 
-  // Public customer order status lookup (supports live polling on /order/:id)
-  app.get('/api/orders/:id', (req: Request, res: Response) => {
+  // Public customer order status lookup (sanitized fields, throttled polling & atomic failure refund)
+  app.get('/api/orders/:id', async (req: Request, res: Response) => {
+    if (
+      !enforceRateLimit(
+        pollLimiter,
+        `poll:${getClientIp(req)}`,
+        res,
+        'Polling too quickly.'
+      )
+    ) {
+      return;
+    }
+
     const orderId = String(req.params.id || '').trim();
     const order = findOrderById(orderId);
     if (!order) {
       res.status(404).json({ error: 'Order not found.' });
       return;
     }
-    res.json({ order });
+
+    if (
+      order.status === 'rendering' &&
+      order.provider === 'higgsfield' &&
+      order.providerJobId
+    ) {
+      const hfPoll = await pollHiggsfieldRequestStatus(order.providerJobId);
+      if (hfPoll.status === 'completed' && hfPoll.videoUrl) {
+        const updated = updateOrderById(order.id, {
+          status: 'completed',
+          videoUrl: hfPoll.videoUrl,
+          stageIndex: 3,
+          notes: 'Render completed on Higgsfield Pro engine.',
+        });
+        res.json({ order: sanitizePublicOrder(updated || order) });
+        return;
+      }
+
+      if (hfPoll.status === 'failed') {
+        const { order: failedOrder } = failOrderAndRefundOnce(
+          order.id,
+          `Render failed (${hfPoll.error || 'Higgsfield error'}). 1 credit refunded automatically.`
+        );
+        res.json({ order: sanitizePublicOrder(failedOrder || order) });
+        return;
+      }
+    }
+
+    if (
+      order.status === 'rendering' &&
+      order.provider === 'wavespeed' &&
+      order.providerJobId
+    ) {
+      const poll = await pollWaveSpeedResult(order.providerJobId, order.keySlotUsed);
+      if (poll.status === 'completed' && poll.videoUrl) {
+        const updated = updateOrderById(order.id, {
+          status: 'completed',
+          videoUrl: poll.videoUrl,
+          stageIndex: 3,
+          notes: 'Render completed on WaveSpeedAI cluster.',
+        });
+        res.json({ order: sanitizePublicOrder(updated || order) });
+        return;
+      }
+
+      if (poll.status === 'failed') {
+        const { order: failedOrder } = failOrderAndRefundOnce(
+          order.id,
+          `Render failed (${poll.error || 'provider error'}). 1 credit refunded automatically.`
+        );
+        res.json({ order: sanitizePublicOrder(failedOrder || order) });
+        return;
+      }
+    }
+
+    res.json({ order: sanitizePublicOrder(order) });
   });
 
-  // Persistent customer order history scoped to userSessionId
+  // Persistent customer order history scoped to userSessionId (sanitized)
   app.get('/api/my-orders', (req: Request, res: Response) => {
     const sessionId = getHeaderSessionId(req);
     if (!sessionId) {
       res.json({ orders: [] });
       return;
     }
-    const orders = listOrders().filter((o) => o.sessionId === sessionId);
+    const orders = listOrders()
+      .filter((o) => o.sessionId === sessionId)
+      .map((o) => sanitizePublicOrder(o));
     res.json({ orders });
   });
 
@@ -639,6 +1114,16 @@ async function startServer() {
   });
 
   app.post('/api/admin/setup', (req: Request, res: Response) => {
+    if (
+      !enforceRateLimit(
+        adminAuthLimiter,
+        `admin-setup:${getClientIp(req)}`,
+        res,
+        'Too many setup attempts.'
+      )
+    ) {
+      return;
+    }
     const envConfigured = Boolean(process.env.ADMIN_STUDIO_PASSWORD?.trim());
     const hashConfigured = Boolean(getAdminPasswordHash());
     if (envConfigured || hashConfigured) {
@@ -655,6 +1140,16 @@ async function startServer() {
   });
 
   app.post('/api/admin/login', (req: Request, res: Response) => {
+    if (
+      !enforceRateLimit(
+        adminAuthLimiter,
+        `admin-login:${getClientIp(req)}`,
+        res,
+        'Too many login attempts.'
+      )
+    ) {
+      return;
+    }
     const submitted = String(req.body?.password || '');
     const envPass = process.env.ADMIN_STUDIO_PASSWORD?.trim();
     const storedHash = getAdminPasswordHash();
@@ -703,9 +1198,14 @@ async function startServer() {
 
       let finalVideoUrl: string | null = null;
       if (req.file) {
+        if (!verifyVideoMagicBytes(req.file.path)) {
+          safeUnlink(req.file.path);
+          res.status(400).json({ error: 'Uploaded file is not a valid MP4/WebM/MOV video.' });
+          return;
+        }
         finalVideoUrl = `/api/media/videos/${req.file.filename}`;
       } else if (rawVideoUrl) {
-        const checked = validateSafeMediaUrl(rawVideoUrl);
+        const checked = validateExternalHttpsUrl(rawVideoUrl, { allowHttp: false });
         if (!checked.valid) {
           res.status(400).json({ error: checked.error });
           return;
@@ -732,10 +1232,23 @@ async function startServer() {
     }
   );
 
-  // Multer & API error handler
-  app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
+  // Crash-safe Multer & API error handler (never leaks stack traces to clients)
+  app.use((err: any, req: Request, res: Response, next: NextFunction) => {
     if (req.path.startsWith('/api/')) {
-      res.status(400).json({ error: err.message || 'Request failed.' });
+      if (err?.code === 'LIMIT_FILE_SIZE') {
+        res.status(413).json({ error: 'Uploaded file exceeds the maximum allowed size.' });
+        return;
+      }
+      if (err?.type === 'entity.parse.failed') {
+        res.status(400).json({ error: 'Malformed JSON request body.' });
+        return;
+      }
+      const status = typeof err?.status === 'number' && err.status >= 400 && err.status < 500
+        ? err.status
+        : 400;
+      res.status(status).json({
+        error: status < 500 && err?.message ? String(err.message).slice(0, 180) : 'Request failed.',
+      });
       return;
     }
     next(err);
@@ -772,11 +1285,20 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`NextWallStreet server listening on http://localhost:${PORT}`);
+    console.log(`RideFX server listening on http://localhost:${PORT}`);
   });
 }
 
+// Process-level crash guards so transient async rejections never bring down the server
+process.on('unhandledRejection', (reason) => {
+  console.error('[RideFX] Unhandled promise rejection:', reason instanceof Error ? reason.message : 'unknown');
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[RideFX] Uncaught exception:', err.message);
+});
+
 startServer().catch((err) => {
-  console.error('Failed to start NextWallStreet server:', err);
+  console.error('Failed to start RideFX server:', err);
   process.exit(1);
 });

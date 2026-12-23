@@ -151,7 +151,13 @@ export function loadDatabase(): DatabaseSchema {
       };
       return dbCache;
     } catch {
-      // Fall through to clean seed if corrupted
+      // Preserve corrupted DB snapshot for inspection before re-seeding cleanly
+      try {
+        const backupPath = `${DB_PATH}.corrupt-${Date.now()}`;
+        fs.copyFileSync(DB_PATH, backupPath);
+      } catch {
+        // Ignore backup failure
+      }
     }
   }
 
@@ -162,7 +168,7 @@ export function loadDatabase(): DatabaseSchema {
 
 export function saveDatabase(db: DatabaseSchema): void {
   ensureDirectories();
-  const tmpPath = `${DB_PATH}.tmp`;
+  const tmpPath = `${DB_PATH}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmpPath, JSON.stringify(db, null, 2), 'utf8');
   fs.renameSync(tmpPath, DB_PATH);
   dbCache = db;
@@ -277,6 +283,60 @@ export function consumeCredit(sessionId: string): boolean {
   db.sessions[sessionId] = session;
   saveDatabase(db);
   return true;
+}
+
+export function refundCredit(sessionId: string, amount = 1): boolean {
+  const safeAmount = Math.max(0, Math.floor(amount));
+  if (safeAmount === 0) return false;
+  const db = loadDatabase();
+  const session = db.sessions[sessionId];
+  if (!session) {
+    return false;
+  }
+  session.credits += safeAmount;
+  session.updatedAt = new Date().toISOString();
+  db.sessions[sessionId] = session;
+  saveDatabase(db);
+  return true;
+}
+
+/**
+ * Atomically transitions a 'rendering' order to 'failed' and refunds 1 credit exactly once.
+ * Impossible to double-refund under concurrent polling requests.
+ */
+export function failOrderAndRefundOnce(
+  orderId: string,
+  reason: string
+): { order: VideoOrder | null; refunded: boolean } {
+  const db = loadDatabase();
+  const idx = db.orders.findIndex((o) => o.id === orderId);
+  if (idx === -1) return { order: null, refunded: false };
+
+  const current = db.orders[idx];
+  if (current.status !== 'rendering') {
+    return { order: current, refunded: false };
+  }
+
+  const nowIso = new Date().toISOString();
+  const updated: VideoOrder = {
+    ...current,
+    status: 'failed',
+    updatedAt: nowIso,
+    notes: reason,
+  };
+  db.orders[idx] = updated;
+
+  const session = db.sessions[current.sessionId];
+  let refunded = false;
+  if (session) {
+    session.credits += 1;
+    session.updatedAt = nowIso;
+    db.sessions[current.sessionId] = session;
+    refunded = true;
+  }
+
+  saveDatabase(db);
+  return { order: updated, refunded };
 }
 
 export function getOrderIdByIdempotencyKey(key: string): string | null {

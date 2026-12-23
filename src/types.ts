@@ -65,12 +65,16 @@ export interface ToolCardItem {
 
 export interface ShowcaseItem {
   id: string;
+  recipeId?: string;
   title: string;
   shortLabel: string;
   tool: ToolCategoryId;
+  toolLabel?: string;
   vehicleLabel: string;
   vehicleType: VehicleType;
   presetId: string;
+  lookId?: 'sunset' | 'snow' | 'storm' | 'night';
+  placeLabel?: string;
   promptSummary: string;
   beforeVideoUrl: string;
   beforeFallbackUrl: string;
@@ -109,6 +113,14 @@ export interface VideoOrder {
   createdAt: string;
   updatedAt: string;
   status: OrderStatus;
+  recipeId?: string;
+  toolLabel?: string;
+  lookId?: 'sunset' | 'snow' | 'storm' | 'night';
+  strength?: number;
+  referenceImageUrl?: string;
+  placeLabel?: string;
+  sourceDurationSec?: number;
+  sourceResolution?: string;
   presetId: string;
   presetName: string;
   aspectRatio: AspectRatioOption;
@@ -120,7 +132,7 @@ export interface VideoOrder {
   videoUrl: string | null;
   promptUsed: string;
   negativePromptUsed?: string;
-  provider: 'wavespeed' | 'queue_manual' | 'admin_override';
+  provider: 'higgsfield' | 'wavespeed' | 'queue_manual' | 'admin_override';
   keySlotUsed?: number | null;
   providerJobId?: string | null;
   stageIndex: number; // 0: geometry, 1: lighting, 2: rendering, 3: complete

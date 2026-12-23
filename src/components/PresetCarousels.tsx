@@ -13,15 +13,23 @@ import {
   Sunrise,
   Sunset,
 } from 'lucide-react';
-import { CAR_PRESETS } from '../data/presets';
-import type { MotionPreset } from '../types';
+import type { OverlookLookId } from '../data/ridefxRecipes';
+import type { VehicleType } from '../types';
+
+export interface CarouselRecipeSelection {
+  recipeId: string;
+  lookId?: OverlookLookId;
+  placeLabel?: string;
+  vehicleType?: VehicleType;
+}
 
 interface PlaceToRideItem {
   id: string;
   title: string;
   subtitle: string;
   image: string;
-  presetId: string;
+  recipeId: string;
+  vehicleType?: VehicleType;
 }
 
 const PLACES_TO_RIDE: PlaceToRideItem[] = [
@@ -30,77 +38,78 @@ const PLACES_TO_RIDE: PlaceToRideItem[] = [
     title: 'Sunset beach',
     subtitle: 'Ride here',
     image: '/assets/aistudio/image_ad833ecc.png',
-    presetId: 'harley-route66',
+    recipeId: 'sunset-beach-wheelie',
   },
   {
     id: 'salt-flats',
     title: 'Salt flats',
     subtitle: 'Ride here',
     image: '/assets/aistudio/image_ef99b65c.png',
-    presetId: 'madmax-sandstorm',
+    recipeId: 'sunset-beach-wheelie',
   },
   {
     id: 'moon-surface',
     title: 'Moon surface',
     subtitle: 'Ride here',
     image: '/assets/aistudio/image_78b1af41.png',
-    presetId: 'interstellar-gargantua',
+    recipeId: 'sunset-beach-wheelie',
   },
   {
     id: 'frozen-lake',
     title: 'Frozen lake',
     subtitle: 'Ride here',
     image: '/assets/aistudio/image_df58b42c.png',
-    presetId: 'arctic-ice-crack',
+    recipeId: 'fall-overlook',
   },
   {
     id: 'music-festival',
     title: 'Music festival',
     subtitle: 'Ride here',
     image: '/assets/aistudio/image_5398329a.png',
-    presetId: 'cyberpunk-nightcity',
+    recipeId: 'truck-night-garage',
   },
   {
     id: 'rocky-desert',
     title: 'Rocky desert',
     subtitle: 'Ride here',
     image: '/assets/aistudio/image_b6de4257.png',
-    presetId: 'madmax-sandstorm',
+    recipeId: 'sunset-beach-wheelie',
   },
   {
     id: 'fall-landscape',
     title: 'Fall landscape',
     subtitle: 'Ride here',
     image: '/assets/aistudio/image_271b369d.png',
-    presetId: 'initial-d-akina',
+    recipeId: 'fall-overlook',
   },
   {
     id: 'blocky-biome',
     title: 'Blocky biome',
     subtitle: 'Ride here',
     image: '/assets/aistudio/image_6c2be367.png',
-    presetId: 'fortnite-tilted',
+    recipeId: 'fall-overlook',
   },
   {
     id: 'battle-island',
     title: 'Battle island',
     subtitle: 'Ride here',
     image: '/assets/aistudio/image_6b9206a9.png',
-    presetId: 'fortnite-tilted',
+    recipeId: 'fall-overlook',
   },
   {
     id: 'car-garage',
     title: 'Car garage',
     subtitle: 'Ride here',
     image: '/assets/aistudio/image_3d3e9040.png',
-    presetId: 'gta-vinewood',
+    recipeId: 'truck-night-garage',
+    vehicleType: 'car',
   },
 ];
 
 function PlacesToRideRow({
-  onSelectPreset,
+  onSelectRecipe,
 }: {
-  onSelectPreset: (preset: MotionPreset) => void;
+  onSelectRecipe: (selection: CarouselRecipeSelection) => void;
 }) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [activePlaceId, setActivePlaceId] = useState<string | null>(null);
@@ -117,9 +126,11 @@ function PlacesToRideRow({
 
   const handleSelectPlace = (place: PlaceToRideItem) => {
     setActivePlaceId(place.id);
-    const matched =
-      CAR_PRESETS.find((p) => p.id === place.presetId) || CAR_PRESETS[0];
-    onSelectPreset(matched);
+    onSelectRecipe({
+      recipeId: place.recipeId,
+      placeLabel: place.title,
+      vehicleType: place.vehicleType,
+    });
   };
 
   return (
@@ -212,7 +223,7 @@ interface LightWeatherItem {
   title: string;
   kind: 'Light' | 'Weather';
   image: string;
-  presetId: string;
+  lookId: OverlookLookId;
   icon: 'sun' | 'moon' | 'snow' | 'fog' | 'lightning' | 'rain' | 'horizon-up' | 'horizon-down' | 'leaf' | 'cloud';
 }
 
@@ -222,7 +233,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     title: 'Sunset with Sun',
     kind: 'Light',
     image: '/assets/aistudio/image_7a3a100c.png',
-    presetId: 'harley-route66',
+    lookId: 'sunset',
     icon: 'sun',
   },
   {
@@ -230,7 +241,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     title: 'Night',
     kind: 'Light',
     image: '/assets/aistudio/image_722ce6ae.png',
-    presetId: 'ghost-rider-freeway',
+    lookId: 'night',
     icon: 'moon',
   },
   {
@@ -238,7 +249,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     title: 'Snow',
     kind: 'Weather',
     image: '/assets/aistudio/image_188abe1e.png',
-    presetId: 'arctic-ice-crack',
+    lookId: 'snow',
     icon: 'snow',
   },
   {
@@ -246,7 +257,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     title: 'Fog',
     kind: 'Weather',
     image: '/assets/aistudio/image_128e312a.png',
-    presetId: 'soa-coastal-fog',
+    lookId: 'snow',
     icon: 'fog',
   },
   {
@@ -254,7 +265,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     title: 'Moonlit',
     kind: 'Light',
     image: '/assets/aistudio/image_b8cfbe45.png',
-    presetId: 'interstellar-gargantua',
+    lookId: 'night',
     icon: 'moon',
   },
   {
@@ -262,7 +273,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     title: 'Lightning Storm',
     kind: 'Weather',
     image: '/assets/aistudio/image_ef78c38e.png',
-    presetId: 'ghost-rider-freeway',
+    lookId: 'storm',
     icon: 'lightning',
   },
   {
@@ -270,7 +281,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     title: 'Golden Hour',
     kind: 'Light',
     image: '/assets/aistudio/image_84836cb3.png',
-    presetId: 'harley-route66',
+    lookId: 'sunset',
     icon: 'sun',
   },
   {
@@ -278,7 +289,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     title: 'Rain',
     kind: 'Weather',
     image: '/assets/aistudio/image_df1c49f8.png',
-    presetId: 'cyberpunk-nightcity',
+    lookId: 'storm',
     icon: 'rain',
   },
   {
@@ -286,7 +297,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     title: 'Blue Hour',
     kind: 'Light',
     image: '/assets/aistudio/image_321f8138.png',
-    presetId: 'monaco-f1-marina',
+    lookId: 'night',
     icon: 'horizon-up',
   },
   {
@@ -294,7 +305,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     title: 'Fall',
     kind: 'Weather',
     image: '/assets/aistudio/image_0932c2d1.png',
-    presetId: 'initial-d-akina',
+    lookId: 'sunset',
     icon: 'leaf',
   },
   {
@@ -302,7 +313,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     title: 'Bright Noon',
     kind: 'Light',
     image: '/assets/aistudio/image_2103b337.png',
-    presetId: 'monaco-f1-marina',
+    lookId: 'sunset',
     icon: 'sun',
   },
   {
@@ -310,7 +321,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     title: 'Overcast',
     kind: 'Weather',
     image: '/assets/aistudio/image_29ef58a0.png',
-    presetId: 'soa-coastal-fog',
+    lookId: 'storm',
     icon: 'cloud',
   },
   {
@@ -318,7 +329,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     title: 'Sunrise',
     kind: 'Light',
     image: '/assets/aistudio/image_f21c17fb.png',
-    presetId: 'harley-route66',
+    lookId: 'sunset',
     icon: 'horizon-up',
   },
   {
@@ -326,7 +337,7 @@ const LIGHT_AND_WEATHER_ITEMS: LightWeatherItem[] = [
     title: 'Sunset Glow',
     kind: 'Light',
     image: '/assets/aistudio/image_e6487db7.png',
-    presetId: 'harley-route66',
+    lookId: 'sunset',
     icon: 'horizon-down',
   },
 ];
@@ -358,9 +369,9 @@ function renderLightWeatherIcon(icon: LightWeatherItem['icon']) {
 }
 
 function LightAndWeatherRow({
-  onSelectPreset,
+  onSelectRecipe,
 }: {
-  onSelectPreset: (preset: MotionPreset) => void;
+  onSelectRecipe: (selection: CarouselRecipeSelection) => void;
 }) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [selectedLightId, setSelectedLightId] = useState<string | null>(null);
@@ -382,9 +393,11 @@ function LightAndWeatherRow({
     } else {
       setSelectedWeatherId((prev) => (prev === item.id ? null : item.id));
     }
-    const matched =
-      CAR_PRESETS.find((p) => p.id === item.presetId) || CAR_PRESETS[0];
-    onSelectPreset(matched);
+    onSelectRecipe({
+      recipeId: 'one-overlook-four-looks',
+      lookId: item.lookId,
+      placeLabel: item.title,
+    });
   };
 
   return (
@@ -487,21 +500,20 @@ function LightAndWeatherRow({
 }
 
 interface PresetCarouselsProps {
-  selectedPresetId?: string;
-  onSelectPreset: (preset: MotionPreset) => void;
+  onSelectRecipe: (selection: CarouselRecipeSelection) => void;
 }
 
 export function PresetCarousels({
-  onSelectPreset,
+  onSelectRecipe,
 }: PresetCarouselsProps) {
   return (
     <section
       id="scenes"
       className="mx-auto max-w-[1400px] space-y-16 px-4 py-16 sm:px-6 lg:px-8 lg:py-24"
     >
-      <PlacesToRideRow onSelectPreset={onSelectPreset} />
+      <PlacesToRideRow onSelectRecipe={onSelectRecipe} />
 
-      <LightAndWeatherRow onSelectPreset={onSelectPreset} />
+      <LightAndWeatherRow onSelectRecipe={onSelectRecipe} />
     </section>
   );
 }

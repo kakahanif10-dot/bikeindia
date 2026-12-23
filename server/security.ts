@@ -81,6 +81,7 @@ export function verifyAdminToken(token: string | undefined | null): boolean {
 /**
  * Verifies a Whop webhook HMAC-SHA256 signature against the raw request payload.
  * Accepts either raw hex digest or `t=<timestamp>,v1=<hex>` format.
+ * When a timestamp is included, rejects stale replays older than 5 minutes.
  */
 export function verifyWhopWebhookSignature(
   rawBody: Buffer | string,
@@ -99,6 +100,15 @@ export function verifyWhopWebhookSignature(
     for (const item of items) {
       if (item.startsWith('t=')) timestamp = item.slice(2);
       if (item.startsWith('v1=')) candidateSig = item.slice(3);
+    }
+  }
+
+  // Anti-replay timestamp tolerance window (5 minutes)
+  if (timestamp && /^\d+$/.test(timestamp)) {
+    const tsMs = timestamp.length >= 13 ? Number(timestamp) : Number(timestamp) * 1000;
+    const skewMs = Math.abs(Date.now() - tsMs);
+    if (!Number.isFinite(skewMs) || skewMs > 5 * 60 * 1000) {
+      return false;
     }
   }
 
@@ -129,4 +139,131 @@ export function resolveConfinedPath(baseDir: string, fileName: string): string |
     return null;
   }
   return resolvedTarget;
+}
+
+function isPrivateOrLoopbackHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    lower === 'localhost' ||
+    lower === '0.0.0.0' ||
+    lower === '::1' ||
+    lower === 'metadata.google.internal' ||
+    lower.endsWith('.local') ||
+    lower.endsWith('.internal')
+  ) {
+    return true;
+  }
+
+  const ipv4Match = lower.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match) {
+    const a = Number(ipv4Match[1]);
+    const b = Number(ipv4Match[2]);
+    if (a === 10 || a === 127 || a === 0) return true;
+    if (a === 169 && b === 254) return true; // Cloud metadata link-local
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+  }
+  // Block IPv6 ULA/link-local
+  if (/^(fc|fd|fe80)/i.test(lower)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Strict SSRF-safe external URL validator for outbound API endpoints & returned media URLs.
+ * Rejects loopback, cloud metadata (169.254.169.254), RFC1918 private IPs, and non-HTTPS schemes.
+ */
+export function validateExternalHttpsUrl(
+  raw: string,
+  options?: { allowedHosts?: readonly string[]; allowHttp?: boolean }
+): { valid: true; url: string } | { valid: false; error: string } {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return { valid: false, error: 'URL is empty.' };
+  try {
+    const parsed = new URL(trimmed);
+    const protocolAllowed =
+      parsed.protocol === 'https:' || (options?.allowHttp && parsed.protocol === 'http:');
+    if (!protocolAllowed) {
+      return { valid: false, error: 'Only HTTPS external URLs are permitted.' };
+    }
+    if (parsed.username || parsed.password) {
+      return { valid: false, error: 'Embedded credentials in URLs are not allowed.' };
+    }
+    if (isPrivateOrLoopbackHost(parsed.hostname)) {
+      return { valid: false, error: 'Private or loopback hostnames are blocked.' };
+    }
+    if (options?.allowedHosts && options.allowedHosts.length > 0) {
+      const hostLower = parsed.hostname.toLowerCase();
+      const matched = options.allowedHosts.some(
+        (allowed) => hostLower === allowed || hostLower.endsWith(`.${allowed}`)
+      );
+      if (!matched) {
+        return { valid: false, error: 'External hostname is not in the allowlist.' };
+      }
+    }
+    return { valid: true, url: parsed.toString() };
+  } catch {
+    return { valid: false, error: 'Invalid URL format.' };
+  }
+}
+
+export interface RateLimitDecision {
+  allowed: boolean;
+  retryAfterSec: number;
+}
+
+/**
+ * Lightweight in-memory sliding-window rate limiter with bounded memory cleanup.
+ */
+export function createRateLimiter(maxRequests: number, windowMs: number) {
+  const buckets = new Map<string, number[]>();
+  let lastSweep = Date.now();
+
+  return (key: string): RateLimitDecision => {
+    const now = Date.now();
+    const cutoff = now - windowMs;
+
+    if (now - lastSweep > Math.max(windowMs, 60_000) || buckets.size > 5000) {
+      for (const [bucketKey, timestamps] of buckets.entries()) {
+        const fresh = timestamps.filter((t) => t > cutoff);
+        if (fresh.length === 0) {
+          buckets.delete(bucketKey);
+        } else {
+          buckets.set(bucketKey, fresh);
+        }
+      }
+      lastSweep = now;
+    }
+
+    const existing = buckets.get(key);
+    const active = existing ? existing.filter((t) => t > cutoff) : [];
+    if (active.length >= maxRequests) {
+      const oldest = active[0] ?? now;
+      const retryAfterSec = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+      buckets.set(key, active);
+      return { allowed: false, retryAfterSec };
+    }
+
+    active.push(now);
+    buckets.set(key, active);
+    return { allowed: true, retryAfterSec: 0 };
+  };
+}
+
+/**
+ * Strips internal operational fields (API key slot, raw provider job ID, proprietary prompts,
+ * and raw sessionId) before sending an order record over public unauthenticated routes.
+ */
+export function sanitizePublicOrder<T extends Record<string, any>>(order: T): Record<string, any> {
+  const {
+    sessionId: _sessionId,
+    keySlotUsed: _keySlotUsed,
+    providerJobId: _providerJobId,
+    promptUsed: _promptUsed,
+    negativePromptUsed: _negativePromptUsed,
+    ...publicFields
+  } = order;
+  return publicFields;
 }

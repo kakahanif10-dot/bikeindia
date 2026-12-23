@@ -247,7 +247,7 @@ export function AdminStudio({ onNavigate }: AdminStudioProps) {
       <div className="flex flex-col gap-4 border-b border-[#222224] pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="font-mono text-xs text-[#C8FF00]">
-            NextWallStreet Operations · /admin
+            RideFX Operations · /admin
           </p>
           <h1 className="mt-1 font-display text-2xl font-bold text-white sm:text-3xl">
             V2V Clip Queue &amp; Manual Override Studio
@@ -390,7 +390,7 @@ export function AdminStudio({ onNavigate }: AdminStudioProps) {
                   <td className="px-4 py-3 text-zinc-200">
                     <div>{order.presetName}</div>
                     <div className="mt-0.5 font-mono text-[11px] text-zinc-500">
-                      {order.vehicleType === 'motorcycle' ? 'Harley / Cruiser' : 'Car / Cabriolet'} ·{' '}
+                      {order.vehicleType === 'motorcycle' ? 'Bike' : 'Car or truck'} ·{' '}
                       {order.aspectRatio}
                     </div>
                   </td>
