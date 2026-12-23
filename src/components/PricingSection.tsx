@@ -744,41 +744,44 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
               >
                 <svg
                   viewBox="0 0 1120 205"
-                  className="mx-auto block h-auto w-full overflow-visible drop-shadow-[0_10px_28px_rgba(0,0,0,0.62)]"
+                  className="mx-auto block h-auto w-full overflow-visible drop-shadow-[0_4px_18px_rgba(235,244,255,0.26)] drop-shadow-[0_12px_30px_rgba(0,0,0,0.58)]"
                   role="presentation"
                 >
                   <defs>
                     <linearGradient id="nwsChromeFill" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop offset="0%" stopColor="#eef4ff" stopOpacity="0.95" />
-                      <stop offset="22%" stopColor="#9fb0c8" stopOpacity="0.72" />
-                      <stop offset="44%" stopColor="#1c2432" stopOpacity="0.88" />
-                      <stop offset="50%" stopColor="#070a10" stopOpacity="0.96" />
-                      <stop offset="57%" stopColor="#e5e9f0" stopOpacity="0.92" />
-                      <stop offset="76%" stopColor="#828d9d" stopOpacity="0.8" />
-                      <stop offset="100%" stopColor="#15181f" stopOpacity="0.92" />
+                      <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
+                      <stop offset="18%" stopColor="#f3f6fa" stopOpacity="0.98" />
+                      <stop offset="38%" stopColor="#cfd6e0" stopOpacity="0.96" />
+                      <stop offset="48%" stopColor="#8a95a6" stopOpacity="0.95" />
+                      <stop offset="53%" stopColor="#ffffff" stopOpacity="1" />
+                      <stop offset="70%" stopColor="#e2e8f0" stopOpacity="0.97" />
+                      <stop offset="88%" stopColor="#b0bac8" stopOpacity="0.95" />
+                      <stop offset="100%" stopColor="#f1f5f9" stopOpacity="0.99" />
                     </linearGradient>
 
                     <linearGradient id="nwsChromeStroke" x1="0%" y1="0%" x2="0%" y2="100%">
                       <stop offset="0%" stopColor="#ffffff" />
-                      <stop offset="28%" stopColor="#d8e0eb" />
-                      <stop offset="48%" stopColor="#262f3d" />
-                      <stop offset="55%" stopColor="#ffffff" />
-                      <stop offset="82%" stopColor="#c9d1dc" />
-                      <stop offset="100%" stopColor="#f5f8fc" />
+                      <stop offset="28%" stopColor="#edf2f7" />
+                      <stop offset="48%" stopColor="#a0abc0" />
+                      <stop offset="54%" stopColor="#ffffff" />
+                      <stop offset="80%" stopColor="#e4eaf2" />
+                      <stop offset="100%" stopColor="#ffffff" />
                     </linearGradient>
 
                     <linearGradient id="nwsChromeSheen" x1="0%" y1="0%" x2="100%" y2="0%">
                       <stop offset="0%" stopColor="#ffffff" stopOpacity="0" />
-                      <stop offset="44%" stopColor="#ffffff" stopOpacity="0" />
-                      <stop offset="50%" stopColor="#ffffff" stopOpacity="0.65" />
-                      <stop offset="56%" stopColor="#ffffff" stopOpacity="0" />
+                      <stop offset="42%" stopColor="#ffffff" stopOpacity="0" />
+                      <stop offset="47%" stopColor="#ffffff" stopOpacity="0.38" />
+                      <stop offset="50%" stopColor="#ffffff" stopOpacity="0.92" />
+                      <stop offset="53%" stopColor="#ffffff" stopOpacity="0.38" />
+                      <stop offset="58%" stopColor="#ffffff" stopOpacity="0" />
                       <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
                       <animateTransform
                         attributeName="gradientTransform"
                         type="translate"
                         from="-1 0"
                         to="1 0"
-                        dur="5.5s"
+                        dur="4.2s"
                         repeatCount="indefinite"
                       />
                     </linearGradient>
@@ -805,8 +808,8 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
                       x="560"
                       y="76"
                       fill="none"
-                      stroke="rgba(0,0,0,0.65)"
-                      strokeWidth="5"
+                      stroke="rgba(0,0,0,0.42)"
+                      strokeWidth="4"
                       strokeLinejoin="round"
                     >
                       YOUR NEXT POST
@@ -815,8 +818,8 @@ export function PricingSection({ onSelectPlan, onStartCreating }: PricingSection
                       x="560"
                       y="174"
                       fill="none"
-                      stroke="rgba(0,0,0,0.65)"
-                      strokeWidth="5"
+                      stroke="rgba(0,0,0,0.42)"
+                      strokeWidth="4"
                       strokeLinejoin="round"
                     >
                       STARTS HERE.
