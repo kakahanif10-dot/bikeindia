@@ -636,7 +636,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
               <button
                 type="button"
                 onClick={handleMakeThisClick}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C8FF00] px-5 py-3.5 text-xs font-extrabold uppercase tracking-[0.08em] text-[#050505] shadow-[0_0_28px_rgba(200,255,0,0.22)] transition-colors hover:bg-[#d8ff40] cursor-pointer"
+                className="btn-lime-glow inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-xs font-extrabold uppercase tracking-[0.08em] text-[#050505] transition-all cursor-pointer"
               >
                 <span>Make this</span>
                 <ArrowRight className="h-4 w-4 stroke-[2.6]" aria-hidden="true" />

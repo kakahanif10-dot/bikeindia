@@ -289,7 +289,7 @@ export function PricingSection({
                   <button
                     type="button"
                     onClick={onStartCreating}
-                    className="mt-3.5 w-full rounded-lg bg-[#C8FF00] py-2.5 text-center text-[11px] font-extrabold uppercase tracking-wider text-[#050505] transition-colors hover:bg-[#d8ff40] cursor-pointer"
+                    className="btn-lime-glow mt-3.5 w-full rounded-lg py-2.5 text-center text-[11px] font-extrabold uppercase tracking-wider text-[#050505] transition-all cursor-pointer"
                   >
                     Make it
                   </button>
@@ -439,7 +439,7 @@ export function PricingSection({
                 <button
                   type="button"
                   onClick={onStartCreating}
-                  className="mt-4 w-full rounded-lg bg-[#C8FF00] py-2.5 text-center text-[11px] font-extrabold uppercase tracking-wider text-[#050505] transition-colors hover:bg-[#d8ff40] cursor-pointer"
+                  className="btn-lime-glow mt-4 w-full rounded-lg py-2.5 text-center text-[11px] font-extrabold uppercase tracking-wider text-[#050505] transition-all cursor-pointer"
                 >
                   Make it
                 </button>
@@ -683,9 +683,9 @@ export function PricingSection({
                   <button
                     type="button"
                     onClick={() => onSelectPlan(plan.id)}
-                    className={`w-full rounded-lg px-5 py-3 text-xs font-extrabold uppercase tracking-[0.08em] transition-colors cursor-pointer ${
+                    className={`w-full rounded-lg px-5 py-3 text-xs font-extrabold uppercase tracking-[0.08em] transition-all cursor-pointer ${
                       isPopular
-                        ? 'bg-[#C8FF00] text-[#050505] hover:bg-[#d8ff40]'
+                        ? 'btn-lime-glow text-[#050505]'
                         : 'bg-[#f4f4f5] text-[#050505] hover:bg-[#C8FF00]'
                     }`}
                   >
@@ -1115,11 +1115,11 @@ export function PricingSection({
                 Plans from $12/month. Upload your first clip in under a minute.
               </p>
 
-              <div className="rotating-beam-btn-ring mt-8 inline-flex rounded-[12px] p-[2px] shadow-[0_14px_52px_rgba(200,255,0,0.52),0_0_26px_rgba(200,255,0,0.34)] sm:mt-9">
+              <div className="rotating-beam-btn-ring mt-8 inline-flex rounded-[12px] p-[2px] shadow-[0_0_28px_rgba(200,255,0,0.42),0_0_54px_rgba(200,255,0,0.22)] sm:mt-9">
                 <button
                   type="button"
                   onClick={onStartCreating}
-                  className="inline-flex items-center justify-center gap-2.5 rounded-[10px] bg-[#C8FF00] px-9 py-4 text-[13px] font-extrabold uppercase tracking-[0.08em] text-[#050505] shadow-[inset_0_1px_0_rgba(255,255,255,0.72)] hover:bg-[#d8ff40] transition-colors cursor-pointer whitespace-nowrap sm:px-10 sm:py-[18px] sm:text-sm"
+                  className="btn-lime-glow inline-flex items-center justify-center gap-2.5 rounded-[10px] px-9 py-4 text-[13px] font-extrabold uppercase tracking-[0.08em] text-[#050505] transition-all cursor-pointer whitespace-nowrap sm:px-10 sm:py-[18px] sm:text-sm"
                 >
                   <span>Start Creating</span>
                   <ArrowRight className="h-4 w-4 stroke-[2.6]" aria-hidden="true" />

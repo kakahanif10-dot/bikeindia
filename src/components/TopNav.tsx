@@ -132,7 +132,7 @@ export function TopNav({
           <button
             type="button"
             onClick={onOpenSignUp}
-            className="inline-flex items-center justify-center rounded-md bg-[#C8FF00] px-3 py-1.5 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#050505] hover:bg-[#d8ff40] transition-colors whitespace-nowrap shrink-0 cursor-pointer sm:px-4 sm:py-2 sm:text-[11px]"
+            className="btn-lime-glow inline-flex items-center justify-center rounded-[8px] px-3.5 py-2 text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-[#050505] transition-all whitespace-nowrap shrink-0 cursor-pointer sm:px-4 sm:py-2 sm:text-[11px]"
           >
             Sign Up
           </button>

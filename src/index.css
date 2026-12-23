@@ -163,14 +163,54 @@
 .rotating-beam-btn-ring {
   background: conic-gradient(
     from var(--nws-angle),
-    rgba(200, 255, 0, 0.45) 0deg,
-    rgba(200, 255, 0, 0.45) 215deg,
-    rgba(235, 255, 145, 0.98) 278deg,
-    #ffffff 326deg,
-    #c8ff00 348deg,
-    rgba(200, 255, 0, 0.45) 360deg
+    rgba(195, 245, 0, 0.58) 0deg,
+    rgba(195, 245, 0, 0.58) 195deg,
+    rgba(232, 255, 130, 0.92) 265deg,
+    rgba(255, 255, 255, 1) 318deg,
+    #f2ff9e 342deg,
+    rgba(195, 245, 0, 0.58) 360deg
   );
   animation: rotateBeamAngle 3.2s linear infinite;
+}
+
+/* Glossy 3D electric-lime button surface & luminous ambient halo matching reference screenshots */
+.btn-lime-glow {
+  background-image: linear-gradient(
+    180deg,
+    #ebff6b 0%,
+    #d2ff14 48%,
+    #b8f200 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 0 rgba(120, 175, 0, 0.45),
+    0 0 16px rgba(200, 255, 0, 0.36),
+    0 0 34px rgba(200, 255, 0, 0.16),
+    0 4px 14px rgba(200, 255, 0, 0.22);
+}
+
+.btn-lime-glow:hover {
+  background-image: linear-gradient(
+    180deg,
+    #f2ff85 0%,
+    #dcff33 48%,
+    #c6ff00 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(120, 175, 0, 0.45),
+    0 0 22px rgba(200, 255, 0, 0.48),
+    0 0 42px rgba(200, 255, 0, 0.22),
+    0 6px 18px rgba(200, 255, 0, 0.28);
+}
+
+/* Bright glowing vertical typing caret bar (no glow applied to the headline word itself) */
+.lime-cursor-glow {
+  background-color: #e4ff3b;
+  box-shadow:
+    0 0 6px rgba(220, 255, 40, 0.95),
+    0 0 14px rgba(200, 255, 0, 0.78),
+    0 0 28px rgba(200, 255, 0, 0.46);
 }
 
 .chrome-glint {

@@ -198,7 +198,7 @@ export function HeroDualPhone({
               <span className="text-[#C8FF00]">{headlineText}</span>
               <span
                 aria-hidden="true"
-                className="ml-1 inline-block h-[0.86em] w-[3px] bg-[#C8FF00] align-middle"
+                className="lime-cursor-glow ml-1.5 inline-block h-[1.06em] w-[3.5px] rounded-[1px] align-middle"
               />
             </span>
           </h1>
@@ -209,11 +209,11 @@ export function HeroDualPhone({
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-3.5">
-            <div className="rotating-beam-btn-ring inline-flex rounded-[8px] p-[2px] shadow-[0_0_32px_rgba(200,255,0,0.36),0_10px_30px_rgba(200,255,0,0.22)]">
+            <div className="rotating-beam-btn-ring inline-flex rounded-[11px] p-[2px] shadow-[0_0_24px_rgba(200,255,0,0.34),0_0_46px_rgba(200,255,0,0.18)]">
               <button
                 type="button"
                 onClick={onUploadClick}
-                className="inline-flex items-center justify-center gap-2 rounded-[6px] bg-[#C8FF00] px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-[#050505] shadow-[inset_0_1px_0_rgba(255,255,255,0.72)] hover:bg-[#d8ff40] transition-colors whitespace-nowrap cursor-pointer sm:px-6 sm:py-3.5 sm:text-sm"
+                className="btn-lime-glow inline-flex items-center justify-center gap-2 rounded-[9px] px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-[#050505] transition-all whitespace-nowrap cursor-pointer sm:px-6 sm:py-3.5 sm:text-sm"
               >
                 <span>{activeSlide.ctaLabel}</span>
                 <ArrowRight className="h-4 w-4 stroke-[2.6]" aria-hidden="true" />
