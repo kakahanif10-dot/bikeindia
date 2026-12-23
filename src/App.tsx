@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
-import { ArrowRight, Bike, Car, Film, Loader2 } from 'lucide-react';
+import { ArrowRight, Bike, Car, Film, Loader2, Lock } from 'lucide-react';
 import { AdminStudio } from './components/AdminStudio';
 import { HeroDualPhone } from './components/HeroDualPhone';
 import { KineticBackground } from './components/KineticBackground';
@@ -55,7 +55,7 @@ export default function App() {
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('enthusiast');
 
   // Inline Video-to-Video Studio state
-  const [selectedPresetId, setSelectedPresetId] = useState(CAR_PRESETS[0].id);
+  const [selectedPresetId, setSelectedPresetId] = useState('gta-vinewood');
   const [vehicleType, setVehicleType] = useState<VehicleType>('car');
   const [aspectRatio, setAspectRatio] = useState<AspectRatioOption>('9:16');
   const [uploadedClip, setUploadedClip] = useState<UploadedClip | null>(null);
@@ -331,6 +331,7 @@ export default function App() {
 
   const selectedPreset =
     CAR_PRESETS.find((p) => p.id === selectedPresetId) || CAR_PRESETS[0];
+  const hasCredits = Boolean(session && session.credits >= 1);
 
   const orderRouteMatch = path.match(/^\/order\/([a-zA-Z0-9_-]+)$/);
   const isAdminRoute = path === '/admin' || path === '/studio';
@@ -487,6 +488,39 @@ export default function App() {
                       </p>
                     )}
 
+                    {/* Whop Paywall Gate inside Studio Editor */}
+                    {!hasCredits && (
+                      <div className="rounded-xl border border-[#C8FF00]/35 bg-[#C8FF00]/[0.05] p-4">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="min-w-0">
+                            <p className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#C8FF00]">
+                              <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Whop Paywall · Credits Required</span>
+                            </p>
+                            <p className="mt-1 text-xs leading-relaxed text-zinc-300">
+                              Previewing scenes is free. Activate a Whop credit plan to unlock 4K video rendering.
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenPlan('enthusiast')}
+                              className="rounded-md bg-[#C8FF00] px-3 py-2 text-[11px] font-extrabold text-[#050505] hover:bg-[#d8ff40] transition-colors cursor-pointer"
+                            >
+                              $19/mo · 5 Credits
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenPlan('pro')}
+                              className="rounded-md border border-white/20 bg-[#111113] px-3 py-2 text-[11px] font-semibold text-white hover:border-[#C8FF00] hover:text-[#C8FF00] transition-colors cursor-pointer"
+                            >
+                              $69/mo · 25 Credits
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => void handleGenerate()}
@@ -496,12 +530,16 @@ export default function App() {
                     >
                       {generating ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      ) : !hasCredits ? (
+                        <Lock className="h-4 w-4" aria-hidden="true" />
                       ) : (
                         <Film className="h-4 w-4" aria-hidden="true" />
                       )}
                       <span>
                         {generating
                           ? 'Starting 4K Clip Swap...'
+                          : !hasCredits
+                          ? 'Unlock with Whop to Generate (1 Credit)'
                           : 'Generate 4K Video (1 Credit)'}
                       </span>
                       {!generating && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
@@ -549,6 +587,16 @@ export default function App() {
                             {selectedPreset.badge}
                           </span>
                         )}
+                        {!hasCredits && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPlan('enthusiast')}
+                            className="absolute right-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-[#C8FF00]/40 bg-black/75 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#C8FF00] backdrop-blur-md hover:bg-black/90 transition-colors cursor-pointer"
+                          >
+                            <Lock className="h-3 w-3" aria-hidden="true" />
+                            <span>Whop Paywall</span>
+                          </button>
+                        )}
                         <div className="pointer-events-none absolute inset-x-4 bottom-4">
                           <p className="font-mono text-[11px] text-[#C8FF00]">
                             Active Universe · {selectedPreset.category}
@@ -567,7 +615,7 @@ export default function App() {
               </div>
             </section>
 
-            {/* 5. Two Horizontal RideFX Carousels (18 Live Looping Video Cards Total) */}
+            {/* 5. Places to ride & Light and weather Carousels */}
             <PresetCarousels
               selectedPresetId={selectedPresetId}
               onSelectPreset={handleSelectPresetCard}
@@ -623,7 +671,7 @@ export default function App() {
                     onClick={() => scrollToId('scenes')}
                     className="hover:text-[#C8FF00] transition-colors cursor-pointer"
                   >
-                    All 18 Scenes
+                    Places &amp; Weather
                   </button>
                 </li>
               </ul>
@@ -637,19 +685,19 @@ export default function App() {
                 <li>
                   <button
                     type="button"
-                    onClick={() => scrollToId('universes-to-drive')}
+                    onClick={() => scrollToId('places-to-ride')}
                     className="hover:text-[#C8FF00] transition-colors cursor-pointer"
                   >
-                    Universes to Drive
+                    Places to Ride
                   </button>
                 </li>
                 <li>
                   <button
                     type="button"
-                    onClick={() => scrollToId('streets-neon-weather')}
+                    onClick={() => scrollToId('light-and-weather')}
                     className="hover:text-[#C8FF00] transition-colors cursor-pointer"
                   >
-                    Streets &amp; Weather
+                    Light &amp; Weather
                   </button>
                 </li>
                 <li>

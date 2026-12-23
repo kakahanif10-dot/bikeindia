@@ -33,6 +33,7 @@ export const DEMO_VIDEOS = {
   afterCabriolet: '/demos/fast/cabriolet.mp4',
   beforeHarley: '/demos/fast/harley.mp4',
   afterHarley: '/demos/fast/harley.mp4',
+  truckNightGarage: '/assets/aistudio/car-after_8c0d0ae0.mp4',
 } as const;
 
 // Legacy still paths retained strictly for backward-compatible order records
@@ -324,9 +325,8 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Candid afternoon street shot with Wall Maria & Colossal Titan in haze.',
     scenePrompt:
       'Raw afternoon street-level handheld smartphone footage tracking the real moving vehicle along a weathered European stone wall with brake dust, cracked cobblestones, and weeds in the curb cracks; towering 50-meter brick Wall Maria rises behind with the massive steaming Colossal Titan peering over the top edge against a slightly overcast, hazy late-afternoon sky.',
-    videoUrl: DEMO_VIDEOS.beforeCabriolet,
-    fallbackVideoUrl: DEMO_VIDEOS.beforeCabriolet,
-    fallbackFilterClass: 'contrast-[1.12] saturate-[0.82] sepia-[0.2]',
+    videoUrl: DEMO_VIDEOS.truckNightGarage,
+    fallbackVideoUrl: DEMO_VIDEOS.truckNightGarage,
     previewImage: GENERATED_MEDIA.aotShiganshina,
     durationSec: 6,
   },
@@ -482,8 +482,8 @@ export const CAR_PRESETS: MotionPreset[] = [
     tagline: 'Late-afternoon dirt turnout clip under the weathered VINEWOOD sign.',
     scenePrompt:
       'Raw late-afternoon car-meet handheld smartphone footage taken beside the dusty real vehicle rolling along a dry California dirt-and-gravel turnout with scrubby weeds and a rusty guardrail; the giant weathered white metal hillside letters clearly spelling "VINEWOOD" sit naturally on the dry brush hill in flat hazy afternoon sun.',
-    videoUrl: DEMO_VIDEOS.lightingSunset,
-    fallbackVideoUrl: DEMO_VIDEOS.lightingSunset,
+    videoUrl: DEMO_VIDEOS.truckNightGarage,
+    fallbackVideoUrl: DEMO_VIDEOS.truckNightGarage,
     previewImage: GENERATED_MEDIA.gtavVinewood,
     durationSec: 6,
   },
