@@ -148,6 +148,8 @@ export interface SessionInfo {
   credits: number;
   activePlan: PlanId | null;
   whopConfigured: boolean;
+  paywallEnabled?: boolean;
+  higgsfieldConfigured?: boolean;
   whopPlans: {
     enthusiast: string;
     pro: string;

@@ -104,14 +104,18 @@ export function verifyVideoMagicBytes(filePath: string): boolean {
   const header = readHeaderBytes(filePath, 32);
   if (!header || header.length < 12) return false;
 
-  // MP4 / MOV ISO BMFF: offset 4..8 is 'ftyp', 'moov', 'mdat', 'wide', or 'free'
+  // MP4 / MOV ISO BMFF: offset 4..8 is 'ftyp', 'moov', 'mdat', 'wide', 'free', 'skip', 'uuid', 'pnot', or 'qt  '
   const boxType = header.subarray(4, 8).toString('ascii');
   if (
     boxType === 'ftyp' ||
     boxType === 'moov' ||
     boxType === 'mdat' ||
     boxType === 'wide' ||
-    boxType === 'free'
+    boxType === 'free' ||
+    boxType === 'skip' ||
+    boxType === 'uuid' ||
+    boxType === 'pnot' ||
+    boxType === 'qt  '
   ) {
     return true;
   }
@@ -214,10 +218,17 @@ export async function probeVideoFile(filePath: string): Promise<VideoProbeMeta> 
     const width = Number(stream.width || 0);
     const height = Number(stream.height || 0);
     const fps = parseFrameRate(stream.r_frame_rate);
-    const durationRaw = Number(stream.duration || parsed.format?.duration || 0);
-    const durationSec = Number.isFinite(durationRaw) ? Math.round(durationRaw * 100) / 100 : 0;
+    const streamDur = Number(stream.duration);
+    const formatDur = Number(parsed.format?.duration);
+    const durationRaw =
+      Number.isFinite(streamDur) && streamDur > 0
+        ? streamDur
+        : Number.isFinite(formatDur) && formatDur > 0
+        ? formatDur
+        : 0;
+    const durationSec = durationRaw > 0 ? Math.round(durationRaw * 100) / 100 : 0;
 
-    if (width <= 0 || height <= 0 || durationSec <= 0.3) {
+    if (width <= 0 || height <= 0 || (durationSec > 0 && durationSec <= 0.3)) {
       return {
         ok: false,
         codec,
@@ -322,6 +333,40 @@ export async function normalizeVideoForRender(
   const baseName = path.basename(inputPath, path.extname(inputPath));
   const outputName = `${baseName}_norm.mp4`;
   const outputPath = path.join(dir, outputName);
+
+  // Fast 0.2s stream-copy trim when input is already H.264 yuv420p MP4 within bounds
+  if (!meta.needsNormalization && needsTrim) {
+    try {
+      await execFileAsync(
+        'ffmpeg',
+        [
+          '-y',
+          '-i',
+          inputPath,
+          '-t',
+          String(Math.max(1, Math.round(maxDurationSec))),
+          '-c',
+          'copy',
+          '-movflags',
+          '+faststart',
+          outputPath,
+        ],
+        { timeout: 15000, maxBuffer: 512 * 1024 }
+      );
+      if (fs.existsSync(outputPath) && fs.statSync(outputPath).size > 1024) {
+        safeUnlink(inputPath);
+        return {
+          filePath: outputPath,
+          fileName: outputName,
+          normalized: true,
+          trimmed: true,
+          finalDurationSec: Math.round(Math.min(meta.durationSec, maxDurationSec) * 100) / 100,
+        };
+      }
+    } catch {
+      safeUnlink(outputPath);
+    }
+  }
 
   // Target portrait 720x1280 or landscape 1280x720 max bounds while preserving exact aspect ratio & even dims
   const scaleFilter =

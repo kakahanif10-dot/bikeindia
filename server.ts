@@ -290,11 +290,28 @@ function resolvePublicHttpsMediaUrl(rawUrl: string | undefined | null, req: Requ
   return null;
 }
 
+function resolveVideoExtFromUpload(file: Express.Multer.File): string | null {
+  const fromName = sanitizeAllowedExtension(file.originalname || '', ALLOWED_VIDEO_EXTS);
+  if (fromName) return fromName;
+  const mime = (file.mimetype || '').trim().toLowerCase();
+  if (mime === 'video/mp4' || mime === 'video/x-m4v') return '.mp4';
+  if (mime === 'video/quicktime') return '.mov';
+  if (mime === 'video/webm') return '.webm';
+  return null;
+}
+
 const clipUpload = multer({
   storage: multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, UPLOADS_VIDEOS_DIR),
+    destination: (_req, _file, cb) => {
+      try {
+        fs.mkdirSync(UPLOADS_VIDEOS_DIR, { recursive: true });
+        cb(null, UPLOADS_VIDEOS_DIR);
+      } catch (err) {
+        cb(err instanceof Error ? err : new Error('Upload directory unavailable.'), '');
+      }
+    },
     filename: (_req, file, cb) => {
-      const ext = sanitizeAllowedExtension(file.originalname, ALLOWED_VIDEO_EXTS);
+      const ext = resolveVideoExtFromUpload(file);
       if (!ext) {
         cb(new Error('Only MP4, MOV, and WebM video clips are supported.'), '');
         return;
@@ -304,7 +321,7 @@ const clipUpload = multer({
   }),
   limits: { fileSize: 50 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    const ext = sanitizeAllowedExtension(file.originalname, ALLOWED_VIDEO_EXTS);
+    const ext = resolveVideoExtFromUpload(file);
     if (!ext) {
       cb(new Error('Invalid video format. Upload .mp4, .mov, or .webm (max 50MB).'));
       return;
@@ -315,7 +332,14 @@ const clipUpload = multer({
 
 const photoUpload = multer({
   storage: multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, UPLOADS_PHOTOS_DIR),
+    destination: (_req, _file, cb) => {
+      try {
+        fs.mkdirSync(UPLOADS_PHOTOS_DIR, { recursive: true });
+        cb(null, UPLOADS_PHOTOS_DIR);
+      } catch (err) {
+        cb(err instanceof Error ? err : new Error('Upload directory unavailable.'), '');
+      }
+    },
     filename: (_req, file, cb) => {
       const ext = sanitizeAllowedExtension(file.originalname, ALLOWED_PHOTO_EXTS);
       if (!ext) {
@@ -466,6 +490,8 @@ async function startServer() {
       credits: session.credits,
       activePlan: session.activePlan,
       whopConfigured: whop.configured,
+      paywallEnabled: isPaywallEnabled(),
+      higgsfieldConfigured: isHiggsfieldConfigured(),
       whopPlans: {
         enthusiast: whop.enthusiast,
         pro: whop.pro,
@@ -502,6 +528,8 @@ async function startServer() {
       credits: updated.credits,
       activePlan: updated.activePlan,
       whopConfigured: whop.configured,
+      paywallEnabled: isPaywallEnabled(),
+      higgsfieldConfigured: isHiggsfieldConfigured(),
       whopPlans: {
         enthusiast: whop.enthusiast,
         pro: whop.pro,
@@ -516,56 +544,68 @@ async function startServer() {
   //   or falls back to public HTTPS APP_URL
   const handleVideoClipUpload = async (req: Request, res: Response) => {
     if (!req.file) {
-      res.status(400).json({ error: 'No video clip received.' });
+      res.status(400).json({ error: 'No video clip received. Select an MP4, MOV, or WebM file.' });
       return;
     }
 
-    if (!verifyVideoMagicBytes(req.file.path)) {
-      safeUnlink(req.file.path);
-      res.status(400).json({
-        error: 'Invalid video file signature. Please upload a real .mp4, .mov, or .webm clip.',
+    try {
+      if (!verifyVideoMagicBytes(req.file.path)) {
+        safeUnlink(req.file.path);
+        res.status(400).json({
+          error: 'Invalid video file signature. Please upload a real .mp4, .mov, or .webm clip.',
+        });
+        return;
+      }
+
+      const probed = await probeVideoFile(req.file.path);
+      if (!probed.ok) {
+        safeUnlink(req.file.path);
+        res.status(400).json({
+          error: probed.error || 'Unable to inspect uploaded video clip.',
+        });
+        return;
+      }
+
+      const originalDurationSec =
+        probed.durationSec > 0 ? Math.round(probed.durationSec * 100) / 100 : 5;
+      const normalized = await normalizeVideoForRender(req.file.path, probed, 10);
+      const finalSizeBytes = fs.existsSync(normalized.filePath)
+        ? fs.statSync(normalized.filePath).size
+        : req.file.size;
+
+      const localUrl = `/api/media/videos/${normalized.fileName}`;
+      const cloudUpload = await uploadMediaToCloudStorage(normalized.filePath, 'videos');
+      const publicHttpsUrl =
+        cloudUpload?.publicUrl || resolvePublicHttpsMediaUrl(localUrl, req) || null;
+      const effectiveUrl = cloudUpload?.publicUrl || localUrl;
+
+      res.json({
+        url: effectiveUrl,
+        videoUrl: publicHttpsUrl || effectiveUrl,
+        localUrl,
+        fileName: req.file.originalname || normalized.fileName,
+        sizeBytes: finalSizeBytes,
+        durationSec: normalized.finalDurationSec > 0 ? normalized.finalDurationSec : originalDurationSec,
+        originalDurationSec,
+        trimmedTo10s: normalized.trimmed,
+        width: probed.width,
+        height: probed.height,
+        fps: probed.fps,
+        codec: normalized.normalized ? 'h264' : probed.codec,
+        normalized: normalized.normalized,
+        storageProvider: cloudUpload?.provider || 'local_app_url',
+        isPublicHttps: Boolean(publicHttpsUrl),
       });
-      return;
-    }
-
-    const probed = await probeVideoFile(req.file.path);
-    if (!probed.ok) {
+    } catch (err) {
       safeUnlink(req.file.path);
-      res.status(400).json({
-        error: probed.error || 'Unable to inspect uploaded video clip.',
+      console.error(
+        '[NextWallStreet] Video upload error:',
+        err instanceof Error ? err.message : 'unknown'
+      );
+      res.status(500).json({
+        error: 'Server could not process this video clip. Try a shorter H.264 MP4 file.',
       });
-      return;
     }
-
-    const originalDurationSec = Math.round(probed.durationSec * 100) / 100;
-    const normalized = await normalizeVideoForRender(req.file.path, probed, 10);
-    const finalSizeBytes = fs.existsSync(normalized.filePath)
-      ? fs.statSync(normalized.filePath).size
-      : req.file.size;
-
-    const localUrl = `/api/media/videos/${normalized.fileName}`;
-    const cloudUpload = await uploadMediaToCloudStorage(normalized.filePath, 'videos');
-    const publicHttpsUrl =
-      cloudUpload?.publicUrl || resolvePublicHttpsMediaUrl(localUrl, req) || null;
-    const effectiveUrl = cloudUpload?.publicUrl || localUrl;
-
-    res.json({
-      url: effectiveUrl,
-      videoUrl: publicHttpsUrl || effectiveUrl,
-      localUrl,
-      fileName: req.file.originalname,
-      sizeBytes: finalSizeBytes,
-      durationSec: normalized.finalDurationSec,
-      originalDurationSec,
-      trimmedTo10s: normalized.trimmed,
-      width: probed.width,
-      height: probed.height,
-      fps: probed.fps,
-      codec: normalized.normalized ? 'h264' : probed.codec,
-      normalized: normalized.normalized,
-      storageProvider: cloudUpload?.provider || 'local_app_url',
-      isPublicHttps: Boolean(publicHttpsUrl),
-    });
   };
 
   const uploadRateGuard = (req: Request, res: Response, next: NextFunction) => {

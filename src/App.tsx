@@ -116,12 +116,15 @@ export default function App() {
     return () => stopRenderPolling();
   }, [stopRenderPolling]);
 
-  const paywallEnabled =
+  const envPaywallEnabled =
     String(
       (import.meta.env as Record<string, string | undefined>).NEXT_PUBLIC_ENABLE_PAYWALL ?? 'false'
     )
       .trim()
       .toLowerCase() === 'true';
+  const paywallEnabled =
+    typeof session?.paywallEnabled === 'boolean' ? session.paywallEnabled : envPaywallEnabled;
+  const higgsfieldConfigured = session?.higgsfieldConfigured;
 
   const navigate = useCallback((nextPath: string) => {
     if (nextPath !== window.location.pathname) {
@@ -241,16 +244,29 @@ export default function App() {
       const video = document.createElement('video');
       video.preload = 'metadata';
       video.muted = true;
+      let settled = false;
+      const timer = window.setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          cleanup();
+          resolve(0);
+        }
+      }, 3000);
       const cleanup = () => {
+        window.clearTimeout(timer);
         video.onloadedmetadata = null;
         video.onerror = null;
       };
       video.onloadedmetadata = () => {
+        if (settled) return;
+        settled = true;
         const dur = Number.isFinite(video.duration) ? video.duration : 0;
         cleanup();
         resolve(dur);
       };
       video.onerror = () => {
+        if (settled) return;
+        settled = true;
         cleanup();
         resolve(0);
       };
@@ -283,11 +299,26 @@ export default function App() {
       formData.append('clip', file);
       const res = await fetch('/api/upload', {
         method: 'POST',
+        headers: {
+          'X-Requested-With': 'NextWallStreet',
+        },
         body: formData,
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || 'Could not upload video clip.');
+        const err = (await res.json().catch(() => null)) as { error?: string } | null;
+        if (err?.error) {
+          throw new Error(err.error);
+        }
+        if (res.status === 413) {
+          throw new Error('Video file is too large for upload limit (max 50MB).');
+        }
+        if (res.status === 404) {
+          throw new Error('Upload endpoint unavailable — please make sure the server is running.');
+        }
+        if (res.status === 502 || res.status === 504) {
+          throw new Error('Upload timed out on server — try a shorter or smaller MP4 clip.');
+        }
+        throw new Error(`Could not upload video clip (HTTP ${res.status}).`);
       }
       return (await res.json()) as {
         url: string;
@@ -1174,44 +1205,96 @@ export default function App() {
                         </p>
                       )}
 
-                      {paywallEnabled && !hasCredits && (
-                        <div className="rounded-xl border border-[#C8FF00]/35 bg-[#C8FF00]/[0.05] p-4">
-                          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                            <div className="min-w-0">
-                              <p className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#C8FF00]">
-                                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Whop Paywall · Plan Required</span>
-                              </p>
-                              <p className="mt-1 text-xs text-zinc-300">
-                                Plans from $12/month. Pick a plan to unlock video generation.
-                              </p>
+                      {/* Live Credit Cost & Paywall Status Bar */}
+                      {(() => {
+                        const secForEstimate = Math.max(
+                          1,
+                          Math.min(10, Math.round(uploadedClip?.durationSec || 8))
+                        );
+                        const isChase = selectedRecipe.id.includes('chase');
+                        const isWeatherOrLight = selectedRecipe.id === 'one-overlook-four-looks';
+                        const estPlanCredits = isChase
+                          ? secForEstimate * 4
+                          : isWeatherOrLight
+                          ? secForEstimate * 4 + 1
+                          : secForEstimate * 3;
+                        const balanceCredits = session?.credits ?? 0;
+
+                        return (
+                          <div className="space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#222224] bg-[#08080a] px-3.5 py-2.5 text-[11px]">
+                              <div className="flex flex-wrap items-center gap-2 text-zinc-300">
+                                <span className="font-mono font-semibold text-white tabular-nums">
+                                  Cost: 1 credit
+                                </span>
+                                <span className="text-zinc-500">·</span>
+                                <span className="text-zinc-400 tabular-nums">
+                                  Est. {estPlanCredits} plan cr ({secForEstimate}s HD)
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-mono text-zinc-400 tabular-nums">
+                                  Balance: <strong className="text-white">{balanceCredits}</strong>
+                                </span>
+                                {!paywallEnabled ? (
+                                  <span className="rounded bg-[#C8FF00]/15 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#C8FF00]">
+                                    Unlocked · Test
+                                  </span>
+                                ) : (
+                                  <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-zinc-200">
+                                    Paywall On
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                            <div className="flex shrink-0 flex-wrap gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => handleOpenPlan('enthusiast')}
-                                className="rounded-md bg-[#C8FF00] px-2.5 py-1.5 text-[11px] font-extrabold text-[#050505] hover:bg-[#d8ff40] cursor-pointer"
-                              >
-                                Rider $12
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleOpenPlan('basic')}
-                                className="rounded-md border border-white/20 bg-[#111113] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:border-[#C8FF00] cursor-pointer"
-                              >
-                                Basic $34
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleOpenPlan('pro')}
-                                className="rounded-md border border-white/20 bg-[#111113] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:border-[#C8FF00] cursor-pointer"
-                              >
-                                Creator $69
-                              </button>
-                            </div>
+
+                            {higgsfieldConfigured === false && (
+                              <p className="text-[10.5px] text-amber-400">
+                                Set <code className="font-mono">HF_CREDENTIALS</code> in your server environment to enable live Higgsfield Pro renders.
+                              </p>
+                            )}
+
+                            {paywallEnabled && !hasCredits && (
+                              <div className="rounded-xl border border-[#C8FF00]/35 bg-[#C8FF00]/[0.05] p-4">
+                                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                  <div className="min-w-0">
+                                    <p className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#C8FF00]">
+                                      <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                                      <span>Whop Paywall · 1 Credit Required</span>
+                                    </p>
+                                    <p className="mt-1 text-xs text-zinc-300 tabular-nums">
+                                      Balance: {balanceCredits} credits · Plans start at $12/mo (120 plan cr / 5 videos).
+                                    </p>
+                                  </div>
+                                  <div className="flex shrink-0 flex-wrap gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenPlan('enthusiast')}
+                                      className="rounded-md bg-[#C8FF00] px-2.5 py-1.5 text-[11px] font-extrabold text-[#050505] hover:bg-[#d8ff40] cursor-pointer"
+                                    >
+                                      Rider $12 · 120 cr
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenPlan('basic')}
+                                      className="rounded-md border border-white/20 bg-[#111113] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:border-[#C8FF00] cursor-pointer"
+                                    >
+                                      Basic $34 · 270 cr
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenPlan('pro')}
+                                      className="rounded-md border border-white/20 bg-[#111113] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:border-[#C8FF00] cursor-pointer"
+                                    >
+                                      Creator $69 · 600 cr
+                                    </button>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
                           </div>
-                        </div>
-                      )}
+                        );
+                      })()}
 
                       <button
                         type="button"

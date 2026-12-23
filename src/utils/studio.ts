@@ -156,7 +156,7 @@ export function sanitizeAllowedExtension(
   originalName: string,
   allowed: readonly string[]
 ): string | null {
-  const match = originalName.toLowerCase().match(/\.[a-z0-9]+$/);
+  const match = originalName.trim().toLowerCase().match(/\.[a-z0-9]+$/);
   if (!match) return null;
   const ext = match[0];
   return allowed.includes(ext) ? ext : null;
@@ -171,16 +171,26 @@ export function clampSliderPercent(value: number): number {
 }
 
 export const ALLOWED_CLIP_EXTENSIONS = ['.mp4', '.mov', '.webm'] as const;
+export const ALLOWED_CLIP_MIME_TYPES = [
+  'video/mp4',
+  'video/quicktime',
+  'video/webm',
+  'video/x-m4v',
+] as const;
 export const MAX_CLIP_SIZE_BYTES = 50 * 1024 * 1024; // 50MB
 
 /**
- * Validates client-selected video clip before uploading to /api/upload-clip.
+ * Validates client-selected video clip before uploading to /api/upload.
  */
 export function validateClipFile(file: { name: string; size: number; type?: string }):
   | { valid: true }
   | { valid: false; error: string } {
-  const ext = sanitizeAllowedExtension(file.name, ALLOWED_CLIP_EXTENSIONS);
-  if (!ext) {
+  const ext = sanitizeAllowedExtension(file.name || '', ALLOWED_CLIP_EXTENSIONS);
+  const mime = (file.type || '').trim().toLowerCase();
+  const mimeAllowed = ALLOWED_CLIP_MIME_TYPES.includes(
+    mime as (typeof ALLOWED_CLIP_MIME_TYPES)[number]
+  );
+  if (!ext && !mimeAllowed) {
     return { valid: false, error: 'Use an .mp4, .mov, or .webm video clip.' };
   }
   if (file.size <= 0) {
