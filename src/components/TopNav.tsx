@@ -38,7 +38,7 @@ export function TopNav({
               e.preventDefault();
               onNavigate('/');
             }}
-            className="inline-flex items-center whitespace-nowrap shrink-0 text-[13px] sm:text-[18px]"
+            className="inline-flex min-w-0 items-center whitespace-nowrap text-[16px] sm:shrink-0 sm:text-[23px] lg:text-[26px]"
           >
             <ChromeText
               text="NEXTWALLSTREET"
@@ -53,7 +53,7 @@ export function TopNav({
               viewBoxHeight={76}
               glintX={18}
               glintY={24}
-              glintScale={0.78}
+              glintScale={0.86}
             />
           </a>
 
