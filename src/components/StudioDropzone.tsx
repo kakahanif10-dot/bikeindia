@@ -8,9 +8,13 @@ export interface UploadedClip {
   fileName: string;
   localPreviewUrl?: string;
   durationSec?: number;
+  originalDurationSec?: number;
+  trimmedTo10s?: boolean;
   width?: number;
   height?: number;
   normalized?: boolean;
+  storageProvider?: string;
+  isPublicHttps?: boolean;
 }
 
 interface StudioDropzoneProps {
@@ -53,7 +57,7 @@ export function StudioDropzone({
           1. Upload your clip
         </label>
         <span className="font-mono text-[11px] text-zinc-400">
-          MP4 / MOV / WebM · 4–30s · Max 50MB
+          MP4 / MOV / WebM · max 10s (auto-trim) · Max 50MB
         </span>
       </div>
 
@@ -103,7 +107,7 @@ export function StudioDropzone({
             Drop a phone video of your bike or vehicle
           </p>
           <p className="mt-1 text-xs text-zinc-400">
-            Click to browse or drag .mp4 / .mov / .webm (4–30s, max 50MB)
+            Click to browse or drag .mp4 / .mov / .webm (auto-trims first 10s, max 50MB)
           </p>
         </div>
       ) : (
@@ -162,7 +166,7 @@ export function StudioDropzone({
               {clip.width && clip.height && clip.durationSec ? (
                 <span className="hidden shrink-0 rounded bg-white/5 px-1.5 py-0.5 font-mono text-[10px] text-zinc-400 tabular-nums sm:inline">
                   {clip.width}×{clip.height} · {clip.durationSec.toFixed(1)}s
-                  {clip.normalized ? ' · H.264' : ''}
+                  {clip.trimmedTo10s ? ' · Trimmed 10s' : clip.normalized ? ' · H.264' : ''}
                 </span>
               ) : null}
             </div>

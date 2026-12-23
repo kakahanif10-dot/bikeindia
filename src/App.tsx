@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { ArrowRight, Bike, Car, Film, ImagePlus, Loader2, Lock, X } from 'lucide-react';
+import { ArrowRight, Bike, Car, Download, Film, ImagePlus, Loader2, Lock, X } from 'lucide-react';
 import { AdminStudio } from './components/AdminStudio';
 import { HeroDualPhone } from './components/HeroDualPhone';
 import { KineticBackground } from './components/KineticBackground';
@@ -83,13 +83,42 @@ export default function App() {
   const [uploadedClip, setUploadedClip] = useState<UploadedClip | null>(null);
   const [scanState, setScanState] = useState<'idle' | 'scanning' | 'locked'>('idle');
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [trimNotice, setTrimNotice] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [renderStatus, setRenderStatus] = useState<'idle' | 'rendering' | 'completed' | 'failed'>('idle');
+  const [renderedVideoUrl, setRenderedVideoUrl] = useState<string | null>(null);
+  const [renderedOrderId, setRenderedOrderId] = useState<string | null>(null);
+  const [renderElapsedSec, setRenderElapsedSec] = useState(0);
   const [myOrders, setMyOrders] = useState<VideoOrder[]>([]);
 
   // Synchronous double-click lock & idempotency key for credit-safe generation
   const isSubmittingRef = useRef(false);
   const idempotencyKeyRef = useRef<string | null>(null);
+  const pollIntervalRef = useRef<number | null>(null);
+  const elapsedIntervalRef = useRef<number | null>(null);
+
+  const stopRenderPolling = useCallback(() => {
+    if (pollIntervalRef.current !== null) {
+      window.clearInterval(pollIntervalRef.current);
+      pollIntervalRef.current = null;
+    }
+    if (elapsedIntervalRef.current !== null) {
+      window.clearInterval(elapsedIntervalRef.current);
+      elapsedIntervalRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => stopRenderPolling();
+  }, [stopRenderPolling]);
+
+  const paywallEnabled =
+    String(
+      (import.meta.env as Record<string, string | undefined>).NEXT_PUBLIC_ENABLE_PAYWALL ?? 'false'
+    )
+      .trim()
+      .toLowerCase() === 'true';
 
   const navigate = useCallback((nextPath: string) => {
     if (nextPath !== window.location.pathname) {
@@ -204,19 +233,52 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const probeClientVideoDuration = (objectUrl: string): Promise<number> =>
+    new Promise((resolve) => {
+      const video = document.createElement('video');
+      video.preload = 'metadata';
+      video.muted = true;
+      const cleanup = () => {
+        video.onloadedmetadata = null;
+        video.onerror = null;
+      };
+      video.onloadedmetadata = () => {
+        const dur = Number.isFinite(video.duration) ? video.duration : 0;
+        cleanup();
+        resolve(dur);
+      };
+      video.onerror = () => {
+        cleanup();
+        resolve(0);
+      };
+      video.src = objectUrl;
+    });
+
   const handleFileSelected = async (file: File) => {
     setUploadError(null);
+    setTrimNotice(null);
     setGenerateError(null);
+    setRenderStatus('idle');
+    setRenderedVideoUrl(null);
+    setRenderedOrderId(null);
+    stopRenderPolling();
     idempotencyKeyRef.current = null;
     const localPreviewUrl = URL.createObjectURL(file);
     setUploadedClip({ url: localPreviewUrl, fileName: file.name, localPreviewUrl });
     setScanState('scanning');
 
-    const scanTimer = new Promise((resolve) => window.setTimeout(resolve, 1500));
+    const detectedDuration = await probeClientVideoDuration(localPreviewUrl);
+    if (detectedDuration > 10.05) {
+      setTrimNotice(
+        `Clip is ${detectedDuration.toFixed(1)}s — automatically trimming the first 10s for Higgsfield Pro.`
+      );
+    }
+
+    const scanTimer = new Promise((resolve) => window.setTimeout(resolve, 1200));
     const uploadPromise = (async () => {
       const formData = new FormData();
       formData.append('clip', file);
-      const res = await fetch('/api/upload-clip', {
+      const res = await fetch('/api/upload', {
         method: 'POST',
         body: formData,
       });
@@ -226,29 +288,44 @@ export default function App() {
       }
       return (await res.json()) as {
         url: string;
+        videoUrl?: string;
         fileName: string;
         durationSec?: number;
+        originalDurationSec?: number;
+        trimmedTo10s?: boolean;
         width?: number;
         height?: number;
         normalized?: boolean;
+        storageProvider?: string;
+        isPublicHttps?: boolean;
       };
     })();
 
     try {
       const [uploaded] = await Promise.all([uploadPromise, scanTimer]);
       setUploadedClip({
-        url: uploaded.url,
+        url: uploaded.videoUrl || uploaded.url,
         fileName: uploaded.fileName,
         localPreviewUrl,
         durationSec: uploaded.durationSec,
+        originalDurationSec: uploaded.originalDurationSec,
+        trimmedTo10s: uploaded.trimmedTo10s,
         width: uploaded.width,
         height: uploaded.height,
         normalized: uploaded.normalized,
+        storageProvider: uploaded.storageProvider,
+        isPublicHttps: uploaded.isPublicHttps,
       });
+      if (uploaded.trimmedTo10s && uploaded.originalDurationSec) {
+        setTrimNotice(
+          `Trimmed ${uploaded.originalDurationSec.toFixed(1)}s clip to first 10.0s for Higgsfield Pro.`
+        );
+      }
       setScanState('locked');
     } catch (err) {
       setScanState('idle');
       setUploadedClip(null);
+      setTrimNotice(null);
       setUploadError(err instanceof Error ? err.message : 'Upload failed.');
     }
   };
@@ -257,11 +334,16 @@ export default function App() {
     if (uploadedClip?.localPreviewUrl) {
       URL.revokeObjectURL(uploadedClip.localPreviewUrl);
     }
+    stopRenderPolling();
     idempotencyKeyRef.current = null;
     setUploadedClip(null);
     setScanState('idle');
+    setTrimNotice(null);
     setUploadError(null);
     setGenerateError(null);
+    setRenderStatus('idle');
+    setRenderedVideoUrl(null);
+    setRenderedOrderId(null);
   };
 
   const handleClearReferencePhoto = () => {
@@ -314,11 +396,53 @@ export default function App() {
     }
   };
 
+  const startHiggsfieldPolling = (requestId: string) => {
+    stopRenderPolling();
+    setRenderElapsedSec(0);
+    elapsedIntervalRef.current = window.setInterval(() => {
+      setRenderElapsedSec((sec) => sec + 1);
+    }, 1000);
+
+    const pollOnce = async () => {
+      try {
+        const res = await fetch(`/api/render-bg/${encodeURIComponent(requestId)}`);
+        const data = (await res.json().catch(() => ({}))) as {
+          status?: 'rendering' | 'completed' | 'failed';
+          videoUrl?: string | null;
+          error?: string;
+          orderId?: string | null;
+        };
+        if (data.status === 'completed' && data.videoUrl) {
+          stopRenderPolling();
+          setRenderedVideoUrl(data.videoUrl);
+          setRenderStatus('completed');
+          if (data.orderId) setRenderedOrderId(data.orderId);
+          setGenerating(false);
+          return;
+        }
+        if (data.status === 'failed') {
+          stopRenderPolling();
+          setRenderStatus('failed');
+          setGenerateError(data.error || 'Higgsfield render failed.');
+          setGenerating(false);
+          void refreshSession();
+        }
+      } catch {
+        // Transient network hiccup — keep polling every 3s
+      }
+    };
+
+    void pollOnce();
+    pollIntervalRef.current = window.setInterval(() => {
+      void pollOnce();
+    }, 3000);
+  };
+
   const handleGenerate = async () => {
     if (isSubmittingRef.current || generating) return;
     setGenerateError(null);
 
-    if (!session || session.credits < 1) {
+    if (paywallEnabled && (!session || session.credits < 1)) {
       setSelectedPlan('enthusiast');
       setCheckoutOpen(true);
       return;
@@ -333,30 +457,26 @@ export default function App() {
 
     isSubmittingRef.current = true;
     setGenerating(true);
-
-    if (!idempotencyKeyRef.current) {
-      const rand =
-        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-          ? crypto.randomUUID()
-          : `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-      idempotencyKeyRef.current = `nws_idem_${rand}`;
-    }
+    setRenderStatus('rendering');
+    setRenderedVideoUrl(null);
+    setRenderedOrderId(null);
 
     try {
-      const activeSessionId = session.userSessionId || session.sessionId;
-      const res = await fetch('/api/generate', {
+      const activeSessionId = session?.userSessionId || session?.sessionId || readStoredSessionId() || '';
+      const res = await fetch('/api/render-bg', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-Requested-With': 'NextWallStreet',
-          'X-Session-Id': activeSessionId,
-          'X-Idempotency-Key': idempotencyKeyRef.current,
+          ...(activeSessionId ? { 'X-Session-Id': activeSessionId } : {}),
         },
         body: JSON.stringify({
           recipeId: selectedRecipeId,
           presetId: selectedRecipeId,
+          aspect_ratio: aspectRatio,
           aspectRatio,
           vehicleType,
+          vehicle: vehicleType === 'motorcycle' ? 'Bike' : 'Vehicle',
           videoUrl: uploadedClip.url,
           fileName: uploadedClip.fileName,
           lookId:
@@ -371,34 +491,52 @@ export default function App() {
               : undefined,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.status === 402 || data.paywallRequired) {
-        idempotencyKeyRef.current = null;
+        setRenderStatus('idle');
+        setGenerating(false);
         setCheckoutOpen(true);
         return;
       }
       if (!res.ok) {
-        idempotencyKeyRef.current = null;
-        setGenerateError(data.error || 'Could not start video render.');
+        setRenderStatus('failed');
+        setGenerating(false);
+        setGenerateError(data.error || 'Could not start Higgsfield render.');
         return;
       }
-      idempotencyKeyRef.current = null;
-      setSession((prev) =>
-        prev ? { ...prev, credits: Number(data.credits ?? prev.credits) } : prev
-      );
+      if (typeof data.credits === 'number') {
+        setSession((prev) => (prev ? { ...prev, credits: data.credits } : prev));
+      }
       if (data.order) {
         setMyOrders((prev) => [
           data.order as VideoOrder,
           ...prev.filter((o) => o.id !== data.order.id),
         ]);
       }
-      setEditorOpen(false);
-      navigate(`/order/${data.order.id}`);
+      if (data.orderId) {
+        setRenderedOrderId(String(data.orderId));
+      }
+
+      if (data.status === 'completed' && data.videoUrl) {
+        setRenderedVideoUrl(String(data.videoUrl));
+        setRenderStatus('completed');
+        setGenerating(false);
+        return;
+      }
+
+      if (data.request_id) {
+        startHiggsfieldPolling(String(data.request_id));
+      } else {
+        setRenderStatus('failed');
+        setGenerating(false);
+        setGenerateError('Higgsfield did not return a request_id to poll.');
+      }
     } catch {
+      setRenderStatus('failed');
+      setGenerating(false);
       setGenerateError('Network error starting render. Please try again.');
     } finally {
       isSubmittingRef.current = false;
-      setGenerating(false);
     }
   };
 
@@ -458,7 +596,7 @@ export default function App() {
   const selectedRecipe = getRideFxRecipe(selectedRecipeId) || RIDEFX_RECIPES[0];
   const isLooksRecipe = selectedRecipe.id === 'one-overlook-four-looks';
   const activeLookMeta = OVERLOOK_LOOK_PROMPTS[selectedLookId] || OVERLOOK_LOOK_PROMPTS.sunset;
-  const hasCredits = Boolean(session && session.credits >= 1);
+  const hasCredits = !paywallEnabled || Boolean(session && session.credits >= 1);
 
   const selectedOptionLabel = `${selectedRecipe.toolLabel} — ${selectedRecipe.title}${
     isLooksRecipe
@@ -757,6 +895,11 @@ export default function App() {
                         onClear={handleClearClip}
                         errorMessage={uploadError}
                       />
+                      {trimNotice && (
+                        <p className="text-[11px] font-mono text-[#C8FF00]/90">
+                          {trimNotice}
+                        </p>
+                      )}
 
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="space-y-2 rounded-xl border border-[#222224] bg-[#08080a] p-3.5">
@@ -985,7 +1128,7 @@ export default function App() {
                         </p>
                       )}
 
-                      {!hasCredits && (
+                      {paywallEnabled && !hasCredits && (
                         <div className="rounded-xl border border-[#C8FF00]/35 bg-[#C8FF00]/[0.05] p-4">
                           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div className="min-w-0">
@@ -1040,8 +1183,10 @@ export default function App() {
                         )}
                         <span>
                           {generating
-                            ? 'Starting render...'
-                            : !hasCredits
+                            ? renderStatus === 'rendering'
+                              ? `Rendering (${renderElapsedSec}s)...`
+                              : 'Starting render...'
+                            : paywallEnabled && !hasCredits
                             ? 'Unlock with Whop to Make It'
                             : 'Make It'}
                         </span>
@@ -1072,11 +1217,21 @@ export default function App() {
                       )}
                     </div>
 
-                    {/* Right: Clean Recipe Preview */}
+                    {/* Right: Clean Recipe Preview / Live Rendered Video */}
                     <div className="lg:col-span-5">
                       <div className="overflow-hidden rounded-2xl border border-[#222224] bg-[#050505]">
                         <div className="relative aspect-[9/14] max-h-[430px] w-full overflow-hidden bg-black">
-                          {isLooksRecipe ? (
+                          {renderStatus === 'completed' && renderedVideoUrl ? (
+                            <video
+                              key={renderedVideoUrl}
+                              src={renderedVideoUrl}
+                              controls
+                              autoPlay
+                              loop
+                              playsInline
+                              className="h-full w-full object-contain bg-black"
+                            />
+                          ) : isLooksRecipe ? (
                             <img
                               src={activeLookMeta.image}
                               alt={`${activeLookMeta.label} look preview`}
@@ -1091,15 +1246,31 @@ export default function App() {
                               className="h-full w-full object-cover"
                             />
                           )}
-                          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent p-3.5">
-                            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#C8FF00]">
-                              {selectedRecipe.toolLabel}
-                            </p>
-                            <p className="mt-0.5 text-sm font-bold text-white">
-                              {selectedRecipe.title}
-                            </p>
-                          </div>
-                          {!hasCredits && (
+
+                          {renderStatus === 'rendering' && (
+                            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/68 px-4 text-center backdrop-blur-[2px]">
+                              <Loader2 className="h-8 w-8 animate-spin text-[#C8FF00]" aria-hidden="true" />
+                              <p className="mt-3 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#C8FF00]">
+                                Rendering on Higgsfield Pro
+                              </p>
+                              <p className="mt-1 font-mono text-[11px] text-zinc-300 tabular-nums">
+                                {aspectRatio} · {vehicleType === 'motorcycle' ? 'Bike' : 'Vehicle'} · {renderElapsedSec}s
+                              </p>
+                            </div>
+                          )}
+
+                          {renderStatus !== 'completed' && (
+                            <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent p-3.5">
+                              <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#C8FF00]">
+                                {selectedRecipe.toolLabel}
+                              </p>
+                              <p className="mt-0.5 text-sm font-bold text-white">
+                                {selectedRecipe.title}
+                              </p>
+                            </div>
+                          )}
+
+                          {paywallEnabled && !hasCredits && (
                             <button
                               type="button"
                               onClick={() => handleOpenPlan('enthusiast')}
@@ -1110,6 +1281,33 @@ export default function App() {
                             </button>
                           )}
                         </div>
+
+                        {renderStatus === 'completed' && renderedVideoUrl && (
+                          <div className="flex items-center justify-between gap-2 border-t border-[#1f1f22] bg-[#0b0b0d] p-3">
+                            <a
+                              href={renderedVideoUrl}
+                              download={`nextwallstreet-${selectedRecipe.id}.mp4`}
+                              target="_blank"
+                              rel="noreferrer noopener"
+                              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-[#C8FF00] px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-[#050505] hover:bg-[#d8ff40] transition-colors"
+                            >
+                              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Download MP4</span>
+                            </a>
+                            {renderedOrderId && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditorOpen(false);
+                                  navigate(`/order/${renderedOrderId}`);
+                                }}
+                                className="rounded-md border border-[#2c2c30] bg-[#111113] px-3 py-2 text-[11px] font-semibold text-zinc-200 hover:border-[#C8FF00] hover:text-white cursor-pointer"
+                              >
+                                Details
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

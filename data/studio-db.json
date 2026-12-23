@@ -136,6 +136,14 @@
       "activePlan": null,
       "createdAt": "2026-12-23T05:23:44.691Z",
       "updatedAt": "2026-12-23T05:23:44.691Z"
+    },
+    "nws_3e226917246f4323b35af6bcb5abc437": {
+      "sessionId": "nws_3e226917246f4323b35af6bcb5abc437",
+      "customerEmail": null,
+      "credits": 0,
+      "activePlan": null,
+      "createdAt": "2026-12-23T09:56:21.307Z",
+      "updatedAt": "2026-12-23T09:56:21.307Z"
     }
   },
   "orders": [

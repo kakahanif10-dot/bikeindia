@@ -280,22 +280,42 @@ export async function probeVideoFile(filePath: string): Promise<VideoProbeMeta> 
 }
 
 /**
- * Normalizes HEVC/.mov/WebM/oversized clips into WaveSpeed-ready H.264 yuv420p +faststart MP4
- * capped at 1280px max edge and 24/30fps matching RideFX's verified reference clips.
- * Returns the resulting absolute file path (original if normalization isn't needed or fails safely).
+ * Normalizes HEVC/.mov/WebM/oversized/long clips into Higgsfield-ready H.264 yuv420p +faststart MP4
+ * capped at 1280px max edge, 24/30fps, and strictly <= maxDurationSec (default 10s).
+ * Returns the resulting absolute file path and whether it was trimmed to maxDurationSec.
  */
 export async function normalizeVideoForRender(
   inputPath: string,
-  meta: VideoProbeMeta
-): Promise<{ filePath: string; fileName: string; normalized: boolean }> {
+  meta: VideoProbeMeta,
+  maxDurationSec = 10
+): Promise<{
+  filePath: string;
+  fileName: string;
+  normalized: boolean;
+  trimmed: boolean;
+  finalDurationSec: number;
+}> {
   const originalName = path.basename(inputPath);
-  if (!meta.needsNormalization) {
-    return { filePath: inputPath, fileName: originalName, normalized: false };
+  const needsTrim = meta.durationSec > maxDurationSec + 0.05;
+  if (!meta.needsNormalization && !needsTrim) {
+    return {
+      filePath: inputPath,
+      fileName: originalName,
+      normalized: false,
+      trimmed: false,
+      finalDurationSec: meta.durationSec,
+    };
   }
 
   const tools = await detectMediaTools();
   if (!tools.ffmpeg) {
-    return { filePath: inputPath, fileName: originalName, normalized: false };
+    return {
+      filePath: inputPath,
+      fileName: originalName,
+      normalized: false,
+      trimmed: false,
+      finalDurationSec: meta.durationSec,
+    };
   }
 
   const dir = path.dirname(inputPath);
@@ -318,7 +338,7 @@ export async function normalizeVideoForRender(
         '-i',
         inputPath,
         '-t',
-        '30',
+        String(Math.max(1, Math.round(maxDurationSec))),
         '-vf',
         scaleFilter,
         '-r',
@@ -344,13 +364,28 @@ export async function normalizeVideoForRender(
 
     if (fs.existsSync(outputPath) && fs.statSync(outputPath).size > 1024) {
       safeUnlink(inputPath);
-      return { filePath: outputPath, fileName: outputName, normalized: true };
+      const finalDurationSec = needsTrim
+        ? Math.min(meta.durationSec, maxDurationSec)
+        : meta.durationSec;
+      return {
+        filePath: outputPath,
+        fileName: outputName,
+        normalized: true,
+        trimmed: needsTrim,
+        finalDurationSec: Math.round(finalDurationSec * 100) / 100,
+      };
     }
   } catch {
     safeUnlink(outputPath);
   }
 
-  return { filePath: inputPath, fileName: originalName, normalized: false };
+  return {
+    filePath: inputPath,
+    fileName: originalName,
+    normalized: false,
+    trimmed: false,
+    finalDurationSec: meta.durationSec,
+  };
 }
 
 export function safeUnlink(targetPath?: string | null): void {

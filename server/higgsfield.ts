@@ -44,10 +44,20 @@ function getHiggsfieldHeaders(credentials: string): Record<string, string> {
   };
 }
 
+export function getSubjectLockInstruction(vehicleType: 'motorcycle' | 'car'): string {
+  return vehicleType === 'motorcycle'
+    ? "Lock the motorcycle/dirtbike, wheelie angle, spinning wheels, and rider's exact body posture and helmet"
+    : "Lock the car/vehicle body, wheels, reflections, and driver's exact motion";
+}
+
 /**
- * Automatic photorealistic prompt enhancer using the exact Higgsfield studio template.
+ * Automatic photorealistic prompt enhancer using the exact Higgsfield studio template
+ * with dynamic Bike vs Vehicle subject lock instructions.
  */
-export function buildHiggsfieldPhotorealisticPrompt(userThemeOrPrompt: string): string {
+export function buildHiggsfieldPhotorealisticPrompt(
+  userThemeOrPrompt: string,
+  options?: { vehicleType?: 'motorcycle' | 'car'; subjectLockOverride?: string }
+): string {
   const cleanedTheme = (userThemeOrPrompt || '')
     .replace(/[\u0000-\u001F\u007F]/g, ' ')
     .replace(/\s+/g, ' ')
@@ -57,7 +67,13 @@ export function buildHiggsfieldPhotorealisticPrompt(userThemeOrPrompt: string): 
   const targetTheme =
     cleanedTheme || 'a photorealistic cinematic outdoor environment with natural lighting';
 
-  return `Keep the foreground subject, vehicle, clothing, facial identity, and exact body/camera motion from the source video completely unchanged. Replace ONLY the surrounding background environment with ${targetTheme}. Match global illumination, natural sunlight direction, realistic shadows cast by the subject onto the new ground, accurate reflections on glossy and metallic surfaces, natural depth of field, cinematic 35mm lens, photorealistic, 8k raw footage, seamless edge blending, no green screen artifacts.`;
+  const subjectLockInstruction =
+    (options?.subjectLockOverride || '').trim() ||
+    (options?.vehicleType
+      ? getSubjectLockInstruction(options.vehicleType)
+      : 'Keep the foreground subject, vehicle, clothing, facial identity, and exact body/camera motion');
+
+  return `${subjectLockInstruction} from the source video completely unchanged. Replace ONLY the surrounding road, sky, and background environment with ${targetTheme}. Match global illumination, golden-hour/natural sunlight direction, realistic shadows cast onto the ground, accurate reflections on metallic/glossy surfaces, natural depth of field, 35mm cinematic lens, photorealistic, 8k raw footage, seamless edge blending.`;
 }
 
 function extractVideoUrlFromResponse(data: Record<string, any>): string | null {
@@ -113,8 +129,14 @@ export async function submitHiggsfieldVideoEdit(params: {
   inputVideoUrl: string;
   backgroundReferenceImageUrl?: string | null;
   themeOrPrompt: string;
+  aspectRatio?: '9:16' | '16:9';
+  vehicleType?: 'motorcycle' | 'car';
+  subjectLockOverride?: string;
 }): Promise<HiggsfieldSubmitResult> {
-  const enhancedPrompt = buildHiggsfieldPhotorealisticPrompt(params.themeOrPrompt);
+  const enhancedPrompt = buildHiggsfieldPhotorealisticPrompt(params.themeOrPrompt, {
+    vehicleType: params.vehicleType,
+    subjectLockOverride: params.subjectLockOverride,
+  });
   const credentials = getHiggsfieldCredentials();
   if (!credentials) {
     return {
@@ -161,6 +183,10 @@ export async function submitHiggsfieldVideoEdit(params: {
     video_urls: [videoCheck.url],
     prompt: enhancedPrompt,
   };
+
+  if (params.aspectRatio === '9:16' || params.aspectRatio === '16:9') {
+    payload.aspect_ratio = params.aspectRatio;
+  }
 
   if (params.backgroundReferenceImageUrl) {
     const imgCheck = validateExternalHttpsUrl(params.backgroundReferenceImageUrl, {

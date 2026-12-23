@@ -22,10 +22,15 @@ import {
 } from './src/utils/studio';
 import {
   buildHiggsfieldPhotorealisticPrompt,
+  getSubjectLockInstruction,
   isHiggsfieldConfigured,
   pollHiggsfieldRequestStatus,
   submitHiggsfieldVideoEdit,
 } from './server/higgsfield';
+import {
+  getConfiguredCloudStorageProvider,
+  uploadMediaToCloudStorage,
+} from './server/storageUpload';
 import {
   detectMediaTools,
   normalizeVideoForRender,
@@ -81,6 +86,11 @@ const ALLOWED_PHOTO_EXTS = ['.jpg', '.jpeg', '.png', '.webp'] as const;
 const ALLOWED_VIDEO_EXTS = ['.mp4', '.webm', '.mov'] as const;
 
 loadDatabase();
+
+function isPaywallEnabled(): boolean {
+  const raw = String(process.env.NEXT_PUBLIC_ENABLE_PAYWALL ?? 'false').trim().toLowerCase();
+  return raw === 'true' || raw === '1';
+}
 
 // Unified environment variable reader — single canonical name per setting
 function getWhopConfig() {
@@ -437,6 +447,8 @@ async function startServer() {
         ? 'cooling_down'
         : 'queue_fallback',
       higgsfieldConfigured: higgsfieldReady,
+      paywallEnabled: isPaywallEnabled(),
+      cloudStorageProvider: getConfiguredCloudStorageProvider(),
       mediaTools,
     });
   });
@@ -497,66 +509,97 @@ async function startServer() {
     });
   });
 
-  // Upload & normalize raw video clip (magic-byte check + ffprobe validation + H.264 yuv420p faststart)
-  app.post(
-    '/api/upload-clip',
-    (req: Request, res: Response, next: NextFunction) => {
-      if (
-        !enforceRateLimit(
-          uploadLimiter,
-          `clip:${getClientIp(req)}`,
-          res,
-          'Too many video uploads.'
-        )
-      ) {
-        return;
-      }
-      next();
-    },
-    clipUpload.single('clip'),
-    async (req: Request, res: Response) => {
-      if (!req.file) {
-        res.status(400).json({ error: 'No video clip received.' });
-        return;
-      }
-
-      if (!verifyVideoMagicBytes(req.file.path)) {
-        safeUnlink(req.file.path);
-        res.status(400).json({
-          error: 'Invalid video file signature. Please upload a real .mp4, .mov, or .webm clip.',
-        });
-        return;
-      }
-
-      const probed = await probeVideoFile(req.file.path);
-      if (!probed.ok) {
-        safeUnlink(req.file.path);
-        res.status(400).json({
-          error: probed.error || 'Unable to inspect uploaded video clip.',
-        });
-        return;
-      }
-
-      const normalized = await normalizeVideoForRender(req.file.path, probed);
-      const finalSizeBytes = fs.existsSync(normalized.filePath)
-        ? fs.statSync(normalized.filePath).size
-        : req.file.size;
-
-      res.json({
-        url: `/api/media/videos/${normalized.fileName}`,
-        fileName: req.file.originalname,
-        sizeBytes: finalSizeBytes,
-        durationSec: probed.durationSec,
-        width: probed.width,
-        height: probed.height,
-        fps: probed.fps,
-        codec: normalized.normalized ? 'h264' : probed.codec,
-        normalized: normalized.normalized,
-      });
+  // Shared video upload & normalization pipeline:
+  // - magic-byte verification & ffprobe inspection
+  // - automatic trim to first 10 seconds + H.264 yuv420p +faststart (Higgsfield limit)
+  // - uploads to configured cloud storage (Vercel Blob / Supabase / Cloudflare R2)
+  //   or falls back to public HTTPS APP_URL
+  const handleVideoClipUpload = async (req: Request, res: Response) => {
+    if (!req.file) {
+      res.status(400).json({ error: 'No video clip received.' });
+      return;
     }
-  );
 
-  // Upload reference photo (strict magic-byte check against disguised files)
+    if (!verifyVideoMagicBytes(req.file.path)) {
+      safeUnlink(req.file.path);
+      res.status(400).json({
+        error: 'Invalid video file signature. Please upload a real .mp4, .mov, or .webm clip.',
+      });
+      return;
+    }
+
+    const probed = await probeVideoFile(req.file.path);
+    if (!probed.ok) {
+      safeUnlink(req.file.path);
+      res.status(400).json({
+        error: probed.error || 'Unable to inspect uploaded video clip.',
+      });
+      return;
+    }
+
+    const originalDurationSec = Math.round(probed.durationSec * 100) / 100;
+    const normalized = await normalizeVideoForRender(req.file.path, probed, 10);
+    const finalSizeBytes = fs.existsSync(normalized.filePath)
+      ? fs.statSync(normalized.filePath).size
+      : req.file.size;
+
+    const localUrl = `/api/media/videos/${normalized.fileName}`;
+    const cloudUpload = await uploadMediaToCloudStorage(normalized.filePath, 'videos');
+    const publicHttpsUrl =
+      cloudUpload?.publicUrl || resolvePublicHttpsMediaUrl(localUrl, req) || null;
+    const effectiveUrl = cloudUpload?.publicUrl || localUrl;
+
+    res.json({
+      url: effectiveUrl,
+      videoUrl: publicHttpsUrl || effectiveUrl,
+      localUrl,
+      fileName: req.file.originalname,
+      sizeBytes: finalSizeBytes,
+      durationSec: normalized.finalDurationSec,
+      originalDurationSec,
+      trimmedTo10s: normalized.trimmed,
+      width: probed.width,
+      height: probed.height,
+      fps: probed.fps,
+      codec: normalized.normalized ? 'h264' : probed.codec,
+      normalized: normalized.normalized,
+      storageProvider: cloudUpload?.provider || 'local_app_url',
+      isPublicHttps: Boolean(publicHttpsUrl),
+    });
+  };
+
+  const uploadRateGuard = (req: Request, res: Response, next: NextFunction) => {
+    if (
+      !enforceRateLimit(
+        uploadLimiter,
+        `clip:${getClientIp(req)}`,
+        res,
+        'Too many video uploads.'
+      )
+    ) {
+      return;
+    }
+    next();
+  };
+
+  // Accept either "file" or "clip" multipart field on /api/upload and /api/upload-clip
+  const videoUploadFields = clipUpload.fields([
+    { name: 'file', maxCount: 1 },
+    { name: 'clip', maxCount: 1 },
+  ]);
+
+  const attachSingleUploadedFile = (req: Request, _res: Response, next: NextFunction) => {
+    const files = req.files as Record<string, Express.Multer.File[]> | undefined;
+    if (!req.file && files) {
+      req.file = files.clip?.[0] || files.file?.[0];
+    }
+    next();
+  };
+
+  app.post('/api/upload', uploadRateGuard, videoUploadFields, attachSingleUploadedFile, handleVideoClipUpload);
+  app.post('/api/upload-clip', uploadRateGuard, videoUploadFields, attachSingleUploadedFile, handleVideoClipUpload);
+
+  // Upload reference photo (strict magic-byte check + optional cloud storage upload)
   app.post(
     '/api/upload-photo',
     (req: Request, res: Response, next: NextFunction) => {
@@ -573,7 +616,7 @@ async function startServer() {
       next();
     },
     photoUpload.single('photo'),
-    (req: Request, res: Response) => {
+    async (req: Request, res: Response) => {
       if (!req.file) {
         res.status(400).json({ error: 'No reference photo received.' });
         return;
@@ -585,10 +628,15 @@ async function startServer() {
         });
         return;
       }
+      const localUrl = `/api/media/photos/${req.file.filename}`;
+      const cloudUpload = await uploadMediaToCloudStorage(req.file.path, 'photos');
+      const effectiveUrl = cloudUpload?.publicUrl || localUrl;
       res.json({
-        url: `/api/media/photos/${req.file.filename}`,
+        url: effectiveUrl,
+        imageUrl: cloudUpload?.publicUrl || resolvePublicHttpsMediaUrl(localUrl, req) || localUrl,
         fileName: req.file.originalname,
         sizeBytes: req.file.size,
+        storageProvider: cloudUpload?.provider || 'local_app_url',
       });
     }
   );
@@ -723,8 +771,9 @@ async function startServer() {
       }
     }
 
-    // STRICT NO-FREE-TRIAL PAYWALL
-    if (session.credits < 1) {
+    // Paywall toggle via NEXT_PUBLIC_ENABLE_PAYWALL (false = test mode, true = enforce credits)
+    const paywallActive = isPaywallEnabled();
+    if (paywallActive && session.credits < 1) {
       res.status(402).json({
         error: 'Active credit required to generate a 4K video.',
         paywallRequired: true,
@@ -808,8 +857,8 @@ async function startServer() {
     );
     const requestedPlaceLabel = sanitizePlaceLabel(req.body?.placeLabel);
 
-    // Deduct 1 credit atomically before dispatching generation
-    if (!consumeCredit(session.sessionId)) {
+    // Deduct 1 credit atomically when paywall is enabled
+    if (paywallActive && !consumeCredit(session.sessionId)) {
       res.status(402).json({
         error: 'Insufficient credits.',
         paywallRequired: true,
@@ -922,6 +971,8 @@ async function startServer() {
         inputVideoUrl: publicVideoHttpsUrl,
         backgroundReferenceImageUrl: publicRefImageHttpsUrl,
         themeOrPrompt: userThemeOrPrompt,
+        aspectRatio,
+        vehicleType,
       });
 
       finalPromptUsed = hfResult.enhancedPrompt;
@@ -939,7 +990,7 @@ async function startServer() {
       }
     } else {
       // Fallback: keep enhanced prompt ready & use WaveSpeed if configured, otherwise queue_manual
-      finalPromptUsed = buildHiggsfieldPhotorealisticPrompt(userThemeOrPrompt);
+      finalPromptUsed = buildHiggsfieldPhotorealisticPrompt(userThemeOrPrompt, { vehicleType });
       const wsResult = await submitWaveSpeedGeneration({
         sourceMediaType: isVideoInput ? 'video' : 'image',
         mediaDataOrUrl: waveSpeedPayload,
@@ -1010,6 +1061,253 @@ async function startServer() {
     res.status(201).json({
       order: sanitizePublicOrder(newOrder),
       credits: updatedSession.credits,
+    });
+  });
+
+  // Direct full-functional modal render endpoint wired to all 4 modal inputs & Higgsfield Pro API
+  app.post('/api/render-bg', async (req: Request, res: Response) => {
+    if (!isSameOriginOrCustomHeader(req)) {
+      res.status(403).json({ error: 'Request origin rejected.' });
+      return;
+    }
+
+    const sessionId = getHeaderSessionId(req);
+    const session = getOrCreateSession(sessionId);
+    setSessionCookie(req, res, session.sessionId);
+
+    if (
+      !enforceRateLimit(
+        generateLimiter,
+        `render-bg:${session.sessionId}:${getClientIp(req)}`,
+        res,
+        'Too many render requests.'
+      )
+    ) {
+      return;
+    }
+
+    const paywallActive = isPaywallEnabled();
+    if (paywallActive && session.credits < 1) {
+      res.status(402).json({
+        error: 'Active credit required to generate a video.',
+        paywallRequired: true,
+        credits: session.credits,
+      });
+      return;
+    }
+
+    const videoUrlRaw = String(req.body?.videoUrl || '').trim();
+    const safeVideo = validateSafeMediaUrl(videoUrlRaw);
+    if (!safeVideo.valid) {
+      res.status(400).json({ error: safeVideo.error || 'Please upload a valid video clip.' });
+      return;
+    }
+
+    const recipeIdRaw = String(req.body?.recipeId || req.body?.presetId || '').trim();
+    const matchedRecipe = getRideFxRecipe(recipeIdRaw);
+    if (!matchedRecipe) {
+      res.status(400).json({ error: 'Selected scene preset does not exist.' });
+      return;
+    }
+
+    const rawVehicle = String(req.body?.vehicleType || req.body?.vehicle || '').trim().toLowerCase();
+    const vehicleType: VehicleType =
+      rawVehicle === 'vehicle' || rawVehicle === 'car'
+        ? 'car'
+        : rawVehicle === 'bike' || rawVehicle === 'motorcycle'
+        ? 'motorcycle'
+        : matchedRecipe.defaultVehicle;
+
+    const rawFraming = String(req.body?.aspect_ratio || req.body?.aspectRatio || '9:16').trim();
+    const aspectRatio: AspectRatioOption = rawFraming === '16:9' ? '16:9' : '9:16';
+
+    const requestedLookId = sanitizeOverlookLookId(req.body?.lookId);
+    const requestedStrength = sanitizeStrength(
+      req.body?.strength,
+      matchedRecipe.defaultStrength
+    );
+    const requestedPlaceLabel = sanitizePlaceLabel(req.body?.placeLabel);
+    const originalFileName = String(req.body?.fileName || 'raw_clip.mp4').slice(0, 120);
+
+    let safeReferenceUrl: string | undefined;
+    const referenceImageUrlRaw = String(req.body?.referenceImageUrl || '').trim();
+    if (referenceImageUrlRaw) {
+      const checkedRef = validateSafeMediaUrl(referenceImageUrlRaw);
+      if (checkedRef.valid) {
+        safeReferenceUrl = checkedRef.url;
+      }
+    }
+
+    const publicVideoHttpsUrl = resolvePublicHttpsMediaUrl(safeVideo.url, req);
+    if (!publicVideoHttpsUrl) {
+      res.status(400).json({
+        error:
+          'Higgsfield requires a public https:// video URL. Configure BLOB_READ_WRITE_TOKEN, SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY, or set APP_URL to your public https:// domain.',
+      });
+      return;
+    }
+
+    if (!isHiggsfieldConfigured()) {
+      res.status(503).json({
+        error:
+          'HF_CREDENTIALS (KEY_ID:KEY_SECRET) is not configured on the server. Add HF_CREDENTIALS in environment variables to run live Higgsfield renders.',
+      });
+      return;
+    }
+
+    const effectiveLookId =
+      matchedRecipe.id === 'one-overlook-four-looks'
+        ? requestedLookId || 'sunset'
+        : requestedLookId;
+
+    const presetRefRelative =
+      effectiveLookId && OVERLOOK_LOOK_PROMPTS[effectiveLookId]
+        ? OVERLOOK_LOOK_PROMPTS[effectiveLookId].image
+        : matchedRecipe.thumbnailImage;
+
+    const publicRefImageHttpsUrl =
+      resolvePublicHttpsMediaUrl(safeReferenceUrl, req) ||
+      resolvePublicHttpsMediaUrl(presetRefRelative, req);
+
+    const subjectLockInstruction = getSubjectLockInstruction(vehicleType);
+    const selectedScenePrompt = [
+      matchedRecipe.title,
+      effectiveLookId ? OVERLOOK_LOOK_PROMPTS[effectiveLookId].promptClause : matchedRecipe.basePrompt,
+      requestedPlaceLabel ? `Location atmosphere: ${requestedPlaceLabel}` : null,
+    ]
+      .filter(Boolean)
+      .join('. ');
+
+    if (paywallActive && !consumeCredit(session.sessionId)) {
+      res.status(402).json({
+        error: 'Insufficient credits.',
+        paywallRequired: true,
+        credits: 0,
+      });
+      return;
+    }
+
+    const hfResult = await submitHiggsfieldVideoEdit({
+      inputVideoUrl: publicVideoHttpsUrl,
+      backgroundReferenceImageUrl: publicRefImageHttpsUrl,
+      themeOrPrompt: selectedScenePrompt,
+      aspectRatio,
+      vehicleType,
+      subjectLockOverride: subjectLockInstruction,
+    });
+
+    if (!hfResult.ok) {
+      if (paywallActive) {
+        addCreditsToSession(session.sessionId, 1, session.activePlan || 'enthusiast');
+      }
+      res.status(502).json({
+        error: hfResult.reason || 'Higgsfield video-edit submission failed.',
+        enhancedPrompt: hfResult.enhancedPrompt,
+      });
+      return;
+    }
+
+    const orderId = generateOrderId();
+    const nowIso = new Date().toISOString();
+    const newOrder: VideoOrder = {
+      id: orderId,
+      sessionId: session.sessionId,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      status: hfResult.videoUrl ? 'completed' : 'rendering',
+      recipeId: matchedRecipe.id,
+      toolLabel: matchedRecipe.toolLabel,
+      lookId: effectiveLookId,
+      strength: requestedStrength,
+      referenceImageUrl: safeReferenceUrl,
+      placeLabel: requestedPlaceLabel,
+      presetId: matchedRecipe.id,
+      presetName: matchedRecipe.title,
+      aspectRatio,
+      inputMediaType: 'video',
+      vehicleType,
+      originalVideoUrl: safeVideo.url,
+      originalImageUrl: matchedRecipe.thumbnailImage,
+      originalFileName,
+      videoUrl: hfResult.videoUrl,
+      promptUsed: hfResult.enhancedPrompt,
+      negativePromptUsed: matchedRecipe.negativePrompt,
+      provider: 'higgsfield',
+      keySlotUsed: null,
+      providerJobId: hfResult.requestId,
+      stageIndex: hfResult.videoUrl ? 3 : 2,
+      watermarkRequired: paywallActive && session.activePlan !== 'pro',
+      estimatedWaitMinutes: 2,
+      notes: 'Submitted to Higgsfield Pro video-edit engine.',
+    };
+
+    createOrderRecord(newOrder);
+    const updatedSession = getOrCreateSession(session.sessionId);
+
+    res.status(201).json({
+      request_id: hfResult.requestId,
+      orderId,
+      status: newOrder.status,
+      videoUrl: hfResult.videoUrl,
+      provider: 'higgsfield',
+      aspect_ratio: aspectRatio,
+      prompt: hfResult.enhancedPrompt,
+      credits: updatedSession.credits,
+      paywallEnabled: paywallActive,
+      order: sanitizePublicOrder(newOrder),
+    });
+  });
+
+  // Poll Higgsfield request status every 3s for inline modal preview updates
+  app.get('/api/render-bg/:requestId', async (req: Request, res: Response) => {
+    if (
+      !enforceRateLimit(
+        pollLimiter,
+        `render-bg-poll:${getClientIp(req)}`,
+        res,
+        'Polling too quickly.'
+      )
+    ) {
+      return;
+    }
+
+    const requestId = String(req.params.requestId || '').trim();
+    if (!/^[a-zA-Z0-9_-]{4,140}$/.test(requestId)) {
+      res.status(400).json({ error: 'Invalid request_id format.' });
+      return;
+    }
+
+    const poll = await pollHiggsfieldRequestStatus(requestId);
+    const matchingOrder = listOrders().find((o) => o.providerJobId === requestId);
+
+    if (poll.status === 'completed' && poll.videoUrl && matchingOrder && matchingOrder.status !== 'completed') {
+      updateOrderById(matchingOrder.id, {
+        status: 'completed',
+        videoUrl: poll.videoUrl,
+        stageIndex: 3,
+        notes: 'Render completed on Higgsfield Pro engine.',
+      });
+    } else if (poll.status === 'failed' && matchingOrder && matchingOrder.status !== 'failed') {
+      if (isPaywallEnabled()) {
+        failOrderAndRefundOnce(
+          matchingOrder.id,
+          `Render failed (${poll.error || 'Higgsfield error'}). 1 credit refunded automatically.`
+        );
+      } else {
+        updateOrderById(matchingOrder.id, {
+          status: 'failed',
+          notes: `Render failed (${poll.error || 'Higgsfield error'}).`,
+        });
+      }
+    }
+
+    res.json({
+      request_id: requestId,
+      status: poll.status,
+      rawStatus: poll.rawStatus,
+      videoUrl: poll.videoUrl,
+      error: poll.error,
+      orderId: matchingOrder?.id || null,
     });
   });
 
