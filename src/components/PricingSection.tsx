@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ArrowRight, Check, ChevronDown } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Download } from 'lucide-react';
 import { CREDIT_BREAKDOWN_ROWS, FAQ_ITEMS, PRICING_PLANS } from '../data/presets';
 import type { PlanId } from '../types';
+import { LoopingVideo } from './LoopingVideo';
 import desertTwilightCta from '../assets/images/desert_twilight_cta_1798001323389.jpg';
 
 interface PricingSectionProps {
@@ -9,55 +10,193 @@ interface PricingSectionProps {
   onStartCreating: () => void;
 }
 
-const THREE_STEPS = [
+const HOW_IT_WORKS_OPTIONS = [
   {
-    step: '01',
-    title: 'Upload a raw 4–10s clip',
-    body: 'Drop vertical or horizontal footage of your car, open-top cabriolet, or moving Harley-Davidson cruiser straight from your phone.',
+    id: 'place-sunset',
+    label: 'Place',
+    image: '/assets/aistudio/image_46857bb6.png',
+    alt: 'Sunset beach location option',
   },
   {
-    step: '02',
-    title: 'Pick any of 18 universes',
-    body: 'Choose iconic anime landmarks, Route 66 sunset, coastal highway fog, Arctic ice, or Monaco F1 with calibrated real-world lighting.',
+    id: 'place-arctic',
+    label: 'Place',
+    image: '/assets/aistudio/image_e439fb7f.png',
+    alt: 'Frozen mountain lake location option',
   },
   {
-    step: '03',
-    title: 'Export your locked 4K MP4',
-    body: 'Your exact paint, rims, chrome exhaust, saddlebags, and rider stay frozen while the world swaps seamlessly around your vehicle.',
+    id: 'rider-avatar',
+    label: 'Rider',
+    image: '/assets/aistudio/image_2ffb7958.png',
+    alt: 'Character rider swap option',
   },
-];
+  {
+    id: 'weather-snow',
+    label: 'Weather',
+    image: '/assets/aistudio/image_ea3d0f52.png',
+    alt: 'Falling snow weather option',
+  },
+] as const;
 
 export function PricingSection({ onSelectPlan, onStartCreating }: PricingSectionProps) {
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const [selectedChangeId, setSelectedChangeId] = useState<string>(HOW_IT_WORKS_OPTIONS[0].id);
 
   return (
     <div className="border-t border-[#222224] bg-[#050505]">
-      {/* 3-Step Guide */}
-      <section className="mx-auto max-w-[1400px] px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
+      {/* How It Works — 3 Visual Steps */}
+      <section
+        id="how-it-works"
+        className="mx-auto max-w-[1400px] px-4 py-16 sm:px-6 lg:px-8 lg:py-24"
+      >
         <div className="max-w-2xl">
-          <p className="font-mono text-xs uppercase tracking-widest text-[#C8FF00]">
-            Simple Workflow
-          </p>
-          <h2 className="mt-2 font-display text-2xl font-bold tracking-tight text-chrome sm:text-3xl">
-            THREE STEPS TO A NEW UNIVERSE
+          <h2 className="font-display text-3xl font-extrabold uppercase tracking-tight text-chrome sm:text-4xl">
+            How it works
           </h2>
+          <p className="mt-2.5 text-sm text-zinc-400 sm:text-base">
+            Three steps. Your first video in minutes.
+          </p>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-          {THREE_STEPS.map((item) => (
-            <div
-              key={item.step}
-              className="rounded-2xl border border-[#222224] bg-[#111113] p-6"
-            >
-              <span className="font-mono text-xs font-bold text-[#C8FF00]">
-                {item.step}
+        <div className="relative mt-14">
+          {/* Horizontal lime connector line linking Step 1, Step 2, and Step 3 on desktop */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-[16%] right-[16%] top-[198px] hidden h-px bg-gradient-to-r from-[#C8FF00]/70 via-[#C8FF00]/55 to-[#C8FF00]/70 md:block lg:top-[214px]"
+          />
+
+          <div className="relative z-10 grid grid-cols-1 items-start gap-12 md:grid-cols-3 md:gap-8 lg:gap-12">
+            {/* Step 1: Add your clip */}
+            <div className="flex flex-col items-center text-center">
+              <div className="relative w-full max-w-[210px] overflow-hidden rounded-[26px] border border-[#2a2a2e] bg-[#0b0b0e] shadow-[0_24px_60px_rgba(0,0,0,0.8)] lg:max-w-[228px]">
+                <div className="relative aspect-[9/16] w-full overflow-hidden">
+                  <LoopingVideo
+                    src="/assets/aistudio/ride-before__1__e605d2ea.mp4"
+                    fallbackSrc="/demos/fast/sunset-before.mp4"
+                    ariaLabel="Original raw clip of dirt bike wheelie on cloudy road"
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-full border border-white/10 bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+                    Your clip
+                  </span>
+                </div>
+              </div>
+
+              <span className="mt-7 font-mono text-[11px] font-semibold uppercase tracking-widest text-[#C8FF00]">
+                Step 1
               </span>
-              <h3 className="mt-3 font-display text-lg font-bold text-white">
-                {item.title}
+              <h3 className="mt-2 font-display text-lg font-bold text-white sm:text-xl">
+                Add your clip
               </h3>
-              <p className="mt-2 text-sm leading-relaxed text-zinc-400">{item.body}</p>
+              <p className="mt-2 max-w-[280px] text-sm leading-relaxed text-zinc-400">
+                A 4–30 second phone video of your bike or vehicle. Parked, riding or driving.
+              </p>
             </div>
-          ))}
+
+            {/* Step 2: Pick what to change */}
+            <div className="flex flex-col items-center text-center">
+              <div className="flex w-full max-w-[240px] flex-col justify-between rounded-[26px] border border-[#222224] bg-[#111113] p-4 text-left shadow-[0_24px_60px_rgba(0,0,0,0.8)] md:min-h-[373px] lg:min-h-[405px] lg:max-w-[258px]">
+                <p className="text-xs font-semibold text-zinc-100">Pick a change</p>
+
+                <div className="mt-3 grid grid-cols-2 gap-2.5">
+                  {HOW_IT_WORKS_OPTIONS.map((option) => {
+                    const isSelected = selectedChangeId === option.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => setSelectedChangeId(option.id)}
+                        aria-pressed={isSelected}
+                        className="group text-left focus:outline-none cursor-pointer"
+                      >
+                        <div
+                          className={`relative aspect-[4/5] w-full overflow-hidden rounded-xl border transition-all ${
+                            isSelected
+                              ? 'border-[#C8FF00] ring-1 ring-[#C8FF00]/60 shadow-[0_0_18px_rgba(200,255,0,0.18)]'
+                              : 'border-[#2a2a2e] group-hover:border-zinc-500'
+                          }`}
+                        >
+                          <img
+                            src={option.image}
+                            alt={option.alt}
+                            loading="lazy"
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                          />
+                          {isSelected && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute right-1.5 top-1.5 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#C8FF00] text-[#050505] shadow"
+                            >
+                              <Check className="h-3 w-3 stroke-[3]" />
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={`mt-1.5 block text-[11px] font-semibold ${
+                            isSelected ? 'text-[#C8FF00]' : 'text-zinc-300'
+                          }`}
+                        >
+                          {option.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onStartCreating}
+                  className="mt-4 w-full rounded-lg bg-[#C8FF00] py-2.5 text-center text-[11px] font-extrabold uppercase tracking-wider text-[#050505] transition-colors hover:bg-[#d8ff40] cursor-pointer"
+                >
+                  Make it
+                </button>
+              </div>
+
+              <span className="mt-7 font-mono text-[11px] font-semibold uppercase tracking-widest text-[#C8FF00]">
+                Step 2
+              </span>
+              <h3 className="mt-2 font-display text-lg font-bold text-white sm:text-xl">
+                Pick what to change
+              </h3>
+              <p className="mt-2 max-w-[290px] text-sm leading-relaxed text-zinc-400">
+                A new place, a new bike, a new rider, or the light and weather. No prompt needed.
+              </p>
+            </div>
+
+            {/* Step 3: Get your video */}
+            <div className="flex flex-col items-center text-center">
+              <div className="relative w-full max-w-[210px] overflow-hidden rounded-[26px] border border-[#C8FF00]/65 bg-[#0b0b0e] shadow-[0_0_42px_rgba(200,255,0,0.18),0_24px_60px_rgba(0,0,0,0.8)] lg:max-w-[228px]">
+                <div className="relative aspect-[9/16] w-full overflow-hidden">
+                  <LoopingVideo
+                    src="/assets/aistudio/ride-after__1__5eb770c8.mp4"
+                    fallbackSrc="/demos/fast/sunset-after.mp4"
+                    ariaLabel="Transformed dirt bike wheelie video at sunset beach"
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-full bg-[#C8FF00] px-2.5 py-1 text-[11px] font-bold text-[#050505]">
+                    NextWallStreet
+                  </span>
+                  <a
+                    href="/assets/aistudio/ride-after__1__5eb770c8.mp4"
+                    download="nextwallstreet-result.mp4"
+                    className="absolute bottom-3.5 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-[11px] font-bold text-[#050505] shadow-[0_8px_24px_rgba(0,0,0,0.5)] transition-colors hover:bg-[#C8FF00] whitespace-nowrap"
+                  >
+                    <Download className="h-3.5 w-3.5 stroke-[2.4]" aria-hidden="true" />
+                    <span>Download</span>
+                  </a>
+                </div>
+              </div>
+
+              <span className="mt-7 font-mono text-[11px] font-semibold uppercase tracking-widest text-[#C8FF00]">
+                Step 3
+              </span>
+              <h3 className="mt-2 font-display text-lg font-bold text-white sm:text-xl">
+                Get your video
+              </h3>
+              <p className="mt-2 max-w-[290px] text-sm leading-relaxed text-zinc-400">
+                Usually ready in 5–15 minutes. We email you when it&apos;s done. Download it and post.
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
