@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <!-- Pitch black background with ultra-subtle radial steel sheen -->
+    <radialGradient id="bgGlow" cx="50%" cy="18%" r="75%">
+      <stop offset="0%" stop-color="#17171a" />
+      <stop offset="100%" stop-color="#050505" />
+    </radialGradient>
+
+    <!-- Brushed silver steel outer hairline border -->
+    <linearGradient id="rimMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#52565e" />
+      <stop offset="50%" stop-color="#1f2125" />
+      <stop offset="100%" stop-color="#3f434a" />
+    </linearGradient>
+
+    <!-- Forged silver / chrome steel gradient for letter N -->
+    <linearGradient id="steelFill" x1="12%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="22%" stop-color="#d2d6dc" />
+      <stop offset="44%" stop-color="#767c86" />
+      <stop offset="52%" stop-color="#f2f4f7" />
+      <stop offset="72%" stop-color="#9ca3af" />
+      <stop offset="100%" stop-color="#5c616a" />
+    </linearGradient>
+
+    <!-- Specular bevel highlight across the diagonal bar -->
+    <linearGradient id="steelDiag" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8fafc" />
+      <stop offset="38%" stop-color="#9ca3af" />
+      <stop offset="54%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#646a73" />
+    </linearGradient>
+
+    <!-- Crisp top metallic edge highlight -->
+    <linearGradient id="bevelStroke" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.7" />
+      <stop offset="50%" stop-color="#a1a1aa" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#27272a" stop-opacity="0.6" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded pitch-black tile -->
+  <rect x="1.5" y="1.5" width="61" height="61" rx="14" fill="url(#bgGlow)" stroke="url(#rimMetal)" stroke-width="2" />
+
+  <!-- Subtle dark contact shadow for 3D embossed steel depth -->
+  <path
+    d="M16 51V16H24.6L40 38.4V16H48V51H39.4L24 28.6V51H16Z"
+    fill="#000000"
+    opacity="0.75"
+  />
+
+  <!-- Left and right vertical forged steel pillars of N -->
+  <path
+    d="M16 49V14H24.8V49H16Z M39.2 49V14H48V49H39.2Z"
+    fill="url(#steelFill)"
+  />
+
+  <!-- Bold diagonal forged steel slash of N -->
+  <path
+    d="M16 14H25.2L48 49H38.8L16 14Z"
+    fill="url(#steelDiag)"
+  />
+
+  <!-- Crisp metallic bevel outline for sharp legibility even at 16x16px -->
+  <path
+    d="M16 49V14H25.2L39.2 35.5V14H48V49H38.8L24.8 27.5V49H16Z"
+    fill="none"
+    stroke="url(#bevelStroke)"
+    stroke-width="0.9"
+    stroke-linejoin="round"
+  />
+</svg>
