@@ -30,26 +30,29 @@
   }
 }
 
-/* 3D dark-horizon liquid-chrome silver typography matching reference motif */
+/* 3D high-contrast obsidian-mirror liquid-chrome silver typography matching reference motif */
 .text-chrome {
   background-image: linear-gradient(
-    180deg,
+    166deg,
     #ffffff 0%,
-    #e4ebf4 17%,
-    #748296 37%,
-    #151a22 48%,
-    #080b10 52%,
-    #f8fbff 57%,
-    #bbc6d5 74%,
-    #414a58 88%,
-    #eef3f9 100%
+    #e8f0fa 12%,
+    #5f6b7c 25%,
+    #090b10 38%,
+    #030406 45%,
+    #ffffff 51%,
+    #9ca9ba 57%,
+    #0b0e14 67%,
+    #181e28 76%,
+    #f0f5fc 87%,
+    #c6d0de 94%,
+    #727e90 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  -webkit-text-stroke: 0.45px rgba(248, 250, 252, 0.72);
-  filter: drop-shadow(0 0 8px rgba(220, 235, 255, 0.16))
-    drop-shadow(0 2px 6px rgba(0, 0, 0, 0.85));
+  -webkit-text-stroke: 0.45px rgba(244, 248, 255, 0.85);
+  filter: drop-shadow(0 0 6px rgba(220, 236, 255, 0.22))
+    drop-shadow(0 2px 6px rgba(0, 0, 0, 0.92));
 }
 
 /* Subtle architectural grid background */

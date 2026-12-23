@@ -948,55 +948,103 @@ export function PricingSection({
                   role="presentation"
                 >
                   <defs>
-                    <linearGradient id="nwsChromeFill" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-                      <stop offset="16%" stopColor="#e3eaf3" stopOpacity="0.99" />
-                      <stop offset="36%" stopColor="#728094" stopOpacity="0.98" />
-                      <stop offset="47%" stopColor="#141820" stopOpacity="0.98" />
-                      <stop offset="52%" stopColor="#07090d" stopOpacity="0.99" />
-                      <stop offset="56%" stopColor="#f8fbff" stopOpacity="1" />
-                      <stop offset="72%" stopColor="#b8c3d2" stopOpacity="0.98" />
-                      <stop offset="88%" stopColor="#3c4553" stopOpacity="0.97" />
-                      <stop offset="100%" stopColor="#edf2f8" stopOpacity="1" />
-                    </linearGradient>
-
-                    <linearGradient id="nwsChromeStroke" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <linearGradient id="nwsChromeFill" x1="0%" y1="0%" x2="22%" y2="100%">
                       <stop offset="0%" stopColor="#ffffff" />
-                      <stop offset="22%" stopColor="#e8eef6" />
-                      <stop offset="48%" stopColor="#4c5666" />
-                      <stop offset="54%" stopColor="#ffffff" />
-                      <stop offset="80%" stopColor="#8d99aa" />
-                      <stop offset="100%" stopColor="#f8fafc" />
+                      <stop offset="10%" stopColor="#e8f0fa" />
+                      <stop offset="22%" stopColor="#5b6676" />
+                      <stop offset="33%" stopColor="#080a0e" />
+                      <stop offset="44%" stopColor="#020305" />
+                      <stop offset="50%" stopColor="#ffffff" />
+                      <stop offset="54%" stopColor="#9aa7b8" />
+                      <stop offset="63%" stopColor="#090b10" />
+                      <stop offset="76%" stopColor="#141922" />
+                      <stop offset="86%" stopColor="#eef4fc" />
+                      <stop offset="94%" stopColor="#c9d3e0" />
+                      <stop offset="100%" stopColor="#697587" />
                     </linearGradient>
 
-                    <linearGradient id="nwsChromeSheen" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <linearGradient id="nwsChromeStroke" x1="0%" y1="0%" x2="12%" y2="100%">
+                      <stop offset="0%" stopColor="#ffffff" />
+                      <stop offset="18%" stopColor="#f1f6fc" />
+                      <stop offset="40%" stopColor="#3e4756" />
+                      <stop offset="50%" stopColor="#ffffff" />
+                      <stop offset="68%" stopColor="#5a6575" />
+                      <stop offset="88%" stopColor="#f4f8ff" />
+                      <stop offset="100%" stopColor="#9aa8ba" />
+                    </linearGradient>
+
+                    <linearGradient id="nwsChromeSheen" x1="0%" y1="0%" x2="100%" y2="18%">
                       <stop offset="0%" stopColor="#ffffff" stopOpacity="0" />
-                      <stop offset="42%" stopColor="#ffffff" stopOpacity="0" />
-                      <stop offset="47%" stopColor="#ffffff" stopOpacity="0.38" />
-                      <stop offset="50%" stopColor="#ffffff" stopOpacity="0.92" />
-                      <stop offset="53%" stopColor="#ffffff" stopOpacity="0.38" />
-                      <stop offset="58%" stopColor="#ffffff" stopOpacity="0" />
+                      <stop offset="44%" stopColor="#ffffff" stopOpacity="0" />
+                      <stop offset="48.5%" stopColor="#dcebff" stopOpacity="0.38" />
+                      <stop offset="50%" stopColor="#ffffff" stopOpacity="0.95" />
+                      <stop offset="51.5%" stopColor="#dcebff" stopOpacity="0.38" />
+                      <stop offset="56%" stopColor="#ffffff" stopOpacity="0" />
                       <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
                       <animateTransform
                         attributeName="gradientTransform"
                         type="translate"
-                        from="-1 0"
-                        to="1 0"
-                        dur="4.2s"
+                        from="-1.1 0"
+                        to="1.1 0"
+                        dur="4.8s"
                         repeatCount="indefinite"
                       />
                     </linearGradient>
 
                     <radialGradient id="nwsFlareGlow" cx="50%" cy="50%" r="50%">
                       <stop offset="0%" stopColor="#ffffff" stopOpacity="1" />
-                      <stop offset="28%" stopColor="#e6f2ff" stopOpacity="0.72" />
-                      <stop offset="65%" stopColor="#b8d4ff" stopOpacity="0.18" />
+                      <stop offset="22%" stopColor="#f0f6ff" stopOpacity="0.88" />
+                      <stop offset="55%" stopColor="#bfd8ff" stopOpacity="0.22" />
                       <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
                     </radialGradient>
+
+                    <filter
+                      id="nwsChromeBevel"
+                      x="-10%"
+                      y="-20%"
+                      width="120%"
+                      height="140%"
+                      colorInterpolationFilters="sRGB"
+                    >
+                      <feGaussianBlur in="SourceAlpha" stdDeviation="1.4" result="blurMap" />
+                      <feSpecularLighting
+                        in="blurMap"
+                        surfaceScale="4.4"
+                        specularConstant="1.6"
+                        specularExponent="28"
+                        lightingColor="#ffffff"
+                        result="specTop"
+                      >
+                        <feDistantLight azimuth="235" elevation="52" />
+                      </feSpecularLighting>
+                      <feComposite in="specTop" in2="SourceAlpha" operator="in" result="specTopClip" />
+                      <feSpecularLighting
+                        in="blurMap"
+                        surfaceScale="3.6"
+                        specularConstant="1.0"
+                        specularExponent="34"
+                        lightingColor="#cfe3ff"
+                        result="specBot"
+                      >
+                        <feDistantLight azimuth="48" elevation="42" />
+                      </feSpecularLighting>
+                      <feComposite in="specBot" in2="SourceAlpha" operator="in" result="specBotClip" />
+                      <feBlend in="SourceGraphic" in2="specTopClip" mode="screen" result="lit1" />
+                      <feBlend in="lit1" in2="specBotClip" mode="screen" result="lit2" />
+                      <feDropShadow
+                        in="lit2"
+                        dx="0"
+                        dy="4"
+                        stdDeviation="3"
+                        floodColor="#000000"
+                        floodOpacity="0.88"
+                      />
+                    </filter>
                   </defs>
 
                   <g
-                    transform="translate(560, 0) scale(1.24, 0.96) translate(-560, 0)"
+                    filter="url(#nwsChromeBevel)"
+                    transform="translate(560, 0) scale(1.26, 0.9) translate(-560, 0)"
                     style={{
                       fontFamily: '"Michroma", "Unbounded", system-ui, sans-serif',
                     }}
@@ -1008,32 +1056,10 @@ export function PricingSection({
                     <text
                       x="560"
                       y="76"
-                      fill="none"
-                      stroke="rgba(0,0,0,0.42)"
-                      strokeWidth="4"
-                      strokeLinejoin="round"
-                    >
-                      YOUR NEXT POST
-                    </text>
-                    <text
-                      x="560"
-                      y="174"
-                      fill="none"
-                      stroke="rgba(0,0,0,0.42)"
-                      strokeWidth="4"
-                      strokeLinejoin="round"
-                    >
-                      STARTS HERE.
-                    </text>
-
-                    <text
-                      x="560"
-                      y="76"
                       fill="url(#nwsChromeFill)"
                       stroke="url(#nwsChromeStroke)"
-                      strokeWidth="2.1"
+                      strokeWidth="1.35"
                       strokeLinejoin="round"
-                      paintOrder="fill stroke"
                     >
                       YOUR NEXT POST
                     </text>
@@ -1042,9 +1068,8 @@ export function PricingSection({
                       y="174"
                       fill="url(#nwsChromeFill)"
                       stroke="url(#nwsChromeStroke)"
-                      strokeWidth="2.1"
+                      strokeWidth="1.35"
                       strokeLinejoin="round"
-                      paintOrder="fill stroke"
                     >
                       STARTS HERE.
                     </text>
@@ -1069,17 +1094,18 @@ export function PricingSection({
 
                   <g transform="translate(106, 30)">
                     <g className="chrome-glint">
-                      <circle cx="0" cy="0" r="24" fill="url(#nwsFlareGlow)" />
+                      <circle cx="0" cy="0" r="16" fill="url(#nwsFlareGlow)" />
                       <path
-                        d="M0,-20 L2.2,-2.2 L20,0 L2.2,2.2 L0,20 L-2.2,2.2 L-20,0 L-2.2,-2.2 Z"
+                        d="M0,-24 L0.9,-1.2 L24,0 L0.9,1.2 L0,24 L-0.9,1.2 L-24,0 L-0.9,-1.2 Z"
                         fill="#ffffff"
                       />
                       <path
-                        d="M0,-11 L1.1,-1.1 L11,0 L1.1,1.1 L0,11 L-1.1,1.1 L-11,0 L-1.1,-1.1 Z"
-                        fill="#ffffff"
+                        d="M0,-11 L0.65,-0.75 L11,0 L0.65,0.75 L0,11 L-0.65,0.75 L-11,0 L-0.65,-0.75 Z"
+                        fill="#e6f2ff"
                         transform="rotate(45)"
-                        opacity="0.82"
+                        opacity="0.88"
                       />
+                      <circle cx="0" cy="0" r="2.2" fill="#ffffff" />
                     </g>
                   </g>
                 </svg>

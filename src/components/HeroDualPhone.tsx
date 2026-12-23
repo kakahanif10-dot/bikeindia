@@ -182,14 +182,16 @@ export function HeroDualPhone({
               <ChromeText
                 text={activeSlide.prefix}
                 withGlint
-                stretchX={1.2}
-                letterSpacing={3.5}
-                fontSize={54}
-                viewBoxWidth={activeSlide.prefix.length > 6 ? 610 : 380}
+                stretchX={1.32}
+                stretchY={0.86}
+                letterSpacing={4.5}
+                wordSpacing={18}
+                fontSize={52}
+                viewBoxWidth={activeSlide.prefix.length > 6 ? 690 : 440}
                 viewBoxHeight={74}
-                glintX={14}
-                glintY={18}
-                glintScale={1.08}
+                glintX={20}
+                glintY={24}
+                glintScale={0.88}
               />
             </span>
             <span className="mt-1 inline-flex min-h-[1.12em] items-center whitespace-nowrap font-display font-extrabold tracking-tight">
