@@ -1,0 +1,175 @@
+import { useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import { CheckCircle2, Film, Upload, X } from 'lucide-react';
+import { validateClipFile } from '../utils/studio';
+
+export interface UploadedClip {
+  url: string;
+  fileName: string;
+  localPreviewUrl?: string;
+}
+
+interface StudioDropzoneProps {
+  clip: UploadedClip | null;
+  scanState: 'idle' | 'scanning' | 'locked';
+  onFileSelected: (file: File) => void;
+  onClear: () => void;
+  errorMessage?: string | null;
+}
+
+export function StudioDropzone({
+  clip,
+  scanState,
+  onFileSelected,
+  onClear,
+  errorMessage,
+}: StudioDropzoneProps) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [localValidationError, setLocalValidationError] = useState<string | null>(null);
+
+  const handleFile = (file: File | undefined) => {
+    if (!file) return;
+    setLocalValidationError(null);
+    const check = validateClipFile(file);
+    if (!check.valid) {
+      setLocalValidationError(check.error);
+      return;
+    }
+    onFileSelected(file);
+  };
+
+  const displaySrc = clip?.localPreviewUrl || clip?.url || null;
+  const shownError = localValidationError || errorMessage;
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between text-xs">
+        <label htmlFor="clip-upload-input" className="font-semibold text-zinc-100">
+          1. Upload your car or Harley clip
+        </label>
+        <span className="font-mono text-[11px] text-zinc-400">
+          MP4 / MOV / WebM · 4–10s · Max 50MB
+        </span>
+      </div>
+
+      <input
+        ref={inputRef}
+        id="clip-upload-input"
+        type="file"
+        accept="video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
+        onChange={(e) => {
+          handleFile(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+        className="sr-only"
+      />
+
+      {!clip ? (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => inputRef.current?.click()}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              inputRef.current?.click();
+            }
+          }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            handleFile(e.dataTransfer.files?.[0]);
+          }}
+          className={`flex min-h-[168px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-5 py-7 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8FF00] ${
+            dragging
+              ? 'border-[#C8FF00] bg-[#C8FF00]/[0.08]'
+              : 'border-[#333338] bg-[#0b0b0d] hover:border-[#C8FF00]/65'
+          }`}
+        >
+          <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#2a2a2e] bg-[#141417] text-[#C8FF00]">
+            <Upload className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <p className="mt-3 text-sm font-semibold text-zinc-100">
+            Drop raw car, cabriolet, or Harley-Davidson clip
+          </p>
+          <p className="mt-1 text-xs text-zinc-400">
+            Click to browse or drag .mp4 / .mov / .webm (4–10s, max 50MB)
+          </p>
+        </div>
+      ) : (
+        <div className="relative overflow-hidden rounded-xl border border-[#2c2c30] bg-black">
+          <div className="relative aspect-video w-full overflow-hidden bg-black">
+            {displaySrc && (
+              <video
+                src={displaySrc}
+                autoPlay
+                loop
+                muted
+                playsInline
+                className="h-full w-full object-contain bg-black"
+              />
+            )}
+
+            {/* Geometry Lock Laser Scan Overlay */}
+            {scanState === 'scanning' && (
+              <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#C8FF00]/[0.05]">
+                <div className="scan-beam-vertical h-16 w-full bg-gradient-to-b from-transparent via-[#C8FF00]/45 to-transparent border-b border-[#C8FF00]" />
+                <div className="absolute inset-x-0 bottom-3 flex justify-center">
+                  <span className="rounded-full border border-[#C8FF00]/70 bg-black/85 px-3 py-1 font-mono text-[11px] font-medium text-[#C8FF00] backdrop-blur-sm">
+                    Locking vehicle geometry, wheels &amp; chrome...
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {scanState === 'locked' && (
+              <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#C8FF00]/60 bg-black/85 px-2.5 py-1 font-mono text-[11px] font-medium text-[#C8FF00] backdrop-blur-sm"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Clip locked &amp; ready</span>
+              </motion.div>
+            )}
+
+            <button
+              type="button"
+              onClick={onClear}
+              aria-label="Remove uploaded clip"
+              className="absolute right-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-black/80 text-zinc-200 hover:border-rose-400 hover:text-rose-300 transition-colors cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 border-t border-[#222224] bg-[#0d0d10] px-3.5 py-2 text-xs">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-zinc-200">
+              <Film className="h-3.5 w-3.5 shrink-0 text-[#C8FF00]" aria-hidden="true" />
+              <span className="truncate font-mono">{clip.fileName}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              className="shrink-0 font-medium text-[#C8FF00] hover:underline cursor-pointer"
+            >
+              Swap clip
+            </button>
+          </div>
+        </div>
+      )}
+
+      {shownError && (
+        <p role="alert" className="text-xs font-medium text-rose-400">
+          {shownError}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,6 @@
+{
+  "name": "NextWallStreet.com",
+  "description": "Turn any driveway car photo into a seamless 4K cinematic automotive video. Zero AI distortion, 100% original paint and wheels locked.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
