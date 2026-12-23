@@ -198,14 +198,16 @@ export function HeroDualPhone({
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3.5">
-            <button
-              type="button"
-              onClick={onUploadClick}
-              className="inline-flex items-center justify-center gap-2 rounded-md bg-[#C8FF00] px-6 py-3.5 text-sm font-extrabold uppercase tracking-wide text-[#050505] shadow-[0_0_28px_rgba(200,255,0,0.28)] hover:bg-[#d8ff40] transition-colors whitespace-nowrap cursor-pointer"
-            >
-              <span>{activeSlide.ctaLabel}</span>
-              <ArrowRight className="h-4 w-4 stroke-[2.6]" aria-hidden="true" />
-            </button>
+            <div className="rotating-beam-btn-ring inline-flex rounded-[8px] p-[2px] shadow-[0_0_32px_rgba(200,255,0,0.36),0_10px_30px_rgba(200,255,0,0.22)]">
+              <button
+                type="button"
+                onClick={onUploadClick}
+                className="inline-flex items-center justify-center gap-2 rounded-[6px] bg-[#C8FF00] px-6 py-3.5 text-sm font-extrabold uppercase tracking-wide text-[#050505] shadow-[inset_0_1px_0_rgba(255,255,255,0.72)] hover:bg-[#d8ff40] transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <span>{activeSlide.ctaLabel}</span>
+                <ArrowRight className="h-4 w-4 stroke-[2.6]" aria-hidden="true" />
+              </button>
+            </div>
 
             <button
               type="button"
