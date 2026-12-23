@@ -9,6 +9,7 @@ import {
   SHOWCASE_ITEMS,
   STRICT_NEGATIVE_PROMPT,
   STREET_WEATHER_HARLEY_PRESETS,
+  TOOL_CARDS,
   UNIVERSE_CAROUSEL_PRESETS,
   buildFinalPrompt,
 } from '../data/presets';
@@ -74,6 +75,25 @@ test('Sunset Beach and Snow Blizzard before/after video loops lead HERO_DEMO_PAI
   assert.equal(SHOWCASE_ITEMS[0].afterVideoUrl, DEMO_VIDEOS.sunsetAfter);
   assert.equal(SHOWCASE_ITEMS[1].beforeVideoUrl, DEMO_VIDEOS.snowBefore);
   assert.equal(SHOWCASE_ITEMS[1].afterVideoUrl, DEMO_VIDEOS.snowAfter);
+});
+
+test('TOOL_CARDS contains all 6 RideFX workflow cards with exact fast-start video loops', () => {
+  assert.equal(TOOL_CARDS.length, 6);
+  assert.deepEqual(
+    TOOL_CARDS.map((t) => t.videoUrl),
+    [
+      DEMO_VIDEOS.sunsetAfter,
+      DEMO_VIDEOS.policeChase,
+      DEMO_VIDEOS.bikeAfter,
+      DEMO_VIDEOS.snowAfter,
+      DEMO_VIDEOS.lightingSunset,
+      DEMO_VIDEOS.characterAfter,
+    ]
+  );
+  assert.deepEqual(
+    TOOL_CARDS.map((t) => Boolean(t.badge)),
+    [false, true, false, true, true, false]
+  );
 });
 
 test('MASTER_REALISM_PREFIX and STRICT_NEGATIVE_PROMPT lock both cars and moving motorcycles', () => {

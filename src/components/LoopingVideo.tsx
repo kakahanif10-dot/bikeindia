@@ -21,6 +21,18 @@ export function resolvePosterUrl(videoUrl: string, explicitPoster?: string): str
   if (videoUrl.includes('harley') || videoUrl.includes('004625.520')) {
     return '/demos/posters/harley.jpg';
   }
+  if (videoUrl.includes('police-chase')) {
+    return '/demos/posters/police-chase.jpg';
+  }
+  if (videoUrl.includes('bike-after')) {
+    return '/demos/posters/bike-after.jpg';
+  }
+  if (videoUrl.includes('lighting-sunset') || videoUrl.includes('light-golden-sunset')) {
+    return '/demos/posters/lighting-sunset.jpg';
+  }
+  if (videoUrl.includes('character-after')) {
+    return '/demos/posters/character-after.jpg';
+  }
   return undefined;
 }
 

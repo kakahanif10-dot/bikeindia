@@ -8,7 +8,13 @@ export type ToolCategoryId =
   | 'UNIVERSE SWAP'
   | 'CAR & HARLEY CHASE'
   | 'WEATHER & LIGHT'
-  | 'DEALERSHIP COMMERCIAL';
+  | 'DEALERSHIP COMMERCIAL'
+  | 'BACKGROUND SWAP'
+  | 'CAR CHASE'
+  | 'BIKE SWAP'
+  | 'WEATHER'
+  | 'LIGHTING'
+  | 'CHARACTER SWAP';
 
 export type VehicleType = 'car' | 'motorcycle';
 
@@ -34,9 +40,9 @@ export interface MotionPreset {
   badge?: string;
   tagline: string;
   scenePrompt: string;
-  /** Primary looping demo clip path inside public/demos/presets/<id>.mp4 */
+  /** Primary looping demo clip path inside public/demos/fast/ */
   videoUrl: string;
-  /** Guaranteed live video fallback using attached real BMW cabriolet or Harley-Davidson footage */
+  /** Guaranteed live video fallback */
   fallbackVideoUrl: string;
   /** Subtle mood filter applied strictly when showing fallback footage so cards remain distinct */
   fallbackFilterClass?: string;
@@ -49,7 +55,7 @@ export interface ToolCardItem {
   id: ToolCategoryId;
   title: string;
   subtitle: string;
-  badge: string;
+  badge?: string;
   defaultPresetId: string;
   defaultVehicle: VehicleType;
   videoUrl: string;
