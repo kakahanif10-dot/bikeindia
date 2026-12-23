@@ -91,13 +91,14 @@ export function ChromeText({
   } as const;
 
   return (
-    <span className={`inline-flex items-center align-middle ${className}`}>
+    <span className={`inline-flex max-w-full items-center align-middle ${className}`}>
       <span className="sr-only">{text}</span>
       <svg
         viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
+        preserveAspectRatio={align === 'center' ? 'xMidYMid meet' : 'xMinYMid meet'}
         aria-hidden="true"
         role="presentation"
-        className="block h-[1em] w-auto overflow-visible"
+        className="block h-[1em] w-auto max-w-full overflow-visible"
       >
         <defs>
           {/* Outer sculpted mirror-chrome lip: pure white top/bottom rails with crisp dark horizon cuts */}

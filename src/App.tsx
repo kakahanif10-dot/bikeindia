@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { ArrowRight, Bike, Car, Download, Film, ImagePlus, Loader2, Lock, X } from 'lucide-react';
 import { AdminStudio } from './components/AdminStudio';
+import { ChromeText } from './components/ChromeText';
 import { HeroDualPhone } from './components/HeroDualPhone';
 import { KineticBackground } from './components/KineticBackground';
 import { LoopingVideo } from './components/LoopingVideo';
@@ -677,11 +678,19 @@ export default function App() {
         <footer className="relative z-10 border-t border-[#1c1c1f] bg-[#050505]">
           <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-10 px-4 py-14 text-xs sm:px-6 md:grid-cols-[1.6fr_1fr_1fr] lg:px-8">
             <div>
-              <span
-                style={{ fontFamily: '"Michroma", var(--font-display)' }}
-                className="text-base font-normal uppercase tracking-[0.12em] text-chrome"
-              >
-                NEXTWALLSTREET
+              <span className="inline-flex text-[15px] leading-none sm:text-[17px]">
+                <ChromeText
+                  text="NEXTWALLSTREET"
+                  chromeWeight="nav"
+                  withGlint={false}
+                  stretchX={1.24}
+                  stretchY={0.85}
+                  letterSpacing={2.8}
+                  wordSpacing={0}
+                  fontSize={50}
+                  viewBoxWidth={1020}
+                  viewBoxHeight={76}
+                />
               </span>
               <p className="mt-3 max-w-xs text-[12px] leading-relaxed text-zinc-500">
                 AI video tools built for vehicle and bike creators.
@@ -893,10 +902,20 @@ export default function App() {
                   <div>
                     <h2
                       id="ridefx-editor-title"
-                      style={{ fontFamily: '"Michroma", var(--font-display)' }}
-                      className="text-base font-normal uppercase tracking-[0.06em] text-chrome sm:text-lg"
+                      className="text-[17px] leading-none sm:text-[20px]"
                     >
-                      UPLOAD YOUR CLIP
+                      <ChromeText
+                        text="UPLOAD YOUR CLIP"
+                        chromeWeight="hero"
+                        withGlint={false}
+                        stretchX={1.28}
+                        stretchY={0.88}
+                        letterSpacing={4}
+                        wordSpacing={16}
+                        fontSize={52}
+                        viewBoxWidth={1080}
+                        viewBoxHeight={78}
+                      />
                     </h2>
                     <p className="mt-1 text-xs text-zinc-400">
                       {selectedOptionLabel}

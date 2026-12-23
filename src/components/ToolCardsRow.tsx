@@ -1,6 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import { TOOL_CARDS } from '../data/presets';
 import type { ToolCardItem } from '../types';
+import { ChromeText } from './ChromeText';
 import { LoopingVideo } from './LoopingVideo';
 
 interface ToolCardsRowProps {
@@ -11,11 +12,22 @@ export function ToolCardsRow({ onOpenTool }: ToolCardsRowProps) {
   return (
     <section id="tools" className="mx-auto max-w-[1400px] px-4 py-12 sm:px-6 sm:py-14 lg:px-8 lg:py-20">
       <div>
-        <h2
-          style={{ fontFamily: '"Michroma", var(--font-display)' }}
-          className="text-xl font-normal uppercase tracking-[0.06em] text-chrome sm:text-[26px]"
-        >
-          TOOLS
+        <h2 className="text-[22px] leading-none sm:text-[28px]">
+          <ChromeText
+            text="TOOLS"
+            chromeWeight="hero"
+            withGlint
+            stretchX={1.32}
+            stretchY={0.88}
+            letterSpacing={4.6}
+            wordSpacing={14}
+            fontSize={52}
+            viewBoxWidth={390}
+            viewBoxHeight={78}
+            glintX={20}
+            glintY={24}
+            glintScale={0.78}
+          />
         </h2>
         <p className="mt-2 text-sm text-zinc-400">
           Every one starts with a clip from your phone.

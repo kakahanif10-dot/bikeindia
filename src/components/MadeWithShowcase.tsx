@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, Camera } from 'lucide-react';
 import type { ShowcaseItem, ToolCategoryId, VehicleType } from '../types';
+import { ChromeText } from './ChromeText';
 import { LoopingVideo } from './LoopingVideo';
 
 interface LookVariant {
@@ -314,11 +315,22 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
     >
       <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
         <div className="mb-8">
-          <h2
-            style={{ fontFamily: '"Michroma", var(--font-display)' }}
-            className="text-xl font-normal uppercase tracking-[0.06em] text-chrome sm:text-[26px]"
-          >
-            Made with NextWallStreet
+          <h2 className="text-[18px] leading-none sm:text-[26px]">
+            <ChromeText
+              text="MADE WITH NEXTWALLSTREET"
+              chromeWeight="hero"
+              withGlint
+              stretchX={1.24}
+              stretchY={0.88}
+              letterSpacing={3.6}
+              wordSpacing={16}
+              fontSize={52}
+              viewBoxWidth={1540}
+              viewBoxHeight={78}
+              glintX={20}
+              glintY={24}
+              glintScale={0.76}
+            />
           </h2>
           <p className="mt-2 text-sm text-zinc-400">
             Pick one to see the clip, what went in, and make your own.

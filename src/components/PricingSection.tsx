@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, Check, Download, Minus, Plus } from 'lucide-react';
 import { PRICING_PLANS } from '../data/presets';
 import type { PlanId } from '../types';
+import { ChromeText } from './ChromeText';
 import { LoopingVideo } from './LoopingVideo';
 import desertTwilightCta from '../assets/images/desert_twilight_cta_1798001323389.jpg';
 
@@ -176,11 +177,22 @@ export function PricingSection({
         className="mx-auto max-w-[1400px] px-4 py-12 sm:px-6 sm:py-16 lg:px-8 lg:py-24"
       >
         <div className="max-w-2xl">
-          <h2
-            style={{ fontFamily: '"Michroma", var(--font-display)' }}
-            className="text-xl font-normal uppercase tracking-[0.06em] text-chrome sm:text-[26px]"
-          >
-            HOW IT WORKS
+          <h2 className="text-[20px] leading-none sm:text-[28px]">
+            <ChromeText
+              text="HOW IT WORKS"
+              chromeWeight="hero"
+              withGlint
+              stretchX={1.28}
+              stretchY={0.88}
+              letterSpacing={4.2}
+              wordSpacing={18}
+              fontSize={52}
+              viewBoxWidth={840}
+              viewBoxHeight={78}
+              glintX={20}
+              glintY={24}
+              glintScale={0.78}
+            />
           </h2>
           <p className="mt-2 text-sm text-zinc-400">
             Three steps. Your first video in minutes.
@@ -510,13 +522,33 @@ export function PricingSection({
               <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
               <span>Pricing</span>
             </p>
-            <h1
-              style={{ fontFamily: '"Michroma", var(--font-display)' }}
-              className="mt-3 text-2xl font-normal uppercase leading-tight tracking-[0.05em] text-chrome sm:text-4xl"
-            >
-              PICK
-              <br />
-              YOUR PLAN.
+            <h1 className="mt-3 flex flex-col items-center gap-1.5 text-[28px] leading-none sm:text-[40px]">
+              <ChromeText
+                text="PICK"
+                chromeWeight="hero"
+                withGlint={false}
+                align="center"
+                stretchX={1.32}
+                stretchY={0.88}
+                letterSpacing={4.6}
+                wordSpacing={14}
+                fontSize={52}
+                viewBoxWidth={320}
+                viewBoxHeight={78}
+              />
+              <ChromeText
+                text="YOUR PLAN."
+                chromeWeight="hero"
+                withGlint={false}
+                align="center"
+                stretchX={1.3}
+                stretchY={0.88}
+                letterSpacing={4.4}
+                wordSpacing={18}
+                fontSize={52}
+                viewBoxWidth={720}
+                viewBoxHeight={78}
+              />
             </h1>
             <p className="mx-auto mt-4 max-w-md text-[13px] leading-relaxed text-zinc-400 sm:text-sm">
               Every plan includes every tool: Background Swap, Bike Swap, Character Swap, Lighting &amp; Weather, Car Chase and the Image Generator. Longer videos use more credits, and failed renders are refunded automatically.
@@ -524,11 +556,20 @@ export function PricingSection({
           </div>
         ) : (
           <div className="mx-auto max-w-2xl text-center">
-            <h2
-              style={{ fontFamily: '"Michroma", var(--font-display)' }}
-              className="text-xl font-normal uppercase tracking-[0.06em] text-chrome sm:text-[28px]"
-            >
-              PRICING
+            <h2 className="flex justify-center text-[22px] leading-none sm:text-[30px]">
+              <ChromeText
+                text="PRICING"
+                chromeWeight="hero"
+                withGlint={false}
+                align="center"
+                stretchX={1.32}
+                stretchY={0.88}
+                letterSpacing={4.6}
+                wordSpacing={14}
+                fontSize={52}
+                viewBoxWidth={520}
+                viewBoxHeight={78}
+              />
             </h2>
             <p className="mt-2.5 text-sm text-zinc-400">
               Plans from $12/month. Cancel any time.
@@ -794,11 +835,20 @@ export function PricingSection({
         {/* NEED MORE CREDITS? */}
         <div className="mt-20">
           <div className="text-center">
-            <h2
-              style={{ fontFamily: '"Michroma", var(--font-display)' }}
-              className="text-lg font-normal uppercase tracking-[0.06em] text-chrome sm:text-[24px]"
-            >
-              NEED MORE CREDITS?
+            <h2 className="flex justify-center text-[18px] leading-none sm:text-[26px]">
+              <ChromeText
+                text="NEED MORE CREDITS?"
+                chromeWeight="hero"
+                withGlint={false}
+                align="center"
+                stretchX={1.26}
+                stretchY={0.88}
+                letterSpacing={4}
+                wordSpacing={16}
+                fontSize={52}
+                viewBoxWidth={1220}
+                viewBoxHeight={78}
+              />
             </h2>
             <p className="mt-2 text-xs text-zinc-400 sm:text-sm">
               Members can top up any time. Top-up credits last 90 days.
@@ -869,11 +919,20 @@ export function PricingSection({
         {/* FAQ */}
         {!standalonePricing && (
         <div id="faq" className="mt-20">
-          <h2
-            style={{ fontFamily: '"Michroma", var(--font-display)' }}
-            className="text-center text-lg font-normal uppercase tracking-[0.06em] text-chrome sm:text-[24px]"
-          >
-            FAQ
+          <h2 className="flex justify-center text-[20px] leading-none sm:text-[26px]">
+            <ChromeText
+              text="FAQ"
+              chromeWeight="hero"
+              withGlint={false}
+              align="center"
+              stretchX={1.32}
+              stretchY={0.88}
+              letterSpacing={4.6}
+              wordSpacing={14}
+              fontSize={52}
+              viewBoxWidth={260}
+              viewBoxHeight={78}
+            />
           </h2>
           <div className="mx-auto mt-8 max-w-[820px] divide-y divide-[#1e1e22] border-y border-[#1e1e22]">
             {RIDEFX_FAQS.map((item, idx) => {

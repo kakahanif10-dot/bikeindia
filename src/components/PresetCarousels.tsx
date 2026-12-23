@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { OverlookLookId } from '../data/ridefxRecipes';
 import type { VehicleType } from '../types';
+import { ChromeText } from './ChromeText';
 
 export interface CarouselRecipeSelection {
   recipeId: string;
@@ -137,11 +138,22 @@ function PlacesToRideRow({
     <div id="places-to-ride" className="space-y-6">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h2
-            style={{ fontFamily: '"Michroma", var(--font-display)' }}
-            className="text-xl font-normal uppercase tracking-[0.06em] text-chrome sm:text-[26px]"
-          >
-            Places to ride
+          <h2 className="text-[20px] leading-none sm:text-[28px]">
+            <ChromeText
+              text="PLACES TO RIDE"
+              chromeWeight="hero"
+              withGlint
+              stretchX={1.28}
+              stretchY={0.88}
+              letterSpacing={4.2}
+              wordSpacing={18}
+              fontSize={52}
+              viewBoxWidth={960}
+              viewBoxHeight={78}
+              glintX={20}
+              glintY={24}
+              glintScale={0.78}
+            />
           </h2>
           <p className="mt-2 text-sm text-zinc-400">
             Tap one and Background Swap opens with it picked.
@@ -404,11 +416,22 @@ function LightAndWeatherRow({
     <div id="light-and-weather" className="space-y-6">
       <div className="flex items-end justify-between gap-4">
         <div>
-          <h2
-            style={{ fontFamily: '"Michroma", var(--font-display)' }}
-            className="text-xl font-normal uppercase tracking-[0.06em] text-chrome sm:text-[26px]"
-          >
-            Light and weather
+          <h2 className="text-[19px] leading-none sm:text-[28px]">
+            <ChromeText
+              text="LIGHT AND WEATHER"
+              chromeWeight="hero"
+              withGlint
+              stretchX={1.28}
+              stretchY={0.88}
+              letterSpacing={4.2}
+              wordSpacing={18}
+              fontSize={52}
+              viewBoxWidth={1160}
+              viewBoxHeight={78}
+              glintX={20}
+              glintY={24}
+              glintScale={0.78}
+            />
           </h2>
           <p className="mt-2 text-sm text-zinc-400">
             One real clip, every look. Mix one of each: sunset while it snows, night in the rain.
