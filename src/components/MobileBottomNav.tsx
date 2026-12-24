@@ -1,7 +1,10 @@
 import { Home, LayoutGrid, Tag, User } from 'lucide-react';
+import type { LocalUserProfile } from './AuthModal';
+import { PoolAvatar } from './PoolAvatar';
 
 interface MobileBottomNavProps {
   activePath: string;
+  account: LocalUserProfile | null;
   onNavigate: (path: string) => void;
   onOpenLogin: () => void;
 }
@@ -13,6 +16,7 @@ interface MobileBottomNavProps {
  */
 export function MobileBottomNav({
   activePath,
+  account,
   onNavigate,
   onOpenLogin,
 }: MobileBottomNavProps) {
@@ -68,10 +72,21 @@ export function MobileBottomNav({
         <button
           type="button"
           onClick={onOpenLogin}
-          className={`${tabBase} text-zinc-400 hover:text-zinc-200`}
+          className={`${tabBase} ${
+            account ? 'text-white' : 'text-zinc-400 hover:text-zinc-200'
+          }`}
         >
-          <User className="h-[19px] w-[19px] stroke-[1.9]" aria-hidden="true" />
-          <span>Log in</span>
+          {account ? (
+            <>
+              <PoolAvatar avatarId={account.avatarId} className="h-[22px] w-[22px]" />
+              <span className="max-w-[70px] truncate">{account.name.split(' ')[0]}</span>
+            </>
+          ) : (
+            <>
+              <User className="h-[19px] w-[19px] stroke-[1.9]" aria-hidden="true" />
+              <span>Log in</span>
+            </>
+          )}
         </button>
       </div>
     </nav>

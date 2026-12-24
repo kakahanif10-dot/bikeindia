@@ -1,21 +1,29 @@
 import { ChevronDown, Zap } from 'lucide-react';
+import type { LocalUserProfile } from './AuthModal';
 import { ChromeText } from './ChromeText';
+import { PoolAvatar } from './PoolAvatar';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface TopNavProps {
   credits: number;
   activePath: string;
+  account: LocalUserProfile | null;
   onNavigate: (path: string) => void;
   onOpenLogin: () => void;
   onOpenSignUp: () => void;
+  onOpenProfile: () => void;
+  onOpenCredits: () => void;
 }
 
 export function TopNav({
   credits,
   activePath,
+  account,
   onNavigate,
   onOpenLogin,
   onOpenSignUp,
+  onOpenProfile,
+  onOpenCredits,
 }: TopNavProps) {
   const scrollToSection = (sectionId: string) => {
     if (activePath !== '/') {
@@ -130,7 +138,7 @@ export function TopNav({
 
           <button
             type="button"
-            onClick={onOpenSignUp}
+            onClick={onOpenCredits}
             title="Active credit balance"
             aria-label={`${credits} ${credits === 1 ? 'Credit' : 'Credits'}`}
             className="inline-flex items-center gap-1 rounded-full border border-[#222224] bg-[#111113] px-2 py-1.5 font-mono text-[10px] font-medium text-zinc-200 hover:border-[#C8FF00]/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums sm:gap-1.5 sm:px-3 sm:text-[11px]"
@@ -142,21 +150,38 @@ export function TopNav({
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={onOpenLogin}
-            className="hidden sm:inline-flex items-center justify-center rounded-md border border-[#2a2a2e] bg-transparent px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-200 hover:border-white/50 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Log In
-          </button>
+          {account ? (
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              title={`Profile: ${account.name}`}
+              aria-label={`Open profile for ${account.name}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#2a2a30] bg-[#111113] py-0.5 pl-0.5 pr-2 text-[11px] font-semibold text-white hover:border-[#C8FF00]/65 transition-colors whitespace-nowrap shrink-0 cursor-pointer sm:gap-2 sm:py-1 sm:pl-1 sm:pr-3"
+            >
+              <PoolAvatar avatarId={account.avatarId} className="h-6 w-6 sm:h-7 sm:w-7" />
+              <span className="max-w-[68px] truncate sm:max-w-[110px]">
+                {account.name.split(' ')[0]}
+              </span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={onOpenLogin}
+                className="hidden sm:inline-flex items-center justify-center rounded-md border border-[#2a2a2e] bg-transparent px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-200 hover:border-white/50 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Log In
+              </button>
 
-          <button
-            type="button"
-            onClick={onOpenSignUp}
-            className="btn-lime-glow inline-flex items-center justify-center rounded-[8px] px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.06em] text-[#050505] transition-all whitespace-nowrap shrink-0 cursor-pointer sm:px-4 sm:py-2 sm:text-[11px]"
-          >
-            Sign Up
-          </button>
+              <button
+                type="button"
+                onClick={onOpenSignUp}
+                className="btn-lime-glow inline-flex items-center justify-center rounded-[8px] px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.06em] text-[#050505] transition-all whitespace-nowrap shrink-0 cursor-pointer sm:px-4 sm:py-2 sm:text-[11px]"
+              >
+                Sign Up
+              </button>
+            </>
+          )}
         </div>
       </div>
     </header>

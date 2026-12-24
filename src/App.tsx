@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { ArrowRight, Bike, Car, Download, Film, ImagePlus, Loader2, Lock, X } from 'lucide-react';
 import { AdminStudio } from './components/AdminStudio';
+import { AuthModal, readLocalAccount, type LocalUserProfile } from './components/AuthModal';
 import { ChromeText } from './components/ChromeText';
 import { HeroDualPhone } from './components/HeroDualPhone';
 import { KineticBackground } from './components/KineticBackground';
@@ -71,6 +72,9 @@ export default function App() {
   const [path, setPath] = useState<string>(readRoutePath);
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [localAccount, setLocalAccount] = useState<LocalUserProfile | null>(() => readLocalAccount());
   const [editorOpen, setEditorOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('enthusiast');
 
@@ -654,9 +658,21 @@ export default function App() {
         <TopNav
           credits={session?.credits ?? 0}
           activePath={path}
+          account={localAccount}
           onNavigate={navigate}
-          onOpenLogin={() => handleOpenPlan('enthusiast')}
-          onOpenSignUp={() => handleOpenPlan('enthusiast')}
+          onOpenLogin={() => {
+            setAuthMode('login');
+            setAuthOpen(true);
+          }}
+          onOpenSignUp={() => {
+            setAuthMode('signup');
+            setAuthOpen(true);
+          }}
+          onOpenProfile={() => {
+            setAuthMode('login');
+            setAuthOpen(true);
+          }}
+          onOpenCredits={() => handleOpenPlan('enthusiast')}
         />
 
         {isAdminRoute ? (
@@ -917,8 +933,12 @@ export default function App() {
 
         <MobileBottomNav
           activePath={path}
+          account={localAccount}
           onNavigate={navigate}
-          onOpenLogin={() => handleOpenPlan('enthusiast')}
+          onOpenLogin={() => {
+            setAuthMode('login');
+            setAuthOpen(true);
+          }}
         />
 
         <OfflineIndicator />
@@ -1463,6 +1483,17 @@ export default function App() {
             </div>
           )}
         </AnimatePresence>
+
+        <AuthModal
+          isOpen={authOpen}
+          initialMode={authMode}
+          account={localAccount}
+          credits={session?.credits ?? 0}
+          onClose={() => setAuthOpen(false)}
+          onSaveAccount={(profile) => setLocalAccount(profile)}
+          onLogout={() => setLocalAccount(null)}
+          onOpenCredits={() => handleOpenPlan('enthusiast')}
+        />
 
         <WhopCheckoutModal
           isOpen={checkoutOpen}
