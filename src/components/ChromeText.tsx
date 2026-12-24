@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 interface ChromeTextProps {
   text: string;
@@ -27,6 +27,10 @@ interface ChromeTextProps {
   glintScale?: number;
   /** Stroke profile: bold tubular chrome for hero vs trimmer crisp rails for compact nav wordmark */
   chromeWeight?: 'hero' | 'nav';
+  /** Measure actual rendered glyph bounds after font load to prevent right-edge clipping or excess slack */
+  autoFitWidth?: boolean;
+  /** Stretch SVG cleanly to 100% container width on mobile while preserving height ratio on sm+ */
+  fullWidthMobile?: boolean;
 }
 
 /**
@@ -54,9 +58,62 @@ export function ChromeText({
   glintY = 18,
   glintScale = 0.85,
   chromeWeight = 'hero',
+  autoFitWidth = false,
+  fullWidthMobile = false,
 }: ChromeTextProps) {
   const rawId = useId();
   const safeId = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
+  const boundsGroupRef = useRef<SVGGElement | null>(null);
+  const [measuredWidth, setMeasuredWidth] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!autoFitWidth || align === 'center') {
+      setMeasuredWidth(null);
+      return;
+    }
+
+    let cancelled = false;
+    const measure = () => {
+      if (cancelled || !boundsGroupRef.current) return;
+      try {
+        const bbox = boundsGroupRef.current.getBBox();
+        if (bbox.width > 0 && Number.isFinite(bbox.width)) {
+          const padRight = chromeWeight === 'nav' ? 12 : 18;
+          setMeasuredWidth(Math.ceil(bbox.x + bbox.width + padRight));
+        }
+      } catch {
+        // Ignore SVG measurement errors on hidden nodes
+      }
+    };
+
+    measure();
+    const rafId = window.requestAnimationFrame(measure);
+    if (typeof document !== 'undefined' && 'fonts' in document) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) {
+          window.requestAnimationFrame(measure);
+        }
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [
+    autoFitWidth,
+    align,
+    text,
+    stretchX,
+    stretchY,
+    letterSpacing,
+    wordSpacing,
+    fontSize,
+    chromeWeight,
+  ]);
+
+  const effectiveViewBoxWidth =
+    autoFitWidth && align !== 'center' && measuredWidth ? measuredWidth : viewBoxWidth;
 
   const outerRimId = `corim-${safeId}`;
   const coreFillId = `ccore-${safeId}`;
@@ -65,7 +122,7 @@ export function ChromeText({
   const flareId = `cflare-${safeId}`;
   const filterId = `cflt-${safeId}`;
 
-  const anchorX = align === 'center' ? viewBoxWidth / 2 : 14;
+  const anchorX = align === 'center' ? effectiveViewBoxWidth / 2 : 14;
   const textAnchor = align === 'center' ? 'middle' : 'start';
   const baselineY = Math.round(viewBoxHeight * 0.77);
 
@@ -91,14 +148,20 @@ export function ChromeText({
   } as const;
 
   return (
-    <span className={`inline-flex max-w-full items-center align-middle ${className}`}>
+    <span
+      className={`${
+        fullWidthMobile ? 'flex w-full sm:inline-flex sm:w-auto' : 'inline-flex'
+      } max-w-full items-center align-middle ${className}`}
+    >
       <span className="sr-only">{text}</span>
       <svg
-        viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
+        viewBox={`0 0 ${effectiveViewBoxWidth} ${viewBoxHeight}`}
         preserveAspectRatio={align === 'center' ? 'xMidYMid meet' : 'xMinYMid meet'}
         aria-hidden="true"
         role="presentation"
-        className="block h-[1em] w-auto max-w-full overflow-visible"
+        className={`block ${
+          fullWidthMobile ? 'h-auto w-full sm:h-[1em] sm:w-auto' : 'h-[1em] w-auto'
+        } max-w-full overflow-visible`}
       >
         <defs>
           {/* Outer sculpted mirror-chrome lip: pure white top/bottom rails with crisp dark horizon cuts */}
@@ -223,7 +286,7 @@ export function ChromeText({
         </defs>
 
         {/* Bold 3D Hollow Tubular Liquid-Chrome Stack */}
-        <g filter={`url(#${filterId})`}>
+        <g ref={boundsGroupRef} filter={`url(#${filterId})`}>
           {/* 1. Outer bold pure-white/mirror-silver sculpted bevel lip */}
           <text
             {...textProps}
