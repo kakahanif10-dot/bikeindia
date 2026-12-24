@@ -724,7 +724,17 @@ export default function App() {
                   viewBoxHeight={76}
                 />
               </span>
-              <p className="mt-3 max-w-xs text-[12px] leading-relaxed text-zinc-500">
+              <p className="mt-2.5 inline-flex flex-wrap items-center gap-1.5 font-['Montserrat',var(--font-sans)] text-[10px] font-medium uppercase tracking-[0.15em]">
+                <span className="bg-gradient-to-r from-[#f5f5f7] via-[#c7c9ce] to-[#f0f0f2] bg-clip-text text-transparent">
+                  Made in India
+                </span>
+                <span aria-hidden="true" className="text-[#d6b86f]">•</span>
+                <span className="bg-gradient-to-r from-[#d8dae0] via-[#a9adb6] to-[#e4e6eb] bg-clip-text text-transparent">
+                  The World&apos;s #1 Culture App
+                </span>
+                <span className="leading-none">🥇</span>
+              </p>
+              <p className="mt-2 max-w-xs text-[12px] leading-relaxed text-zinc-500">
                 AI video tools built for vehicle and bike creators.
               </p>
             </div>

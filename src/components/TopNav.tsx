@@ -30,7 +30,7 @@ export function TopNav({
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#1c1c1f] bg-[#050505]/92 backdrop-blur-xl">
-      <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between gap-2 px-3 sm:h-16 sm:gap-6 sm:px-6 lg:px-8">
+      <div className="mx-auto flex min-h-14 max-w-[1400px] items-center justify-between gap-2 px-3 py-1.5 sm:min-h-[68px] sm:gap-6 sm:px-6 lg:px-8">
         {/* Left: Brand Wordmark + Nav Links */}
         <div className="flex items-center gap-8 min-w-0">
           <a
@@ -39,23 +39,35 @@ export function TopNav({
               e.preventDefault();
               onNavigate('/');
             }}
-            className="inline-flex min-w-0 items-center whitespace-nowrap text-[13px] min-[400px]:text-[15px] sm:shrink-0 sm:text-[23px] lg:text-[26px]"
+            className="inline-flex min-w-0 flex-col items-start justify-center whitespace-nowrap sm:shrink-0"
           >
-            <ChromeText
-              text="NEXTWALLSTREET"
-              chromeWeight="nav"
-              withGlint
-              stretchX={1.24}
-              stretchY={0.85}
-              letterSpacing={2.8}
-              wordSpacing={0}
-              fontSize={50}
-              viewBoxWidth={1020}
-              viewBoxHeight={76}
-              glintX={18}
-              glintY={24}
-              glintScale={0.86}
-            />
+            <span className="inline-flex max-w-full items-center text-[13px] min-[400px]:text-[15px] sm:text-[22px] lg:text-[25px]">
+              <ChromeText
+                text="NEXTWALLSTREET"
+                chromeWeight="nav"
+                withGlint
+                stretchX={1.24}
+                stretchY={0.85}
+                letterSpacing={2.8}
+                wordSpacing={0}
+                fontSize={50}
+                viewBoxWidth={1020}
+                viewBoxHeight={76}
+                glintX={18}
+                glintY={24}
+                glintScale={0.86}
+              />
+            </span>
+            <span className="mt-0.5 inline-flex max-w-full items-center gap-1 truncate font-['Montserrat',var(--font-sans)] text-[6px] font-medium uppercase tracking-[0.06em] min-[400px]:text-[7px] sm:gap-1.5 sm:text-[8.5px] sm:tracking-[0.14em] lg:text-[9px] lg:tracking-[0.16em]">
+              <span className="bg-gradient-to-r from-[#f5f5f7] via-[#c7c9ce] to-[#f0f0f2] bg-clip-text text-transparent">
+                Made in India
+              </span>
+              <span aria-hidden="true" className="text-[#d6b86f]">•</span>
+              <span className="bg-gradient-to-r from-[#d8dae0] via-[#a9adb6] to-[#e4e6eb] bg-clip-text text-transparent">
+                The World&apos;s #1 Culture App
+              </span>
+              <span className="leading-none">🥇</span>
+            </span>
           </a>
 
           <nav
