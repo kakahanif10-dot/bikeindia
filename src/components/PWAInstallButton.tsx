@@ -30,11 +30,11 @@ export function PWAInstallButton({ className = '' }: PWAInstallButtonProps) {
         onClick={() => void handleClick()}
         title="Install NextWallStreet App"
         aria-label="Install App"
-        className={`inline-flex items-center justify-center gap-1.5 rounded-md border border-[#2a2a2e] bg-[#111113] px-2 py-1.5 text-[11px] font-semibold text-zinc-200 transition-colors hover:border-[#C8FF00]/60 hover:text-white whitespace-nowrap shrink-0 cursor-pointer sm:px-3 sm:py-2 ${className}`}
+        className={`inline-flex items-center justify-center gap-1.5 rounded-md border border-[#2e2e36] bg-[#111114] p-1.5 text-[11px] font-bold text-zinc-100 transition-colors hover:border-[#C8FF00]/65 hover:text-white whitespace-nowrap shrink-0 cursor-pointer sm:px-3 sm:py-2 ${className}`}
       >
         <Download className="h-3.5 w-3.5 text-[#C8FF00]" aria-hidden="true" />
-        <span className="hidden sm:inline">Install App</span>
-        <span className="text-[10px] sm:hidden">App</span>
+        <span className="hidden lg:inline">Install App</span>
+        <span className="hidden sm:inline lg:hidden">App</span>
       </button>
 
       {showGuide &&

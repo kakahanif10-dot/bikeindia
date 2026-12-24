@@ -37,55 +37,56 @@ export function TopNav({
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#1c1c1f] bg-[#050505]/92 backdrop-blur-xl">
-      <div className="mx-auto flex min-h-14 max-w-[1400px] items-center justify-between gap-2 px-3 py-1.5 sm:min-h-[68px] sm:gap-6 sm:px-6 lg:px-8">
-        {/* Left: Brand Wordmark + Nav Links */}
-        <div className="flex items-center gap-8 min-w-0">
+    <header className="sticky top-0 z-40 border-b border-[#242429] bg-[#050505]/96 backdrop-blur-xl">
+      <div className="mx-auto flex h-[62px] max-w-[1400px] flex-row flex-nowrap items-center justify-between gap-2 px-2.5 sm:h-[72px] sm:gap-4 sm:px-5 lg:h-[78px] lg:gap-5 lg:px-7">
+        {/* Left: Bold Single-Row Brand Wordmark + Tagline + Desktop Nav Links */}
+        <div className="flex min-w-0 flex-1 items-center gap-4 lg:gap-6 xl:gap-8">
           <a
             href="/"
             onClick={(e) => {
               e.preventDefault();
               onNavigate('/');
             }}
-            className="inline-flex min-w-0 flex-col items-start justify-center whitespace-nowrap sm:shrink-0"
+            className="inline-flex min-w-0 shrink flex-col items-start justify-center whitespace-nowrap"
           >
-            <span className="inline-flex max-w-full items-center text-[13px] min-[400px]:text-[15px] sm:text-[22px] lg:text-[25px]">
+            <span className="inline-flex max-w-full items-center text-[18px] leading-none min-[390px]:text-[20px] sm:text-[26px] md:text-[30px] lg:text-[30px] xl:text-[36px]">
               <ChromeText
                 text="NEXTWALLSTREET"
-                chromeWeight="nav"
+                chromeWeight="hero"
                 withGlint
-                stretchX={1.24}
-                stretchY={0.85}
-                letterSpacing={2.8}
+                autoFitWidth
+                stretchX={0.96}
+                stretchY={1.24}
+                letterSpacing={0.8}
                 wordSpacing={0}
                 fontSize={50}
-                viewBoxWidth={1020}
-                viewBoxHeight={76}
-                glintX={18}
-                glintY={24}
-                glintScale={0.86}
+                viewBoxWidth={800}
+                viewBoxHeight={80}
+                glintX={16}
+                glintY={18}
+                glintScale={0.82}
               />
             </span>
-            <span className="mt-0.5 inline-flex max-w-full items-center gap-1 truncate font-['Montserrat',var(--font-sans)] text-[6px] font-medium uppercase tracking-[0.06em] min-[400px]:text-[7px] sm:gap-1.5 sm:text-[8.5px] sm:tracking-[0.14em] lg:text-[9px] lg:tracking-[0.16em]">
-              <span className="bg-gradient-to-r from-[#f5f5f7] via-[#c7c9ce] to-[#f0f0f2] bg-clip-text text-transparent">
+            <span className="mt-1 inline-flex max-w-full items-center gap-1 whitespace-nowrap font-['Montserrat',var(--font-sans)] text-[5.5px] font-semibold uppercase tracking-[0.04em] min-[390px]:text-[6px] sm:gap-1.5 sm:text-[8.5px] sm:tracking-[0.1em] md:text-[9px] md:tracking-[0.12em] xl:text-[10px] xl:tracking-[0.15em]">
+              <span className="bg-gradient-to-r from-[#ffffff] via-[#d8dbe2] to-[#f5f6f8] bg-clip-text text-transparent">
                 Made in India
               </span>
-              <span aria-hidden="true" className="text-[#d6b86f]">•</span>
-              <span className="bg-gradient-to-r from-[#d8dae0] via-[#a9adb6] to-[#e4e6eb] bg-clip-text text-transparent">
+              <span aria-hidden="true" className="text-[#e0be66]">•</span>
+              <span className="bg-gradient-to-r from-[#e6e8ed] via-[#bec2cc] to-[#f0f1f4] bg-clip-text text-transparent">
                 The World&apos;s #1 Culture App
               </span>
               <img
                 src="/assets/gold-trophy-1.png"
                 alt=""
                 aria-hidden="true"
-                className="h-[13px] w-auto shrink-0 object-contain min-[400px]:h-[14px] sm:h-[16px] lg:h-[18px] drop-shadow-[0_0_5px_rgba(245,200,76,0.4)]"
+                className="h-[9px] w-auto shrink-0 object-contain min-[390px]:h-[10px] sm:h-[14px] md:h-[15px] xl:h-[17px] drop-shadow-[0_0_5px_rgba(245,200,76,0.45)]"
               />
             </span>
           </a>
 
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-6 text-[13px] font-medium text-zinc-400"
+            className="hidden lg:flex shrink-0 items-center gap-4 text-[13px] font-medium text-zinc-300 xl:gap-5 xl:text-[14px]"
           >
             <a
               href="/#places-to-ride"
@@ -106,7 +107,7 @@ export function TopNav({
               className="inline-flex items-center gap-1 hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               <span>Video</span>
-              <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+              <ChevronDown className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
             </a>
             <a
               href="/#showcase"
@@ -117,7 +118,7 @@ export function TopNav({
               className="inline-flex items-center gap-1 hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               <span>Image</span>
-              <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden="true" />
+              <ChevronDown className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
             </a>
             <a
               href="/#pricing"
@@ -132,8 +133,8 @@ export function TopNav({
           </nav>
         </div>
 
-        {/* Right: Credit Balance + Install App (PWA) + Auth Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        {/* Right: Single-Row Install App (PWA) + Credit Balance + Auth Actions */}
+        <div className="flex shrink-0 flex-nowrap items-center gap-1 sm:gap-2">
           <PWAInstallButton />
 
           <button
@@ -141,12 +142,15 @@ export function TopNav({
             onClick={onOpenCredits}
             title="Active credit balance"
             aria-label={`${credits} ${credits === 1 ? 'Credit' : 'Credits'}`}
-            className="inline-flex items-center gap-1 rounded-full border border-[#222224] bg-[#111113] px-2 py-1.5 font-mono text-[10px] font-medium text-zinc-200 hover:border-[#C8FF00]/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums sm:gap-1.5 sm:px-3 sm:text-[11px]"
+            className="inline-flex items-center gap-1 rounded-full border border-[#2c2c32] bg-[#111114] px-2 py-1.5 font-mono text-[10px] font-bold text-white hover:border-[#C8FF00]/65 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums sm:gap-1.5 sm:px-3 sm:py-2 sm:text-[11px]"
           >
-            <Zap className="h-3 w-3 text-[#C8FF00]" aria-hidden="true" />
-            <span className="sm:hidden">{credits} Cr</span>
-            <span className="hidden sm:inline">
-              {credits} {credits === 1 ? 'Credit' : 'Credits'}
+            <Zap className="h-3 w-3 text-[#C8FF00] sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+            <span>
+              {credits}
+              <span className="hidden sm:inline">
+                {' '}
+                {credits === 1 ? 'Credit' : 'Credits'}
+              </span>
             </span>
           </button>
 
@@ -156,10 +160,10 @@ export function TopNav({
               onClick={onOpenProfile}
               title={`Profile: ${account.name}`}
               aria-label={`Open profile for ${account.name}`}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#2a2a30] bg-[#111113] py-0.5 pl-0.5 pr-2 text-[11px] font-semibold text-white hover:border-[#C8FF00]/65 transition-colors whitespace-nowrap shrink-0 cursor-pointer sm:gap-2 sm:py-1 sm:pl-1 sm:pr-3"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#2e2e36] bg-[#111114] p-0.5 text-[11.5px] font-bold text-white hover:border-[#C8FF00]/70 transition-colors whitespace-nowrap shrink-0 cursor-pointer sm:pr-3"
             >
-              <PoolAvatar avatarId={account.avatarId} className="h-6 w-6 sm:h-7 sm:w-7" />
-              <span className="max-w-[68px] truncate sm:max-w-[110px]">
+              <PoolAvatar avatarId={account.avatarId} className="h-7 w-7" />
+              <span className="hidden max-w-[100px] truncate sm:inline">
                 {account.name.split(' ')[0]}
               </span>
             </button>
@@ -168,7 +172,7 @@ export function TopNav({
               <button
                 type="button"
                 onClick={onOpenLogin}
-                className="hidden sm:inline-flex items-center justify-center rounded-md border border-[#2a2a2e] bg-transparent px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-200 hover:border-white/50 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center justify-center rounded-md border border-[#32323a] bg-transparent px-2 py-1.5 text-[9.5px] font-bold uppercase tracking-[0.04em] text-zinc-100 hover:border-white/60 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer sm:px-3.5 sm:py-2 sm:text-[11px] sm:tracking-[0.06em]"
               >
                 Log In
               </button>
@@ -176,7 +180,7 @@ export function TopNav({
               <button
                 type="button"
                 onClick={onOpenSignUp}
-                className="btn-lime-glow inline-flex items-center justify-center rounded-[8px] px-2.5 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.06em] text-[#050505] transition-all whitespace-nowrap shrink-0 cursor-pointer sm:px-4 sm:py-2 sm:text-[11px]"
+                className="btn-lime-glow inline-flex items-center justify-center rounded-[6px] px-2 py-1.5 text-[9.5px] font-extrabold uppercase tracking-[0.04em] text-[#050505] transition-all whitespace-nowrap shrink-0 cursor-pointer sm:rounded-[7px] sm:px-4 sm:py-2 sm:text-[11px] sm:tracking-[0.06em]"
               >
                 Sign Up
               </button>
