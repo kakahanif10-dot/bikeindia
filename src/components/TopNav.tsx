@@ -1,5 +1,6 @@
 import { ChevronDown, Zap } from 'lucide-react';
 import { ChromeText } from './ChromeText';
+import { GoldMedalIcon } from './GoldMedalIcon';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface TopNavProps {
@@ -66,7 +67,7 @@ export function TopNav({
               <span className="bg-gradient-to-r from-[#d8dae0] via-[#a9adb6] to-[#e4e6eb] bg-clip-text text-transparent">
                 The World&apos;s #1 Culture App
               </span>
-              <span className="leading-none">🥇</span>
+              <GoldMedalIcon className="h-[11px] w-[9px] shrink-0 min-[400px]:h-[12px] min-[400px]:w-[10px] sm:h-[14px] sm:w-[12px] lg:h-[15px] lg:w-[13px]" />
             </span>
           </a>
 
