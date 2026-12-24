@@ -49,22 +49,22 @@ export function TopNav({
             }}
             className="inline-flex min-w-0 shrink flex-col items-start justify-center whitespace-nowrap"
           >
-            <span className="inline-flex max-w-full items-center text-[18px] leading-none min-[390px]:text-[20px] sm:text-[26px] md:text-[30px] lg:text-[30px] xl:text-[36px]">
+            <span className="inline-flex max-w-full items-center text-[15px] leading-none min-[390px]:text-[16.5px] sm:text-[24px] md:text-[26px] lg:text-[26px] xl:text-[31px]">
               <ChromeText
                 text="NEXTWALLSTREET"
-                chromeWeight="hero"
+                chromeWeight="nav"
                 withGlint
                 autoFitWidth
                 stretchX={0.96}
-                stretchY={1.24}
-                letterSpacing={0.8}
+                stretchY={1.06}
+                letterSpacing={1.2}
                 wordSpacing={0}
-                fontSize={50}
-                viewBoxWidth={800}
-                viewBoxHeight={80}
+                fontSize={48}
+                viewBoxWidth={790}
+                viewBoxHeight={72}
                 glintX={16}
                 glintY={18}
-                glintScale={0.82}
+                glintScale={0.78}
               />
             </span>
             <span className="mt-1 inline-flex max-w-full items-center gap-1 whitespace-nowrap font-['Montserrat',var(--font-sans)] text-[5.5px] font-semibold uppercase tracking-[0.04em] min-[390px]:text-[6px] sm:gap-1.5 sm:text-[8.5px] sm:tracking-[0.1em] md:text-[9px] md:tracking-[0.12em] xl:text-[10px] xl:tracking-[0.15em]">
