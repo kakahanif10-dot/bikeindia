@@ -3,7 +3,6 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { ArrowRight, Bike, Car, Download, Film, ImagePlus, Loader2, Lock, X } from 'lucide-react';
 import { AdminStudio } from './components/AdminStudio';
 import { ChromeText } from './components/ChromeText';
-import { GoldMedalIcon } from './components/GoldMedalIcon';
 import { HeroDualPhone } from './components/HeroDualPhone';
 import { KineticBackground } from './components/KineticBackground';
 import { LoopingVideo } from './components/LoopingVideo';
@@ -733,7 +732,12 @@ export default function App() {
                 <span className="bg-gradient-to-r from-[#d8dae0] via-[#a9adb6] to-[#e4e6eb] bg-clip-text text-transparent">
                   The World&apos;s #1 Culture App
                 </span>
-                <GoldMedalIcon className="h-[17px] w-[14px] shrink-0" />
+                <img
+                  src="/assets/gold-trophy-1.png"
+                  alt=""
+                  aria-hidden="true"
+                  className="h-[22px] w-auto shrink-0 object-contain drop-shadow-[0_0_6px_rgba(245,200,76,0.4)]"
+                />
               </p>
               <p className="mt-2 max-w-xs text-[12px] leading-relaxed text-zinc-500">
                 AI video tools built for vehicle and bike creators.
