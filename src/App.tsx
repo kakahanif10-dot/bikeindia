@@ -294,7 +294,7 @@ export default function App() {
         setLocalAccount(synced);
         setVideoHistory(fsProfile.videoHistory);
         setFirestoreCredits(fsProfile.credits);
-        if (fsProfile.email) {
+        if (fsProfile.email && fsProfile.email.includes('@')) {
           void handleBindEmail(fsProfile.email);
         }
       } catch (err) {
@@ -1618,7 +1618,7 @@ export default function App() {
             if (fsProfile) {
               setVideoHistory(fsProfile.videoHistory);
               setFirestoreCredits(fsProfile.credits);
-              if (fsProfile.email) {
+              if (fsProfile.email && fsProfile.email.includes('@')) {
                 void handleBindEmail(fsProfile.email);
               }
             }

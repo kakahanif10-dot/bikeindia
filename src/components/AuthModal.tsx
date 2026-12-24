@@ -1,20 +1,18 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  RecaptchaVerifier,
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithPhoneNumber,
   signInWithPopup,
   signOut,
-  updateProfile,
+  type ConfirmationResult,
 } from 'firebase/auth';
-import { Check, Loader2, Lock, LogOut, Mail, User, X, Zap } from 'lucide-react';
+import { Loader2, Lock, LogOut, Mail, Phone, ShieldCheck, X, Zap } from 'lucide-react';
 import { auth, googleProvider, isFirebaseConfigured } from '../../lib/firebase';
-import {
-  ensureUserProfile,
-  updateUserProfileFields,
-  type UserFirestoreProfile,
-} from '../../lib/userStore';
-import { DEFAULT_AVATAR_ID, POOL_AVATARS, PoolAvatar, getPoolAvatar } from './PoolAvatar';
+import { ensureUserProfile, type UserFirestoreProfile } from '../../lib/userStore';
+import { DEFAULT_AVATAR_ID, POOL_AVATARS, PoolAvatar } from './PoolAvatar';
 
 export interface LocalUserProfile {
   uid?: string;
@@ -83,6 +81,12 @@ function formatAuthError(err: unknown): string {
       return 'That email is already registered. Try Log In instead.';
     case 'auth/weak-password':
       return 'Password must be at least 6 characters.';
+    case 'auth/invalid-phone-number':
+      return 'Enter a valid phone number with country code (e.g. +919876543210 or +6281234567890).';
+    case 'auth/invalid-verification-code':
+      return 'Incorrect OTP code. Please check and try again.';
+    case 'auth/code-expired':
+      return 'OTP code expired. Request a new code.';
     case 'auth/too-many-requests':
       return 'Too many attempts. Please wait a moment and try again.';
     case 'auth/popup-closed-by-user':
@@ -112,9 +116,9 @@ interface AuthModalProps {
 }
 
 /**
- * Login, Sign Up, and Profile modal backed by Firebase Authentication
- * (Google + Email/Password, no Apple login) and Firestore `users/{userId}`
- * while preserving the exact existing UI and 15 glossy 8-Ball-Pool avatars.
+ * Direct Firebase Authentication modal (Google, Email/Password, and Phone OTP).
+ * Display name and one of the 15 glossy 8-Ball-Pool avatars are auto-assigned
+ * automatically in Firestore `users/{uid}` without manual picker/name fields.
  */
 export function AuthModal({
   isOpen,
@@ -127,31 +131,49 @@ export function AuthModal({
   onOpenCredits,
 }: AuthModalProps) {
   const [mode, setMode] = useState<'login' | 'signup'>(initialMode);
-  const [name, setName] = useState('');
+  const [authMethod, setAuthMethod] = useState<'email' | 'phone'>('email');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [avatarId, setAvatarId] = useState<string>(DEFAULT_AVATAR_ID);
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const recaptchaRef = useRef<RecaptchaVerifier | null>(null);
+
+  const clearRecaptcha = () => {
+    if (recaptchaRef.current) {
+      try {
+        recaptchaRef.current.clear();
+      } catch {
+        // Ignore clear errors after unmount
+      }
+      recaptchaRef.current = null;
+    }
+  };
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      clearRecaptcha();
+      return;
+    }
     setMode(initialMode);
+    setAuthMethod('email');
     setError(null);
+    setEmail('');
     setPassword('');
+    setPhoneNumber('');
+    setOtpCode('');
+    setConfirmationResult(null);
     setSubmitting(false);
     setGoogleSubmitting(false);
-    if (account) {
-      setName(account.name);
-      setEmail(account.email);
-      setAvatarId(account.avatarId);
-    } else {
-      setName('');
-      setEmail('');
-      setAvatarId(DEFAULT_AVATAR_ID);
-    }
-  }, [isOpen, initialMode, account]);
+  }, [isOpen, initialMode]);
+
+  useEffect(() => {
+    return () => clearRecaptcha();
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -164,35 +186,37 @@ export function AuthModal({
 
   if (!isOpen || typeof document === 'undefined') return null;
 
-  const selectedAvatar = getPoolAvatar(avatarId);
-  const isEditingProfile = Boolean(account);
+  const isSignedIn = Boolean(account);
   const isBusy = submitting || googleSubmitting;
+
+  const finishFirebaseLogin = async (fsProfile: UserFirestoreProfile) => {
+    const profile: LocalUserProfile = {
+      uid: fsProfile.uid,
+      name: fsProfile.name,
+      email: fsProfile.email,
+      avatarId: fsProfile.avatarId,
+      signedInAt: fsProfile.createdAt,
+    };
+    writeLocalAccount(profile);
+    onSaveAccount(profile, fsProfile);
+    onClose();
+  };
+
+  const missingConfigMessage =
+    'Firebase is not configured. Set NEXT_PUBLIC_FIREBASE_API_KEY, NEXT_PUBLIC_FIREBASE_PROJECT_ID, and NEXT_PUBLIC_FIREBASE_APP_ID.';
 
   const handleGoogleSignIn = async () => {
     setError(null);
     if (!isFirebaseConfigured || !auth) {
-      setError(
-        'Firebase is not configured. Set NEXT_PUBLIC_FIREBASE_API_KEY, NEXT_PUBLIC_FIREBASE_PROJECT_ID, and NEXT_PUBLIC_FIREBASE_APP_ID.'
-      );
+      setError(missingConfigMessage);
       return;
     }
 
     setGoogleSubmitting(true);
     try {
       const credential = await signInWithPopup(auth, googleProvider);
-      const fsProfile = await ensureUserProfile(credential.user, {
-        avatarId,
-      });
-      const profile: LocalUserProfile = {
-        uid: fsProfile.uid,
-        name: fsProfile.name,
-        email: fsProfile.email,
-        avatarId: fsProfile.avatarId,
-        signedInAt: fsProfile.createdAt,
-      };
-      writeLocalAccount(profile);
-      onSaveAccount(profile, fsProfile);
-      onClose();
+      const fsProfile = await ensureUserProfile(credential.user);
+      await finishFirebaseLogin(fsProfile);
     } catch (err) {
       setError(formatAuthError(err));
     } finally {
@@ -200,53 +224,18 @@ export function AuthModal({
     }
   };
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleEmailSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    const trimmedEmail = email.trim().toLowerCase();
-    const trimmedName = name.trim();
+    if (!isFirebaseConfigured || !auth) {
+      setError(missingConfigMessage);
+      return;
+    }
 
+    const trimmedEmail = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       setError('Enter a valid email address.');
-      return;
-    }
-
-    // Editing an already signed-in profile updates Firestore name/avatar directly
-    if (isEditingProfile && account) {
-      const finalName = (trimmedName || account.name).slice(0, 40);
-      setSubmitting(true);
-      try {
-        if (isFirebaseConfigured && account.uid && auth?.currentUser?.uid === account.uid) {
-          await updateUserProfileFields(account.uid, {
-            name: finalName,
-            avatarId,
-          });
-          if (auth.currentUser.displayName !== finalName) {
-            await updateProfile(auth.currentUser, { displayName: finalName }).catch(() => {});
-          }
-        }
-        const updated: LocalUserProfile = {
-          ...account,
-          name: finalName,
-          email: account.email,
-          avatarId,
-        };
-        writeLocalAccount(updated);
-        onSaveAccount(updated);
-        onClose();
-      } catch (err) {
-        setError(formatAuthError(err));
-      } finally {
-        setSubmitting(false);
-      }
-      return;
-    }
-
-    if (!isFirebaseConfigured || !auth) {
-      setError(
-        'Firebase is not configured. Set NEXT_PUBLIC_FIREBASE_API_KEY, NEXT_PUBLIC_FIREBASE_PROJECT_ID, and NEXT_PUBLIC_FIREBASE_APP_ID.'
-      );
       return;
     }
 
@@ -257,37 +246,13 @@ export function AuthModal({
 
     setSubmitting(true);
     try {
-      const finalName =
-        trimmedName ||
-        trimmedEmail.split('@')[0].replace(/[._-]+/g, ' ').trim() ||
-        'Rider';
-
       const credential =
         mode === 'signup'
           ? await createUserWithEmailAndPassword(auth, trimmedEmail, password)
           : await signInWithEmailAndPassword(auth, trimmedEmail, password);
 
-      if (mode === 'signup' && finalName) {
-        await updateProfile(credential.user, {
-          displayName: finalName.slice(0, 40),
-        }).catch(() => {});
-      }
-
-      const fsProfile = await ensureUserProfile(credential.user, {
-        name: mode === 'signup' ? finalName.slice(0, 40) : trimmedName || undefined,
-        avatarId,
-      });
-
-      const profile: LocalUserProfile = {
-        uid: fsProfile.uid,
-        name: fsProfile.name,
-        email: fsProfile.email,
-        avatarId: fsProfile.avatarId,
-        signedInAt: fsProfile.createdAt,
-      };
-      writeLocalAccount(profile);
-      onSaveAccount(profile, fsProfile);
-      onClose();
+      const fsProfile = await ensureUserProfile(credential.user);
+      await finishFirebaseLogin(fsProfile);
     } catch (err) {
       setError(formatAuthError(err));
     } finally {
@@ -295,24 +260,62 @@ export function AuthModal({
     }
   };
 
-  const handleQuickAvatarPick = (nextId: string) => {
-    setAvatarId(nextId);
-    if (account) {
-      const updated: LocalUserProfile = {
-        ...account,
-        name: name.trim() || account.name,
-        avatarId: nextId,
-      };
-      writeLocalAccount(updated);
-      onSaveAccount(updated);
-      if (isFirebaseConfigured && account.uid && auth?.currentUser?.uid === account.uid) {
-        void updateUserProfileFields(account.uid, { avatarId: nextId }).catch(() => {});
+  const handlePhoneSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (!isFirebaseConfigured || !auth) {
+      setError(missingConfigMessage);
+      return;
+    }
+
+    if (confirmationResult) {
+      const cleanCode = otpCode.replace(/\D/g, '');
+      if (cleanCode.length < 6) {
+        setError('Enter the 6-digit OTP code sent to your phone.');
+        return;
       }
+
+      setSubmitting(true);
+      try {
+        const credential = await confirmationResult.confirm(cleanCode);
+        const fsProfile = await ensureUserProfile(credential.user);
+        clearRecaptcha();
+        await finishFirebaseLogin(fsProfile);
+      } catch (err) {
+        setError(formatAuthError(err));
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
+    const normalizedPhone = phoneNumber.replace(/[\s()-]/g, '');
+    if (!/^\+[1-9]\d{6,14}$/.test(normalizedPhone)) {
+      setError('Include country code, e.g. +919876543210 or +6281234567890.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      clearRecaptcha();
+      const verifier = new RecaptchaVerifier(auth, 'nws-recaptcha-container', {
+        size: 'invisible',
+      });
+      recaptchaRef.current = verifier;
+      const result = await signInWithPhoneNumber(auth, normalizedPhone, verifier);
+      setConfirmationResult(result);
+    } catch (err) {
+      clearRecaptcha();
+      setError(formatAuthError(err));
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleSignOut = async () => {
     setError(null);
+    clearRecaptcha();
     if (isFirebaseConfigured && auth?.currentUser) {
       try {
         await signOut(auth);
@@ -332,32 +335,28 @@ export function AuthModal({
       aria-modal="true"
       aria-labelledby="nws-auth-modal-title"
     >
-      <div
-        onClick={onClose}
-        className="absolute inset-0 bg-black/82 backdrop-blur-sm"
-      />
+      <div onClick={onClose} className="absolute inset-0 bg-black/82 backdrop-blur-sm" />
 
-      <div className="relative z-10 flex max-h-[92vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-[#26262b] bg-[#0b0b0d] text-zinc-100 shadow-2xl">
+      <div className="relative z-10 flex max-h-[92vh] w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-[#26262b] bg-[#0b0b0d] text-zinc-100 shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-[#1d1d22] px-5 py-4">
           <div className="flex items-center gap-3 min-w-0">
-            <PoolAvatar
-              avatarId={avatarId}
-              className="h-12 w-12 shadow-[0_0_16px_rgba(200,255,0,0.16)]"
-            />
+            {isSignedIn && (
+              <PoolAvatar
+                avatarId={account!.avatarId}
+                className="h-11 w-11 shadow-[0_0_16px_rgba(200,255,0,0.16)]"
+              />
+            )}
             <div className="min-w-0">
-              <h2
-                id="nws-auth-modal-title"
-                className="truncate text-base font-bold text-white"
-              >
-                {isEditingProfile
+              <h2 id="nws-auth-modal-title" className="truncate text-base font-bold text-white">
+                {isSignedIn
                   ? account!.name
                   : mode === 'signup'
-                  ? 'Create Rider Profile'
-                  : 'Welcome Back'}
+                  ? 'Create Account'
+                  : 'Log In'}
               </h2>
               <p className="truncate text-[11px] text-zinc-400">
-                {isEditingProfile ? account!.email : selectedAvatar.name}
+                {isSignedIn ? account!.email : 'Google, Email, or Phone'}
               </p>
             </div>
           </div>
@@ -372,50 +371,41 @@ export function AuthModal({
           </button>
         </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="overflow-y-auto px-5 py-4 space-y-4">
-          {/* Login / Sign Up segmented switch when signed out */}
-          {!isEditingProfile ? (
+        <div className="overflow-y-auto px-5 py-4 space-y-4">
+          {isSignedIn ? (
             <>
-              <div
-                role="tablist"
-                aria-label="Authentication mode"
-                className="grid grid-cols-2 gap-1 rounded-xl border border-[#222227] bg-[#060608] p-1"
-              >
+              <div className="flex items-center justify-between rounded-xl border border-[#222227] bg-[#111114] px-3.5 py-3 text-xs">
+                <div className="flex items-center gap-2 text-zinc-300">
+                  <Zap className="h-4 w-4 text-[#C8FF00]" aria-hidden="true" />
+                  <span className="font-mono font-semibold text-white tabular-nums">
+                    {credits} {credits === 1 ? 'Credit' : 'Credits'}
+                  </span>
+                </div>
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={mode === 'login'}
                   onClick={() => {
-                    setMode('login');
-                    setError(null);
+                    onClose();
+                    onOpenCredits();
                   }}
-                  className={`rounded-lg py-2 text-xs font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer ${
-                    mode === 'login'
-                      ? 'bg-[#C8FF00] text-[#050505]'
-                      : 'text-zinc-400 hover:text-white'
-                  }`}
+                  className="font-semibold text-[#C8FF00] hover:underline cursor-pointer"
                 >
-                  Log In
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === 'signup'}
-                  onClick={() => {
-                    setMode('signup');
-                    setError(null);
-                  }}
-                  className={`rounded-lg py-2 text-xs font-bold uppercase tracking-[0.06em] transition-colors cursor-pointer ${
-                    mode === 'signup'
-                      ? 'bg-[#C8FF00] text-[#050505]'
-                      : 'text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  Sign Up
+                  Add Credits
                 </button>
               </div>
 
-              {/* Google Sign-In (Firebase GoogleAuthProvider, no Apple login) */}
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void handleSignOut()}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#2a2a30] bg-[#111114] py-2.5 text-xs font-semibold text-zinc-200 hover:border-rose-400/60 hover:text-rose-300 transition-colors cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Log Out</span>
+              </button>
+            </>
+          ) : (
+            <>
+              {/* Google Sign-In */}
               <button
                 type="button"
                 disabled={isBusy}
@@ -438,202 +428,245 @@ export function AuthModal({
               <div className="flex items-center gap-3">
                 <span className="h-px flex-1 bg-[#1e1e24]" />
                 <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-zinc-500">
-                  or email
+                  or
                 </span>
                 <span className="h-px flex-1 bg-[#1e1e24]" />
               </div>
-            </>
-          ) : (
-            <div className="flex items-center justify-between rounded-xl border border-[#222227] bg-[#111114] px-3.5 py-2.5 text-xs">
-              <div className="flex items-center gap-2 text-zinc-300">
-                <Zap className="h-4 w-4 text-[#C8FF00]" aria-hidden="true" />
-                <span className="font-mono font-semibold text-white tabular-nums">
-                  {credits} {credits === 1 ? 'Credit' : 'Credits'}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenCredits();
-                }}
-                className="font-semibold text-[#C8FF00] hover:underline cursor-pointer"
+
+              {/* Method toggle: Email vs Phone */}
+              <div
+                role="tablist"
+                aria-label="Sign-in method"
+                className="grid grid-cols-2 gap-1 rounded-xl border border-[#222227] bg-[#060608] p-1"
               >
-                Add Credits
-              </button>
-            </div>
-          )}
-
-          {/* Display Name */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="nws-auth-name"
-              className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-400"
-            >
-              Display Name
-            </label>
-            <div className="relative">
-              <User
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
-                aria-hidden="true"
-              />
-              <input
-                id="nws-auth-name"
-                type="text"
-                autoComplete="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Aryan"
-                className="w-full rounded-lg border border-[#27272c] bg-[#060608] py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-zinc-600 focus:border-[#C8FF00] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          {/* Email */}
-          <div className="space-y-1.5">
-            <label
-              htmlFor="nws-auth-email"
-              className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-400"
-            >
-              Email Address
-            </label>
-            <div className="relative">
-              <Mail
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
-                aria-hidden="true"
-              />
-              <input
-                id="nws-auth-email"
-                type="email"
-                required
-                readOnly={isEditingProfile}
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className={`w-full rounded-lg border border-[#27272c] bg-[#060608] py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-zinc-600 focus:border-[#C8FF00] focus:outline-none ${
-                  isEditingProfile ? 'cursor-default opacity-75' : ''
-                }`}
-              />
-            </div>
-          </div>
-
-          {/* Password (Email/Password Firebase Auth when signed out) */}
-          {!isEditingProfile && (
-            <div className="space-y-1.5">
-              <label
-                htmlFor="nws-auth-password"
-                className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-400"
-              >
-                Password
-              </label>
-              <div className="relative">
-                <Lock
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
-                  aria-hidden="true"
-                />
-                <input
-                  id="nws-auth-password"
-                  type="password"
-                  required
-                  minLength={6}
-                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={mode === 'signup' ? 'At least 6 characters' : 'Enter password'}
-                  className="w-full rounded-lg border border-[#27272c] bg-[#060608] py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-zinc-600 focus:border-[#C8FF00] focus:outline-none"
-                />
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={authMethod === 'email'}
+                  onClick={() => {
+                    clearRecaptcha();
+                    setConfirmationResult(null);
+                    setOtpCode('');
+                    setAuthMethod('email');
+                    setError(null);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-colors cursor-pointer ${
+                    authMethod === 'email'
+                      ? 'bg-[#C8FF00] text-[#050505]'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Email</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={authMethod === 'phone'}
+                  onClick={() => {
+                    setAuthMethod('phone');
+                    setError(null);
+                  }}
+                  className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-colors cursor-pointer ${
+                    authMethod === 'phone'
+                      ? 'bg-[#C8FF00] text-[#050505]'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Phone</span>
+                </button>
               </div>
-            </div>
-          )}
 
-          {/* 15 Glossy 8-Ball-Pool-Style Avatar Picker */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="font-semibold uppercase tracking-[0.08em] text-zinc-400">
-                Choose Avatar ({POOL_AVATARS.length})
-              </span>
-              <span className="font-medium text-[#C8FF00]">{selectedAvatar.name}</span>
-            </div>
+              {authMethod === 'email' ? (
+                <form onSubmit={(e) => void handleEmailSubmit(e)} className="space-y-3">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="nws-auth-email"
+                      className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-400"
+                    >
+                      Email Address
+                    </label>
+                    <div className="relative">
+                      <Mail
+                        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="nws-auth-email"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="you@example.com"
+                        className="w-full rounded-lg border border-[#27272c] bg-[#060608] py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-zinc-600 focus:border-[#C8FF00] focus:outline-none"
+                      />
+                    </div>
+                  </div>
 
-            <div
-              role="radiogroup"
-              aria-label="Choose profile avatar"
-              className="grid grid-cols-5 gap-2 rounded-xl border border-[#1f1f25] bg-[#060608] p-2.5"
-            >
-              {POOL_AVATARS.map((item) => {
-                const selected = item.id === avatarId;
-                return (
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="nws-auth-password"
+                      className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-400"
+                    >
+                      Password
+                    </label>
+                    <div className="relative">
+                      <Lock
+                        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="nws-auth-password"
+                        type="password"
+                        required
+                        minLength={6}
+                        autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder={mode === 'signup' ? 'At least 6 characters' : 'Enter password'}
+                        className="w-full rounded-lg border border-[#27272c] bg-[#060608] py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-zinc-600 focus:border-[#C8FF00] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {error && (
+                    <p role="alert" className="text-xs font-medium text-rose-400">
+                      {error}
+                    </p>
+                  )}
+
                   <button
-                    key={item.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    title={item.name}
-                    onClick={() => handleQuickAvatarPick(item.id)}
-                    className={`group relative flex items-center justify-center rounded-full p-0.5 transition-transform cursor-pointer ${
-                      selected
-                        ? 'scale-105 ring-2 ring-[#C8FF00] shadow-[0_0_12px_rgba(200,255,0,0.35)]'
-                        : 'opacity-85 hover:scale-105 hover:opacity-100 hover:ring-1 hover:ring-white/40'
-                    }`}
+                    type="submit"
+                    disabled={isBusy}
+                    className="btn-lime-glow inline-flex w-full items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-extrabold uppercase tracking-[0.08em] text-[#050505] transition-all disabled:cursor-not-allowed disabled:opacity-65 cursor-pointer"
                   >
-                    <PoolAvatar avatarId={item.id} className="h-12 w-12" />
-                    {selected && (
-                      <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-[#050505] bg-[#C8FF00] text-[#050505]">
-                        <Check className="h-2.5 w-2.5 stroke-[3.2]" aria-hidden="true" />
-                      </span>
+                    {submitting && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                     )}
+                    <span>{mode === 'signup' ? 'Create Account' : 'Log In'}</span>
                   </button>
-                );
-              })}
-            </div>
-          </div>
 
-          {!isFirebaseConfigured && !isEditingProfile && (
-            <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-300">
-              Set <code className="font-mono">NEXT_PUBLIC_FIREBASE_API_KEY</code>,{' '}
-              <code className="font-mono">NEXT_PUBLIC_FIREBASE_PROJECT_ID</code>, and{' '}
-              <code className="font-mono">NEXT_PUBLIC_FIREBASE_APP_ID</code> to enable Google and
-              Email/Password sign-in.
-            </p>
+                  <p className="text-center text-[11px] text-zinc-400">
+                    {mode === 'signup' ? 'Already have an account?' : 'Need an account?'}{' '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode(mode === 'signup' ? 'login' : 'signup');
+                        setError(null);
+                      }}
+                      className="font-semibold text-[#C8FF00] hover:underline cursor-pointer"
+                    >
+                      {mode === 'signup' ? 'Log In' : 'Sign Up'}
+                    </button>
+                  </p>
+                </form>
+              ) : (
+                <form onSubmit={(e) => void handlePhoneSubmit(e)} className="space-y-3">
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="nws-auth-phone"
+                      className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-400"
+                    >
+                      Phone Number
+                    </label>
+                    <div className="relative">
+                      <Phone
+                        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="nws-auth-phone"
+                        type="tel"
+                        required
+                        readOnly={Boolean(confirmationResult)}
+                        autoComplete="tel"
+                        value={phoneNumber}
+                        onChange={(e) => setPhoneNumber(e.target.value)}
+                        placeholder="+919876543210"
+                        className={`w-full rounded-lg border border-[#27272c] bg-[#060608] py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-zinc-600 focus:border-[#C8FF00] focus:outline-none ${
+                          confirmationResult ? 'cursor-default opacity-75' : ''
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  {confirmationResult && (
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="nws-auth-otp"
+                        className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-400"
+                      >
+                        OTP Verification Code
+                      </label>
+                      <div className="relative">
+                        <ShieldCheck
+                          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500"
+                          aria-hidden="true"
+                        />
+                        <input
+                          id="nws-auth-otp"
+                          type="text"
+                          inputMode="numeric"
+                          required
+                          autoComplete="one-time-code"
+                          maxLength={6}
+                          value={otpCode}
+                          onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                          placeholder="6-digit code"
+                          className="w-full rounded-lg border border-[#27272c] bg-[#060608] py-2.5 pl-9 pr-3 font-mono text-sm tracking-[0.2em] text-white placeholder:tracking-normal placeholder:text-zinc-600 focus:border-[#C8FF00] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div id="nws-recaptcha-container" />
+
+                  {error && (
+                    <p role="alert" className="text-xs font-medium text-rose-400">
+                      {error}
+                    </p>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={isBusy}
+                    className="btn-lime-glow inline-flex w-full items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-extrabold uppercase tracking-[0.08em] text-[#050505] transition-all disabled:cursor-not-allowed disabled:opacity-65 cursor-pointer"
+                  >
+                    {submitting && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    )}
+                    <span>{confirmationResult ? 'Verify & Enter' : 'Send OTP Code'}</span>
+                  </button>
+
+                  {confirmationResult && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearRecaptcha();
+                        setConfirmationResult(null);
+                        setOtpCode('');
+                        setError(null);
+                      }}
+                      className="w-full text-center text-[11px] font-medium text-zinc-400 hover:text-white cursor-pointer"
+                    >
+                      Change phone number
+                    </button>
+                  )}
+                </form>
+              )}
+
+              {!isFirebaseConfigured && (
+                <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-300">
+                  Set <code className="font-mono">NEXT_PUBLIC_FIREBASE_API_KEY</code>,{' '}
+                  <code className="font-mono">NEXT_PUBLIC_FIREBASE_PROJECT_ID</code>, and{' '}
+                  <code className="font-mono">NEXT_PUBLIC_FIREBASE_APP_ID</code> to enable login.
+                </p>
+              )}
+            </>
           )}
-
-          {error && (
-            <p role="alert" className="text-xs font-medium text-rose-400">
-              {error}
-            </p>
-          )}
-
-          {/* Actions */}
-          <div className="flex flex-col gap-2 pt-1">
-            <button
-              type="submit"
-              disabled={isBusy}
-              className="btn-lime-glow inline-flex w-full items-center justify-center gap-2 rounded-lg py-2.5 text-xs font-extrabold uppercase tracking-[0.08em] text-[#050505] transition-all disabled:cursor-not-allowed disabled:opacity-65 cursor-pointer"
-            >
-              {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-              <span>
-                {isEditingProfile
-                  ? 'Save Profile'
-                  : mode === 'signup'
-                  ? 'Create Account'
-                  : 'Log In'}
-              </span>
-            </button>
-
-            {isEditingProfile && (
-              <button
-                type="button"
-                disabled={isBusy}
-                onClick={() => void handleSignOut()}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#2a2a30] bg-[#111114] py-2 text-xs font-semibold text-zinc-300 hover:border-rose-400/60 hover:text-rose-300 transition-colors cursor-pointer"
-              >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Log Out</span>
-              </button>
-            )}
-          </div>
-        </form>
+        </div>
       </div>
     </div>,
     document.body

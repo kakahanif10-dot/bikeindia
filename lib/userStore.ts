@@ -25,11 +25,35 @@ export interface UserFirestoreProfile {
   lastLoginAt: string;
 }
 
-function sanitizeAvatarId(avatarId: string | undefined): string {
+function pickAutoAvatarId(seed: string): string {
+  if (!POOL_AVATARS.length) return DEFAULT_AVATAR_ID;
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return POOL_AVATARS[hash % POOL_AVATARS.length]?.id || DEFAULT_AVATAR_ID;
+}
+
+function sanitizeAvatarId(avatarId: string | undefined, fallbackSeed = ''): string {
   if (typeof avatarId === 'string' && POOL_AVATARS.some((a) => a.id === avatarId)) {
     return avatarId;
   }
-  return DEFAULT_AVATAR_ID;
+  return fallbackSeed ? pickAutoAvatarId(fallbackSeed) : DEFAULT_AVATAR_ID;
+}
+
+function deriveAutoName(user: User): string {
+  if (user.displayName && user.displayName.trim()) {
+    return user.displayName.trim().slice(0, 40);
+  }
+  if (user.email && user.email.trim()) {
+    const prefix = user.email.split('@')[0].replace(/[._-]+/g, ' ').trim();
+    if (prefix) return prefix.slice(0, 40);
+  }
+  if (user.phoneNumber && user.phoneNumber.trim()) {
+    const digits = user.phoneNumber.replace(/\D/g, '');
+    return digits.length >= 4 ? `Rider ${digits.slice(-4)}` : user.phoneNumber.slice(0, 40);
+  }
+  return 'Rider';
 }
 
 function sanitizeVideoUrl(rawUrl: string): string | null {
@@ -74,6 +98,7 @@ function sanitizeHistoryList(raw: unknown): VideoHistoryEntry[] {
 
 /**
  * Ensures `users/{uid}` exists in Firestore on login/signup and returns the hydrated profile.
+ * Auto-assigns display name and one of the 15 glossy pool avatars deterministically.
  * Never grants credits client-side: new accounts always start at `credits: 0`.
  */
 export async function ensureUserProfile(
@@ -95,23 +120,15 @@ export async function ensureUserProfile(
     handleFirestoreError(error, OperationType.GET, userPath);
   }
 
-  const fallbackName = (
-    overrides?.name ||
-    user.displayName ||
-    (user.email ? user.email.split('@')[0].replace(/[._-]+/g, ' ') : '') ||
-    'Rider'
-  )
-    .trim()
-    .slice(0, 40);
-
-  const safeEmail = (user.email || '').trim().toLowerCase().slice(0, 100);
+  const autoName = (overrides?.name?.trim() || deriveAutoName(user)).slice(0, 40);
+  const contactIdentity = (user.email || user.phoneNumber || '').trim().toLowerCase().slice(0, 100);
 
   if (!existingSnap.exists()) {
     const newProfile: UserFirestoreProfile = {
       uid: user.uid,
-      name: fallbackName || 'Rider',
-      email: safeEmail,
-      avatarId: sanitizeAvatarId(overrides?.avatarId),
+      name: autoName || 'Rider',
+      email: contactIdentity,
+      avatarId: sanitizeAvatarId(overrides?.avatarId, user.uid),
       credits: 0,
       videoHistory: [],
       createdAt: nowIso,
@@ -129,11 +146,8 @@ export async function ensureUserProfile(
   }
 
   const data = existingSnap.data() as Partial<UserFirestoreProfile>;
-  const resolvedName = (overrides?.name?.trim() || data.name || fallbackName || 'Rider').slice(
-    0,
-    40
-  );
-  const resolvedAvatarId = sanitizeAvatarId(overrides?.avatarId || data.avatarId);
+  const resolvedName = (overrides?.name?.trim() || data.name || autoName || 'Rider').slice(0, 40);
+  const resolvedAvatarId = sanitizeAvatarId(overrides?.avatarId || data.avatarId, user.uid);
   const resolvedCredits =
     typeof data.credits === 'number' && Number.isFinite(data.credits) && data.credits >= 0
       ? Math.floor(data.credits)
@@ -144,7 +158,7 @@ export async function ensureUserProfile(
     await updateDoc(userRef, {
       name: resolvedName,
       avatarId: resolvedAvatarId,
-      email: safeEmail || data.email || '',
+      email: contactIdentity || data.email || '',
       lastLoginAt: nowIso,
       updatedAt: nowIso,
     });
@@ -155,7 +169,7 @@ export async function ensureUserProfile(
   return {
     uid: user.uid,
     name: resolvedName,
-    email: (safeEmail || data.email || '').slice(0, 100),
+    email: (contactIdentity || data.email || '').slice(0, 100),
     avatarId: resolvedAvatarId,
     credits: resolvedCredits,
     videoHistory: resolvedHistory,
