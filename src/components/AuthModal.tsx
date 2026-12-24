@@ -171,7 +171,9 @@ export function AuthModal({
   const handleGoogleSignIn = async () => {
     setError(null);
     if (!isFirebaseConfigured || !auth) {
-      setError('Firebase is not configured. Set NEXT_PUBLIC_FIREBASE_CONFIG in your environment.');
+      setError(
+        'Firebase is not configured. Set NEXT_PUBLIC_FIREBASE_API_KEY, NEXT_PUBLIC_FIREBASE_PROJECT_ID, and NEXT_PUBLIC_FIREBASE_APP_ID.'
+      );
       return;
     }
 
@@ -242,7 +244,9 @@ export function AuthModal({
     }
 
     if (!isFirebaseConfigured || !auth) {
-      setError('Firebase is not configured. Set NEXT_PUBLIC_FIREBASE_CONFIG in your environment.');
+      setError(
+        'Firebase is not configured. Set NEXT_PUBLIC_FIREBASE_API_KEY, NEXT_PUBLIC_FIREBASE_PROJECT_ID, and NEXT_PUBLIC_FIREBASE_APP_ID.'
+      );
       return;
     }
 
@@ -587,7 +591,10 @@ export function AuthModal({
 
           {!isFirebaseConfigured && !isEditingProfile && (
             <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-300">
-              Set <code className="font-mono">NEXT_PUBLIC_FIREBASE_CONFIG</code> in your environment to enable Google and Email/Password sign-in.
+              Set <code className="font-mono">NEXT_PUBLIC_FIREBASE_API_KEY</code>,{' '}
+              <code className="font-mono">NEXT_PUBLIC_FIREBASE_PROJECT_ID</code>, and{' '}
+              <code className="font-mono">NEXT_PUBLIC_FIREBASE_APP_ID</code> to enable Google and
+              Email/Password sign-in.
             </p>
           )}
 

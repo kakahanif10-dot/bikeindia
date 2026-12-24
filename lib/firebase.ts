@@ -28,10 +28,10 @@ export interface FirestoreErrorInfo {
   };
 }
 
-function readRawFirebaseConfig(): string {
+function readEnvVar(name: string): string {
   try {
     const viteEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-    const fromVite = viteEnv?.NEXT_PUBLIC_FIREBASE_CONFIG;
+    const fromVite = viteEnv?.[name];
     if (typeof fromVite === 'string' && fromVite.trim()) {
       return fromVite.trim();
     }
@@ -40,8 +40,8 @@ function readRawFirebaseConfig(): string {
   }
 
   try {
-    if (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_FIREBASE_CONFIG) {
-      return process.env.NEXT_PUBLIC_FIREBASE_CONFIG.trim();
+    if (typeof process !== 'undefined' && process.env?.[name]) {
+      return String(process.env[name]).trim();
     }
   } catch {
     // Ignore when process is unavailable
@@ -50,42 +50,24 @@ function readRawFirebaseConfig(): string {
   return '';
 }
 
-function parseFirebaseConfig(): FirebaseOptions | null {
-  const raw = readRawFirebaseConfig();
-  if (!raw) return null;
+function getFirebaseConfig(): FirebaseOptions | null {
+  const apiKey = readEnvVar('NEXT_PUBLIC_FIREBASE_API_KEY');
+  const projectId = readEnvVar('NEXT_PUBLIC_FIREBASE_PROJECT_ID');
+  const appId = readEnvVar('NEXT_PUBLIC_FIREBASE_APP_ID');
 
-  try {
-    const parsed = JSON.parse(raw) as Partial<FirebaseOptions>;
-    if (!parsed || typeof parsed !== 'object') return null;
-    if (
-      typeof parsed.apiKey !== 'string' ||
-      !parsed.apiKey.trim() ||
-      typeof parsed.authDomain !== 'string' ||
-      !parsed.authDomain.trim() ||
-      typeof parsed.projectId !== 'string' ||
-      !parsed.projectId.trim()
-    ) {
-      return null;
-    }
-
-    return {
-      apiKey: parsed.apiKey.trim(),
-      authDomain: parsed.authDomain.trim(),
-      projectId: parsed.projectId.trim(),
-      ...(typeof parsed.messagingSenderId === 'string'
-        ? { messagingSenderId: parsed.messagingSenderId.trim() }
-        : {}),
-      ...(typeof parsed.appId === 'string' ? { appId: parsed.appId.trim() } : {}),
-      ...(typeof parsed.measurementId === 'string'
-        ? { measurementId: parsed.measurementId.trim() }
-        : {}),
-    };
-  } catch {
+  if (!apiKey || !projectId || !appId) {
     return null;
   }
+
+  return {
+    apiKey,
+    authDomain: `${projectId}.firebaseapp.com`,
+    projectId,
+    appId,
+  };
 }
 
-const firebaseConfig = parseFirebaseConfig();
+const firebaseConfig = getFirebaseConfig();
 
 let appInstance: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
