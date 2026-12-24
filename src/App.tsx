@@ -1,8 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { ArrowRight, Bike, Car, Download, Film, ImagePlus, Loader2, Lock, X } from 'lucide-react';
+import { onAuthStateChanged } from 'firebase/auth';
+import {
+  isCloudinaryConfigured,
+  uploadVideoToCloudinary,
+} from '../lib/cloudinary';
+import {
+  auth,
+  isFirebaseConfigured,
+  testFirestoreConnection,
+} from '../lib/firebase';
+import {
+  appendVideoHistoryEntry,
+  ensureUserProfile,
+  type VideoHistoryEntry,
+} from '../lib/userStore';
 import { AdminStudio } from './components/AdminStudio';
-import { AuthModal, readLocalAccount, type LocalUserProfile } from './components/AuthModal';
+import {
+  AuthModal,
+  clearLocalAccount,
+  readLocalAccount,
+  writeLocalAccount,
+  type LocalUserProfile,
+} from './components/AuthModal';
 import { ChromeText } from './components/ChromeText';
 import { HeroDualPhone } from './components/HeroDualPhone';
 import { KineticBackground } from './components/KineticBackground';
@@ -75,6 +96,8 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
   const [localAccount, setLocalAccount] = useState<LocalUserProfile | null>(() => readLocalAccount());
+  const [videoHistory, setVideoHistory] = useState<VideoHistoryEntry[]>([]);
+  const [firestoreCredits, setFirestoreCredits] = useState<number | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('enthusiast');
 
@@ -244,6 +267,71 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Sync Firebase Auth session & Firestore users/{uid} profile when configured
+  useEffect(() => {
+    if (!isFirebaseConfigured || !auth) return;
+    void testFirestoreConnection();
+
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      if (!fbUser) {
+        clearLocalAccount();
+        setLocalAccount(null);
+        setVideoHistory([]);
+        setFirestoreCredits(null);
+        return;
+      }
+
+      try {
+        const fsProfile = await ensureUserProfile(fbUser);
+        const synced: LocalUserProfile = {
+          uid: fsProfile.uid,
+          name: fsProfile.name,
+          email: fsProfile.email,
+          avatarId: fsProfile.avatarId,
+          signedInAt: fsProfile.createdAt,
+        };
+        writeLocalAccount(synced);
+        setLocalAccount(synced);
+        setVideoHistory(fsProfile.videoHistory);
+        setFirestoreCredits(fsProfile.credits);
+        if (fsProfile.email) {
+          void handleBindEmail(fsProfile.email);
+        }
+      } catch (err) {
+        console.error('Failed to sync Firebase user profile:', err);
+      }
+    });
+
+    return () => unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const recordVideoHistory = useCallback(
+    (orderId: string, videoUrl: string) => {
+      const uid = localAccount?.uid;
+      if (!isFirebaseConfigured || !uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+        return;
+      }
+      const matched = getRideFxRecipe(selectedRecipeId) || RIDEFX_RECIPES[0];
+      void appendVideoHistoryEntry(uid, {
+        orderId,
+        videoUrl,
+        presetId: matched.id,
+        title: matched.title,
+        createdAt: new Date().toISOString(),
+      })
+        .then((nextList) => {
+          if (nextList.length > 0) {
+            setVideoHistory(nextList);
+          }
+        })
+        .catch(() => {
+          // Non-blocking history sync
+        });
+    },
+    [localAccount?.uid, selectedRecipeId]
+  );
+
   const probeClientVideoDuration = (objectUrl: string): Promise<number> =>
     new Promise((resolve) => {
       const video = document.createElement('video');
@@ -300,6 +388,27 @@ export default function App() {
 
     const scanTimer = new Promise((resolve) => window.setTimeout(resolve, 1200));
     const uploadPromise = (async () => {
+      // Direct browser upload to Cloudinary when NEXT_PUBLIC_CLOUDINARY_CONFIG is provided
+      if (isCloudinaryConfigured()) {
+        const cloud = await uploadVideoToCloudinary(file, {
+          folder: 'nextwallstreet/videos',
+        });
+        const finalDuration = cloud.durationSec ?? detectedDuration;
+        return {
+          url: cloud.secureUrl,
+          videoUrl: cloud.secureUrl,
+          fileName: file.name,
+          durationSec: finalDuration > 0 ? Math.min(10, finalDuration) : undefined,
+          originalDurationSec: finalDuration > 0 ? finalDuration : undefined,
+          trimmedTo10s: false,
+          width: cloud.width,
+          height: cloud.height,
+          normalized: true,
+          storageProvider: 'cloudinary',
+          isPublicHttps: true,
+        };
+      }
+
       const formData = new FormData();
       formData.append('clip', file);
       const res = await fetch('/api/upload', {
@@ -456,6 +565,7 @@ export default function App() {
           setRenderedVideoUrl(data.videoUrl);
           setRenderStatus('completed');
           if (data.orderId) setRenderedOrderId(data.orderId);
+          recordVideoHistory(data.orderId || requestId, data.videoUrl);
           setGenerating(false);
           return;
         }
@@ -559,6 +669,7 @@ export default function App() {
       if (data.status === 'completed' && data.videoUrl) {
         setRenderedVideoUrl(String(data.videoUrl));
         setRenderStatus('completed');
+        recordVideoHistory(String(data.orderId || Date.now()), String(data.videoUrl));
         setGenerating(false);
         return;
       }
@@ -656,7 +767,7 @@ export default function App() {
         <KineticBackground />
 
         <TopNav
-          credits={session?.credits ?? 0}
+          credits={session?.credits ?? firestoreCredits ?? 0}
           activePath={path}
           account={localAccount}
           onNavigate={navigate}
@@ -1360,10 +1471,10 @@ export default function App() {
                         {!generating && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
                       </button>
 
-                      {myOrders.length > 0 && (
+                      {(myOrders.length > 0 || videoHistory.length > 0) && (
                         <div className="border-t border-[#1f1f22] pt-3">
                           <p className="font-mono text-[10.5px] text-zinc-400">
-                            Your videos ({myOrders.length})
+                            Your videos ({myOrders.length || videoHistory.length})
                           </p>
                           <div className="mt-2 flex flex-wrap gap-2">
                             {myOrders.slice(0, 4).map((ord) => (
@@ -1379,6 +1490,18 @@ export default function App() {
                                 <span className="font-mono font-semibold">{ord.id}</span>
                               </button>
                             ))}
+                            {myOrders.length === 0 &&
+                              videoHistory.slice(0, 4).map((entry) => (
+                                <a
+                                  key={entry.orderId}
+                                  href={entry.videoUrl}
+                                  target="_blank"
+                                  rel="noreferrer noopener"
+                                  className="inline-flex items-center gap-2 rounded-md border border-[#222224] bg-[#050505] px-2.5 py-1 text-xs text-zinc-200 hover:border-[#C8FF00]"
+                                >
+                                  <span className="font-mono font-semibold">{entry.orderId}</span>
+                                </a>
+                              ))}
                           </div>
                         </div>
                       )}
@@ -1488,10 +1611,23 @@ export default function App() {
           isOpen={authOpen}
           initialMode={authMode}
           account={localAccount}
-          credits={session?.credits ?? 0}
+          credits={session?.credits ?? firestoreCredits ?? 0}
           onClose={() => setAuthOpen(false)}
-          onSaveAccount={(profile) => setLocalAccount(profile)}
-          onLogout={() => setLocalAccount(null)}
+          onSaveAccount={(profile, fsProfile) => {
+            setLocalAccount(profile);
+            if (fsProfile) {
+              setVideoHistory(fsProfile.videoHistory);
+              setFirestoreCredits(fsProfile.credits);
+              if (fsProfile.email) {
+                void handleBindEmail(fsProfile.email);
+              }
+            }
+          }}
+          onLogout={() => {
+            setLocalAccount(null);
+            setVideoHistory([]);
+            setFirestoreCredits(null);
+          }}
           onOpenCredits={() => handleOpenPlan('enthusiast')}
         />
 

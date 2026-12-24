@@ -1,0 +1,57 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function hasValidProfileFields(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'name', 'email', 'avatarId', 'credits',
+          'videoHistory', 'createdAt', 'updatedAt', 'lastLoginAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'name', 'email', 'avatarId', 'credits',
+          'videoHistory', 'createdAt', 'updatedAt', 'lastLoginAt'
+        ])
+        && data.uid == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 40
+        && data.email is string && data.email.size() <= 100
+        && data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 40
+        && data.credits is number && data.credits >= 0
+        && data.videoHistory is list && data.videoHistory.size() <= 50
+        && data.createdAt is string && data.createdAt.size() <= 40
+        && data.updatedAt is string && data.updatedAt.size() <= 40
+        && data.lastLoginAt is string && data.lastLoginAt.size() <= 40;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+
+      // New users always start with 0 credits and an empty videoHistory array.
+      allow create: if isOwner(userId)
+        && hasValidProfileFields(request.resource.data, userId)
+        && request.resource.data.credits == 0
+        && request.resource.data.videoHistory.size() == 0;
+
+      // Owners may update profile info and video history, but cannot alter uid, createdAt, or credits.
+      allow update: if isOwner(userId)
+        && hasValidProfileFields(request.resource.data, userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.credits == resource.data.credits;
+
+      allow delete: if false;
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

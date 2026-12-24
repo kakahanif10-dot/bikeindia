@@ -1,0 +1,65 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile stored under users/{userId} with email, credit balance, avatar selection, and bounded generated video URL history.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Authentication user UID matching the document ID."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Display name shown in header and profile modal."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 100,
+          "description": "Verified account email address."
+        },
+        "avatarId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Selected avatar identifier from the 15 glossy pool avatars."
+        },
+        "credits": {
+          "type": "number",
+          "description": "Remaining generation credit quota (client cannot self-increment)."
+        },
+        "videoHistory": {
+          "type": "array",
+          "description": "Bounded list (max 50 entries) of generated video URLs and metadata."
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO timestamp when the profile document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO timestamp of the latest profile update."
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO timestamp of the latest login."
+        }
+      },
+      "required": ["uid", "name", "email", "avatarId", "credits", "videoHistory", "createdAt", "updatedAt", "lastLoginAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private per-user profile, credit quota, and generated video history URLs accessible only to the authenticated owner."
+    }
+  }
+}
