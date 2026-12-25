@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 /** Maps known fast/attached video URLs to their crisp HDR HD poster frames for instant zero-blank painting. */
 export function resolvePosterUrl(videoUrl: string, explicitPoster?: string): string | undefined {
@@ -55,61 +55,131 @@ export function resolvePosterUrl(videoUrl: string, explicitPoster?: string): str
 }
 
 /**
- * Mobile hardware-decoder pool:
- * Android WebView/Chrome typically allows only 4-6 concurrent video decoders.
- * Desktop browsers are unrestricted; mobile keeps up to 4 prioritized active slots.
+ * Shared registry of all active looping videos so a single lightweight watchdog,
+ * visibility handler, and user-gesture unlock keep every visible video playing smoothly
+ * without ever stalling or remaining paused.
  */
-const MAX_MOBILE_ACTIVE_VIDEOS = 4;
+const activeVideoRegistry = new Set<HTMLVideoElement>();
+const inflightPlaySet = new WeakSet<HTMLVideoElement>();
+let globalListenersAttached = false;
+let watchdogTimerId: number | null = null;
+let detachGlobalListeners: (() => void) | null = null;
 
-function isMobileDevice(): boolean {
-  if (typeof window === 'undefined') return false;
-  return (
-    window.innerWidth < 768 ||
-    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')
-  );
+function isElementRendered(el: HTMLVideoElement): boolean {
+  if (!el.isConnected) return false;
+  // Skip elements hidden inside responsive display:none containers (e.g. mobile vs desktop duplicates)
+  return el.getClientRects().length > 0;
 }
 
-interface PoolEntry {
-  id: string;
-  priority: number;
-  setGranted: (granted: boolean) => void;
+function enforceMutedInline(el: HTMLVideoElement) {
+  el.muted = true;
+  el.defaultMuted = true;
+  el.loop = true;
+  el.playsInline = true;
+  if (!el.hasAttribute('muted')) el.setAttribute('muted', '');
+  if (!el.hasAttribute('playsinline')) el.setAttribute('playsinline', '');
+  el.setAttribute('webkit-playsinline', 'true');
+  el.setAttribute('x5-playsinline', 'true');
 }
 
-const activePoolEntries = new Map<string, PoolEntry>();
-let activePoolOrder: string[] = [];
+function safePlay(el: HTMLVideoElement) {
+  if (typeof document !== 'undefined' && document.hidden) return;
+  if (!isElementRendered(el)) return;
+  enforceMutedInline(el);
 
-function rebalanceMobilePool() {
-  const candidates = activePoolOrder
-    .map((id) => activePoolEntries.get(id))
-    .filter((entry): entry is PoolEntry => Boolean(entry));
+  if (el.ended) {
+    try {
+      el.currentTime = 0;
+    } catch {
+      // Ignore seek errors before metadata loads
+    }
+  }
 
-  const ranked = [...candidates].sort((a, b) => {
-    if (b.priority !== a.priority) return b.priority - a.priority;
-    return activePoolOrder.indexOf(b.id) - activePoolOrder.indexOf(a.id);
+  if (!el.paused || inflightPlaySet.has(el)) return;
+
+  inflightPlaySet.add(el);
+  try {
+    const playPromise = el.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise
+        .catch(() => {
+          // Will be retried by media events, user gesture unlock, or watchdog
+        })
+        .finally(() => {
+          inflightPlaySet.delete(el);
+        });
+    } else {
+      inflightPlaySet.delete(el);
+    }
+  } catch {
+    inflightPlaySet.delete(el);
+  }
+}
+
+function resumeAllActiveVideos() {
+  if (typeof document !== 'undefined' && document.hidden) return;
+  activeVideoRegistry.forEach((el) => {
+    if (el.paused && isElementRendered(el)) {
+      safePlay(el);
+    }
   });
-
-  const winners = new Set<string>();
-  for (let i = 0; i < ranked.length && winners.size < MAX_MOBILE_ACTIVE_VIDEOS; i++) {
-    winners.add(ranked[i].id);
-  }
-
-  for (const entry of candidates) {
-    entry.setGranted(winners.has(entry.id));
-  }
 }
 
-function acquireMobileSlot(id: string, priority: number, setGranted: (granted: boolean) => void) {
-  activePoolEntries.set(id, { id, priority, setGranted });
-  activePoolOrder = activePoolOrder.filter((existing) => existing !== id);
-  activePoolOrder.push(id);
-  rebalanceMobilePool();
+function ensureGlobalWatchdog() {
+  if (typeof window === 'undefined' || globalListenersAttached) return;
+  globalListenersAttached = true;
+
+  const handleWake = () => {
+    if (document.hidden) {
+      activeVideoRegistry.forEach((el) => {
+        if (!el.paused) el.pause();
+      });
+    } else {
+      resumeAllActiveVideos();
+    }
+  };
+
+  const handleGesture = () => {
+    resumeAllActiveVideos();
+  };
+
+  document.addEventListener('visibilitychange', handleWake);
+  window.addEventListener('focus', resumeAllActiveVideos);
+  window.addEventListener('pageshow', resumeAllActiveVideos);
+  window.addEventListener('pointerdown', handleGesture, { passive: true });
+  window.addEventListener('touchstart', handleGesture, { passive: true });
+  window.addEventListener('keydown', handleGesture, { passive: true });
+
+  watchdogTimerId = window.setInterval(() => {
+    resumeAllActiveVideos();
+  }, 1500);
+
+  detachGlobalListeners = () => {
+    document.removeEventListener('visibilitychange', handleWake);
+    window.removeEventListener('focus', resumeAllActiveVideos);
+    window.removeEventListener('pageshow', resumeAllActiveVideos);
+    window.removeEventListener('pointerdown', handleGesture);
+    window.removeEventListener('touchstart', handleGesture);
+    window.removeEventListener('keydown', handleGesture);
+    if (watchdogTimerId !== null) {
+      window.clearInterval(watchdogTimerId);
+      watchdogTimerId = null;
+    }
+    detachGlobalListeners = null;
+    globalListenersAttached = false;
+  };
 }
 
-function releaseMobileSlot(id: string) {
-  if (!activePoolEntries.has(id)) return;
-  activePoolEntries.delete(id);
-  activePoolOrder = activePoolOrder.filter((existing) => existing !== id);
-  rebalanceMobilePool();
+function registerActiveVideo(el: HTMLVideoElement) {
+  ensureGlobalWatchdog();
+  activeVideoRegistry.add(el);
+}
+
+function unregisterActiveVideo(el: HTMLVideoElement) {
+  activeVideoRegistry.delete(el);
+  if (activeVideoRegistry.size === 0 && detachGlobalListeners) {
+    detachGlobalListeners();
+  }
 }
 
 interface LoopingVideoProps {
@@ -123,16 +193,17 @@ interface LoopingVideoProps {
   fallbackFilterClass?: string;
   className?: string;
   ariaLabel?: string;
-  /** Set true for above-the-fold hero videos */
+  /** Set true for above-the-fold hero or primary gallery videos */
   priority?: boolean;
   /** Optional play/pause gate used by switchers */
   active?: boolean;
 }
 
 /**
- * Looping muted preview video engine:
- * - Unrestricted playback on desktop browsers.
- * - Mobile uses an active decoder pool capped at 4 concurrent slots to prevent WebView OOM.
+ * Always-playing, self-healing muted looping video engine:
+ * - No decoder cap eviction, so all visible videos play smoothly together on desktop & mobile.
+ * - Preloads smoothly with fast-start MP4s and recovers automatically if a browser pauses/stalls a video.
+ * - Keeps responsive display:none duplicates paused so hardware decoders stay dedicated to visible clips.
  */
 export function LoopingVideo({
   src,
@@ -144,19 +215,33 @@ export function LoopingVideo({
   priority = false,
   active = true,
 }: LoopingVideoProps) {
-  const poolId = useId();
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const retryTimerRef = useRef<number | null>(null);
   const resolvedFallback = fallbackSrc || src;
-  const mobile = isMobileDevice();
 
   const [activeSrc, setActiveSrc] = useState(src);
-  const [inView, setInView] = useState(priority || !mobile);
-  const [slotGranted, setSlotGranted] = useState(!mobile);
   const [frameReady, setFrameReady] = useState(false);
   const fallbackAppliedRef = useRef(src === resolvedFallback);
 
   const posterUrl = resolvePosterUrl(activeSrc, posterSrc) || resolvePosterUrl(resolvedFallback);
+
+  const clearRetryTimer = () => {
+    if (retryTimerRef.current !== null) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+  };
+
+  const scheduleRetry = (el: HTMLVideoElement, delayMs = 200) => {
+    if (!active || (typeof document !== 'undefined' && document.hidden)) return;
+    clearRetryTimer();
+    retryTimerRef.current = window.setTimeout(() => {
+      retryTimerRef.current = null;
+      if (active && videoRef.current === el) {
+        safePlay(el);
+      }
+    }, delayMs);
+  };
 
   useEffect(() => {
     if (src === activeSrc) return;
@@ -166,111 +251,83 @@ export function LoopingVideo({
   }, [src, resolvedFallback, activeSrc]);
 
   useEffect(() => {
-    if (!mobile) {
-      setInView(true);
-      setSlotGranted(true);
-      return;
-    }
-
-    const node = containerRef.current;
-    if (!node || typeof IntersectionObserver === 'undefined') {
-      setInView(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        setInView(Boolean(entry?.isIntersecting));
-      },
-      {
-        rootMargin: '80px 0px',
-        threshold: 0.15,
-      }
-    );
-
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [mobile]);
-
-  const wantsPlayback = active && inView;
-  const poolPriority = priority ? 2 : 1;
-
-  useEffect(() => {
-    if (!mobile) {
-      setSlotGranted(true);
-      return;
-    }
-
-    if (wantsPlayback) {
-      acquireMobileSlot(poolId, poolPriority, (granted) => {
-        setSlotGranted(granted);
-        if (!granted) {
-          setFrameReady(false);
-        }
-      });
-    } else {
-      setSlotGranted(false);
-      setFrameReady(false);
-      releaseMobileSlot(poolId);
-    }
-
-    return () => {
-      releaseMobileSlot(poolId);
-    };
-  }, [mobile, wantsPlayback, poolPriority, poolId]);
-
-  const shouldMountVideo = !mobile || (wantsPlayback && slotGranted);
-
-  useEffect(() => {
     const el = videoRef.current;
-    if (!el || !shouldMountVideo) return;
+    if (!el) return;
 
-    el.setAttribute('webkit-playsinline', 'true');
-    el.setAttribute('x5-playsinline', 'true');
-    el.muted = true;
-    el.defaultMuted = true;
+    enforceMutedInline(el);
+
+    if (el.readyState >= 2) {
+      setFrameReady(true);
+    }
 
     if (active) {
-      const p = el.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          // Ignore transient autoplay aborts
-        });
-      }
+      registerActiveVideo(el);
+      safePlay(el);
+      scheduleRetry(el, 350);
     } else {
-      el.pause();
+      unregisterActiveVideo(el);
+      clearRetryTimer();
+      if (!el.paused) {
+        el.pause();
+      }
     }
 
     return () => {
-      if (mobile) {
-        try {
-          el.pause();
-          el.removeAttribute('src');
-          el.load();
-        } catch {
-          // Safe decoder cleanup
-        }
-      }
+      unregisterActiveVideo(el);
+      clearRetryTimer();
     };
-  }, [activeSrc, shouldMountVideo, active, mobile]);
+  }, [activeSrc, active]);
 
+  // Re-check playability if viewport resizes across responsive breakpoints (e.g. mobile <-> desktop)
   useEffect(() => {
-    const handleVisibility = () => {
+    if (!active) return;
+    const handleResize = () => {
       const el = videoRef.current;
       if (!el) return;
-      if (document.hidden) {
-        if (!el.paused) el.pause();
-      } else if (shouldMountVideo && active && el.paused) {
-        el.play().catch(() => {});
+      if (isElementRendered(el)) {
+        safePlay(el);
+      } else if (!el.paused) {
+        el.pause();
       }
     };
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [shouldMountVideo, active]);
+    window.addEventListener('resize', handleResize, { passive: true });
+    return () => window.removeEventListener('resize', handleResize);
+  }, [active]);
 
   const handleReady = () => {
     setFrameReady(true);
+    const el = videoRef.current;
+    if (el && active) {
+      safePlay(el);
+    }
+  };
+
+  const handlePlaying = () => {
+    clearRetryTimer();
+    setFrameReady(true);
+  };
+
+  const handlePause = () => {
+    const el = videoRef.current;
+    if (!el || !active || document.hidden || !isElementRendered(el)) return;
+    scheduleRetry(el, 150);
+  };
+
+  const handleEnded = () => {
+    const el = videoRef.current;
+    if (!el || !active) return;
+    try {
+      el.currentTime = 0;
+    } catch {
+      // Ignore seek error
+    }
+    safePlay(el);
+  };
+
+  const handleStalled = () => {
+    const el = videoRef.current;
+    if (!el || !active || document.hidden) return;
+    scheduleRetry(el, 400);
   };
 
   const handleError = () => {
@@ -284,9 +341,8 @@ export function LoopingVideo({
 
   return (
     <div
-      ref={containerRef}
       aria-label={ariaLabel}
-      className={`relative h-full w-full overflow-hidden bg-[#0b0b0d] transform-gpu${filterClass}`}
+      className={`relative h-full w-full overflow-hidden bg-[#0b0b0d]${filterClass}`}
     >
       {posterUrl && (
         <img
@@ -298,27 +354,30 @@ export function LoopingVideo({
           className="absolute inset-0 h-full w-full object-cover media-hdr"
         />
       )}
-      {shouldMountVideo && (
-        <video
-          ref={videoRef}
-          src={activeSrc}
-          poster={posterUrl}
-          autoPlay
-          loop
-          muted
-          playsInline
-          disablePictureInPicture
-          disableRemotePlayback
-          preload={priority ? 'metadata' : 'none'}
-          onLoadedData={handleReady}
-          onCanPlay={handleReady}
-          onPlaying={handleReady}
-          onError={handleError}
-          className={`${className} relative z-10 media-hdr transition-opacity duration-200 will-change-[opacity] ${
-            frameReady ? 'opacity-100' : 'opacity-0'
-          }`}
-        />
-      )}
+      <video
+        ref={videoRef}
+        src={activeSrc}
+        poster={posterUrl}
+        autoPlay
+        loop
+        muted
+        playsInline
+        disablePictureInPicture
+        disableRemotePlayback
+        preload={active ? 'auto' : 'metadata'}
+        onLoadedData={handleReady}
+        onCanPlay={handleReady}
+        onCanPlayThrough={handleReady}
+        onPlaying={handlePlaying}
+        onPause={handlePause}
+        onEnded={handleEnded}
+        onStalled={handleStalled}
+        onWaiting={handleStalled}
+        onError={handleError}
+        className={`${className} relative z-10 media-hdr transition-opacity duration-200 ${
+          frameReady ? 'opacity-100' : 'opacity-0'
+        }`}
+      />
     </div>
   );
 }

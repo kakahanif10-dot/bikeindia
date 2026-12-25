@@ -48,6 +48,7 @@ export function ToolCardsRow({ onOpenTool }: ToolCardsRowProps) {
                 src={tool.videoUrl}
                 fallbackSrc={tool.fallbackVideoUrl}
                 fallbackFilterClass={tool.fallbackFilterClass}
+                priority
                 ariaLabel={`${tool.title} looping preview`}
                 className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
               />
