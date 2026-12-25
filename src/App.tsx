@@ -56,6 +56,7 @@ import {
   OVERLOOK_LOOK_PROMPTS,
   RIDEFX_RECIPES,
   TOOL_TO_RECIPE_ID,
+  buildRideFxPrompt,
   getRideFxRecipe,
   type OverlookLookId,
 } from './data/ridefxRecipes';
@@ -184,16 +185,6 @@ export default function App() {
   useEffect(() => {
     return () => stopRenderPolling();
   }, [stopRenderPolling]);
-
-  const envPaywallEnabled =
-    String(
-      (import.meta.env as Record<string, string | undefined>).NEXT_PUBLIC_ENABLE_PAYWALL ?? 'false'
-    )
-      .trim()
-      .toLowerCase() === 'true';
-  const paywallEnabled =
-    typeof session?.paywallEnabled === 'boolean' ? session.paywallEnabled : envPaywallEnabled;
-  const higgsfieldConfigured = session?.higgsfieldConfigured;
 
   const navigate = useCallback((nextPath: string) => {
     if (nextPath !== window.location.pathname) {
@@ -621,7 +612,7 @@ export default function App() {
       if (uploadAbortRef.current !== controller) return meta;
       if (meta.durationSec > 10.05) {
         setTrimNotice(
-          `Clip is ${meta.durationSec.toFixed(1)}s — automatically trimming the first 10s for Higgsfield Pro.`
+          `Clip is ${meta.durationSec.toFixed(1)}s — best results are 5–10s on WaveSpeed.`
         );
       }
       return meta;
@@ -680,7 +671,7 @@ export default function App() {
       });
       if (uploaded.trimmedTo10s && uploaded.originalDurationSec) {
         setTrimNotice(
-          `Trimmed ${uploaded.originalDurationSec.toFixed(1)}s clip to first 10.0s for Higgsfield Pro.`
+          `Clip duration: ${uploaded.originalDurationSec.toFixed(1)}s (WaveSpeed video-to-video).`
         );
       }
       setUploadProgress(100);
@@ -771,7 +762,7 @@ export default function App() {
     }
   };
 
-  const startHiggsfieldPolling = (requestId: string) => {
+  const startWaveSpeedPolling = (requestId: string, usedKeyIndex: number) => {
     stopRenderPolling();
     setRenderElapsedSec(0);
     elapsedIntervalRef.current = window.setInterval(() => {
@@ -780,28 +771,43 @@ export default function App() {
 
     const pollOnce = async () => {
       try {
-        const res = await fetch(`/api/render-bg/${encodeURIComponent(requestId)}`);
+        const fbUser = isFirebaseConfigured ? auth?.currentUser : null;
+        const idToken = fbUser ? await fbUser.getIdToken().catch(() => '') : '';
+        const res = await fetch(
+          `/api/wavespeed?id=${encodeURIComponent(requestId)}&keyIndex=${encodeURIComponent(String(usedKeyIndex))}`,
+          {
+            headers: idToken ? { Authorization: `Bearer ${idToken}` } : undefined,
+          }
+        );
         const data = (await res.json().catch(() => ({}))) as {
           status?: 'rendering' | 'completed' | 'failed';
           videoUrl?: string | null;
           error?: string;
-          orderId?: string | null;
+          credits?: number;
         };
+        if (typeof data.credits === 'number') {
+          setFirestoreCredits(data.credits);
+          setSession((prev) => (prev ? { ...prev, credits: data.credits! } : prev));
+        }
         if (data.status === 'completed' && data.videoUrl) {
           stopRenderPolling();
           setRenderedVideoUrl(data.videoUrl);
           setRenderStatus('completed');
-          if (data.orderId) setRenderedOrderId(data.orderId);
-          recordVideoHistory(data.orderId || requestId, data.videoUrl);
+          setRenderedOrderId(requestId);
+          recordVideoHistory(requestId, data.videoUrl);
           setGenerating(false);
           return;
         }
         if (data.status === 'failed') {
           stopRenderPolling();
           setRenderStatus('failed');
-          setGenerateError(data.error || 'Higgsfield render failed.');
+          setGenerateError(data.error || 'WaveSpeed render failed.');
           setGenerating(false);
-          void refreshSession();
+          if (fbUser) {
+            void fetchUserCredits(fbUser.uid).then((latest) => {
+              if (latest !== null) setFirestoreCredits(latest);
+            });
+          }
         }
       } catch {
         // Transient network hiccup — keep polling every 3s
@@ -818,7 +824,7 @@ export default function App() {
     if (isSubmittingRef.current || generating) return;
     setGenerateError(null);
 
-    // 1. Require Firebase login when configured
+    // 1. Require Firebase login
     const fbUser = isFirebaseConfigured ? auth?.currentUser : null;
     if (isFirebaseConfigured && !fbUser) {
       setAuthMode('login');
@@ -826,67 +832,58 @@ export default function App() {
       return;
     }
 
-    // 2. Strict balance gate before uploading/calling generation backend
+    // 2. Strict live Firestore balance gate before calling WaveSpeed API
     const liveBalance =
       fbUser && firestoreCredits !== null ? firestoreCredits : (session?.credits ?? 0);
-    if ((fbUser || paywallEnabled) && liveBalance < VIDEO_CREDIT_COST) {
+    if (liveBalance < VIDEO_CREDIT_COST) {
       setSelectedPlan('enthusiast');
       setSelectedProductKey('rider');
       setCheckoutOpen(true);
       return;
     }
 
-    if (!uploadedClip || scanState !== 'locked') {
+    if (!uploadedClip || scanState !== 'locked' || !uploadedClip.url) {
       setGenerateError(
-        'Upload a phone video (.mp4/.mov/.webm) and wait for it to finish preparing.'
+        'Upload a phone video (.mp4/.mov/.webm) and wait for the upload to finish first.'
       );
       return;
     }
 
-    // 3. Immediately lock button & generate unique idempotency key against double-clicks/spam
+    if (!uploadedClip.url.startsWith('https://')) {
+      setGenerateError(
+        'Video must be uploaded to Cloudinary (public HTTPS URL) before rendering on WaveSpeed.'
+      );
+      return;
+    }
+
+    // 3. Immediately lock button against double-clicks
     isSubmittingRef.current = true;
     setGenerating(true);
     setRenderStatus('rendering');
     setRenderedVideoUrl(null);
     setRenderedOrderId(null);
 
-    const reqIdempotencyKey =
-      idempotencyKeyRef.current ||
-      `nws_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-    idempotencyKeyRef.current = reqIdempotencyKey;
-
     try {
       const idToken = fbUser ? await fbUser.getIdToken().catch(() => '') : '';
-      const activeSessionId = session?.userSessionId || session?.sessionId || readStoredSessionId() || '';
-      const res = await fetch('/api/render-bg', {
+      const built = buildRideFxPrompt({
+        recipeId: selectedRecipeId,
+        vehicleType,
+        aspectRatio,
+        lookId: selectedRecipeId === 'one-overlook-four-looks' ? selectedLookId : undefined,
+        strength,
+        placeLabel: placeLabel || undefined,
+      });
+
+      const res = await fetch('/api/wavespeed', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-Requested-With': 'NextWallStreet',
-          'X-Idempotency-Key': reqIdempotencyKey,
           ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
-          ...(activeSessionId ? { 'X-Session-Id': activeSessionId } : {}),
         },
         body: JSON.stringify({
-          userId: fbUser?.uid || undefined,
-          recipeId: selectedRecipeId,
-          presetId: selectedRecipeId,
-          aspect_ratio: aspectRatio,
-          aspectRatio,
-          vehicleType,
-          vehicle: vehicleType === 'motorcycle' ? 'Bike' : 'Vehicle',
           videoUrl: uploadedClip.url,
-          fileName: uploadedClip.fileName,
-          lookId:
-            selectedRecipeId === 'one-overlook-four-looks'
-              ? selectedLookId
-              : undefined,
-          strength,
-          placeLabel: placeLabel || undefined,
-          referenceImageUrl:
-            selectedRecipe.supportsReferenceImage && referencePhoto?.url
-              ? referencePhoto.url
-              : undefined,
+          prompt: built.prompt,
+          aspectRatio,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -897,7 +894,6 @@ export default function App() {
         }
       }
       if (res.status === 401) {
-        idempotencyKeyRef.current = null;
         setRenderStatus('idle');
         setGenerating(false);
         setAuthMode('login');
@@ -905,7 +901,6 @@ export default function App() {
         return;
       }
       if (res.status === 402 || data.paywallRequired) {
-        idempotencyKeyRef.current = null;
         setRenderStatus('idle');
         setGenerating(false);
         setSelectedProductKey('rider');
@@ -913,45 +908,36 @@ export default function App() {
         return;
       }
       if (!res.ok) {
-        idempotencyKeyRef.current = null;
         setRenderStatus('failed');
         setGenerating(false);
-        setGenerateError(data.error || 'Could not start render.');
+        setGenerateError(data.error || 'Could not start WaveSpeed render.');
         return;
       }
-      if (data.order) {
-        setMyOrders((prev) => [
-          data.order as VideoOrder,
-          ...prev.filter((o) => o.id !== data.order.id),
-        ]);
-      }
-      if (data.orderId) {
-        setRenderedOrderId(String(data.orderId));
-      }
+
+      const reqId = String(data.requestId || data.request_id || '').trim();
+      const keyIndex = typeof data.usedKeyIndex === 'number' ? data.usedKeyIndex : 0;
 
       if (data.status === 'completed' && data.videoUrl) {
-        idempotencyKeyRef.current = null;
         setRenderedVideoUrl(String(data.videoUrl));
         setRenderStatus('completed');
-        recordVideoHistory(String(data.orderId || Date.now()), String(data.videoUrl));
+        if (reqId) setRenderedOrderId(reqId);
+        recordVideoHistory(reqId || String(Date.now()), String(data.videoUrl));
         setGenerating(false);
         return;
       }
 
-      if (data.request_id) {
-        idempotencyKeyRef.current = null;
-        startHiggsfieldPolling(String(data.request_id));
+      if (reqId) {
+        setRenderedOrderId(reqId);
+        startWaveSpeedPolling(reqId, keyIndex);
       } else {
-        idempotencyKeyRef.current = null;
         setRenderStatus('failed');
         setGenerating(false);
-        setGenerateError('Server did not return a request_id to poll.');
+        setGenerateError('WaveSpeed did not return a requestId to poll.');
       }
     } catch {
-      idempotencyKeyRef.current = null;
       setRenderStatus('failed');
       setGenerating(false);
-      setGenerateError('Network error starting render. Please try again.');
+      setGenerateError('Network error starting WaveSpeed render. Please try again.');
     } finally {
       isSubmittingRef.current = false;
     }
@@ -1065,13 +1051,10 @@ export default function App() {
   const isLooksRecipe = selectedRecipe.id === 'one-overlook-four-looks';
   const activeLookMeta = OVERLOOK_LOOK_PROMPTS[selectedLookId] || OVERLOOK_LOOK_PROMPTS.sunset;
   const displayedCredits =
-    localAccount && firestoreCredits !== null
-      ? firestoreCredits
-      : (session?.credits ?? firestoreCredits ?? 0);
-  const hasCredits =
     localAccount?.uid
-      ? displayedCredits >= VIDEO_CREDIT_COST
-      : !paywallEnabled || displayedCredits >= VIDEO_CREDIT_COST;
+      ? (firestoreCredits ?? 0)
+      : (firestoreCredits ?? session?.credits ?? 0);
+  const hasCredits = displayedCredits >= VIDEO_CREDIT_COST;
 
   const selectedOptionLabel = `${selectedRecipe.toolLabel} — ${selectedRecipe.title}${
     isLooksRecipe
@@ -1715,25 +1698,13 @@ export default function App() {
                                 <span className="font-mono text-zinc-400 tabular-nums">
                                   Balance: <strong className="text-white">{balanceCredits}</strong>
                                 </span>
-                                {!paywallEnabled && !localAccount?.uid ? (
-                                  <span className="rounded bg-[#C8FF00]/15 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#C8FF00]">
-                                    Unlocked · Test
-                                  </span>
-                                ) : (
-                                  <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-zinc-200">
-                                    Paywall On
-                                  </span>
-                                )}
+                                <span className="rounded bg-white/10 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-zinc-200">
+                                  {localAccount?.uid ? 'Firestore Live' : 'Sign In Required'}
+                                </span>
                               </div>
                             </div>
 
-                            {higgsfieldConfigured === false && (
-                              <p className="text-[10.5px] text-amber-400">
-                                Set <code className="font-mono">HF_CREDENTIALS</code> in your server environment to enable live Higgsfield Pro renders.
-                              </p>
-                            )}
-
-                            {(paywallEnabled || Boolean(localAccount?.uid)) && !hasCredits && (
+                            {!hasCredits && (
                               <div className="rounded-xl border border-[#C8FF00]/35 bg-[#C8FF00]/[0.05] p-4">
                                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                   <div className="min-w-0">
@@ -1794,8 +1765,8 @@ export default function App() {
                             ? renderStatus === 'rendering'
                               ? `Rendering (${renderElapsedSec}s)...`
                               : 'Starting render...'
-                            : paywallEnabled && !hasCredits
-                            ? 'Unlock with Whop to Make It'
+                            : !hasCredits
+                            ? 'Top Up Credits to Make It'
                             : 'Make It'}
                         </span>
                         {!generating && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
@@ -1872,7 +1843,7 @@ export default function App() {
                             <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/68 px-4 text-center backdrop-blur-[2px]">
                               <Loader2 className="h-8 w-8 animate-spin text-[#C8FF00]" aria-hidden="true" />
                               <p className="mt-3 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#C8FF00]">
-                                Rendering on Higgsfield Pro
+                                Rendering on WaveSpeed
                               </p>
                               <p className="mt-1 font-mono text-[11px] text-zinc-300 tabular-nums">
                                 {aspectRatio} · {vehicleType === 'motorcycle' ? 'Bike' : 'Vehicle'} · {renderElapsedSec}s
@@ -1891,7 +1862,7 @@ export default function App() {
                             </div>
                           )}
 
-                          {paywallEnabled && !hasCredits && (
+                          {!hasCredits && (
                             <button
                               type="button"
                               onClick={() => handleOpenPlan('enthusiast')}

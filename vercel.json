@@ -5,6 +5,10 @@
       "destination": "/api/whop/webhook"
     },
     {
+      "source": "/api/wavespeed",
+      "destination": "/api/wavespeed"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/$1"
     },

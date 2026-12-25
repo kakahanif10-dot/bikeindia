@@ -17,6 +17,7 @@ import {
 import type { AspectRatioOption, VehicleType, VideoOrder } from './src/types';
 import { VIDEO_CREDIT_COST } from './lib/credits';
 import { matchWhopPaymentToCredits } from './lib/whop';
+import wavespeedHandler from './api/wavespeed';
 import {
   applyWhopCreditsAtomically,
   deductUserCreditsAtomically,
@@ -918,6 +919,14 @@ async function startServer() {
 
   app.post('/api/webhooks/whop', (req: Request & { rawBody?: Buffer }, res: Response) => {
     void handleWhopWebhook(req, res);
+  });
+
+  app.post('/api/wavespeed', (req: Request, res: Response) => {
+    void wavespeedHandler(req, res);
+  });
+
+  app.get('/api/wavespeed', (req: Request, res: Response) => {
+    void wavespeedHandler(req, res);
   });
 
   // Helper: verifies Firebase ID token and blocks forged req.body.userId claims
