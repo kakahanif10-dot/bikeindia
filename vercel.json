@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/whop/webhook",
+      "destination": "/api/whop/webhook"
+    },
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/$1"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}

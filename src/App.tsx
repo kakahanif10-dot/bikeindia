@@ -311,8 +311,17 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('payment') !== 'success') return;
 
+    // If Whop redirected inside our popup iframe, notify parent window to close modal & refresh balance
+    try {
+      if (window.self !== window.top) {
+        window.parent.postMessage({ type: 'WHOP_PAYMENT_SUCCESS' }, window.location.origin);
+      }
+    } catch {
+      // Cross-origin frame access guard
+    }
+
     pendingPaymentRefreshRef.current = true;
-    setPaymentToast('Payment successful! Your credits are being refreshed from your account.');
+    showPaymentToast('Payment successful! Your credits are being refreshed from your account.');
 
     params.delete('payment');
     const nextSearch = params.toString();
@@ -334,11 +343,6 @@ export default function App() {
           // Non-blocking credit refresh
         });
     }
-
-    const timer = window.setTimeout(() => {
-      setPaymentToast(null);
-    }, 7000);
-    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

@@ -118,6 +118,10 @@
       "schema": { "$ref": "#/entities/WhopPayment" },
       "description": "Server-only idempotency records for processed Whop webhooks (denied to all client reads/writes in firestore.rules)."
     },
+    "/processed_payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/WhopPayment" },
+      "description": "Server-only idempotency ledger written by Vercel serverless function /api/whop/webhook (denied to all client reads/writes in firestore.rules)."
+    },
     "/credit_ledger/{txId}": {
       "schema": { "$ref": "#/entities/CreditLedger" },
       "description": "Server-only atomic deduction and idempotent refund ledger (denied to all client reads/writes in firestore.rules)."

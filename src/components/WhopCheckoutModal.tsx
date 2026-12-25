@@ -259,9 +259,21 @@ export function WhopCheckoutModal({
     };
 
     const handleMessage = (event: MessageEvent) => {
-      if (!isTrustedWhopOrigin(event.origin)) return;
       const raw = event.data;
       if (!raw) return;
+
+      // Same-origin signal from App.tsx when Whop redirects iframe to /?payment=success
+      if (
+        event.origin === window.location.origin &&
+        typeof raw === 'object' &&
+        raw !== null &&
+        (raw as { type?: string }).type === 'WHOP_PAYMENT_SUCCESS'
+      ) {
+        triggerComplete();
+        return;
+      }
+
+      if (!isTrustedWhopOrigin(event.origin)) return;
 
       const text =
         typeof raw === 'string'
