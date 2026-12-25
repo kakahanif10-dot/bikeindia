@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import multer from 'multer';
@@ -2002,9 +2003,15 @@ async function startServer() {
     next(err);
   });
 
+  const httpServer = http.createServer(app);
+
   if (!IS_PROD) {
+    // In middleware mode Vite would otherwise host HMR on its own port (24678),
+    // which the preview proxy doesn't expose, so the browser's @vite/client
+    // WebSocket closes before opening. Hosting it on the app's HTTP server
+    // keeps the HMR socket on the same origin the page is served from.
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, ws: { server: httpServer } },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -2032,7 +2039,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`NextWallStreet server listening on http://localhost:${PORT}`);
   });
 }
