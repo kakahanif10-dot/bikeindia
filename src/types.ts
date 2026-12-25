@@ -139,6 +139,9 @@ export interface VideoOrder {
   watermarkRequired?: boolean;
   estimatedWaitMinutes?: number;
   notes?: string;
+  firebaseUserId?: string | null;
+  creditCost?: number;
+  creditTxId?: string | null;
 }
 
 export interface SessionInfo {

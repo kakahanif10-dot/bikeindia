@@ -272,13 +272,14 @@ export function addCreditsToSession(
   return { session, deduplicated: false };
 }
 
-export function consumeCredit(sessionId: string): boolean {
+export function consumeCredit(sessionId: string, amount = 1): boolean {
+  const safeAmount = Math.max(1, Math.floor(amount));
   const db = loadDatabase();
   const session = db.sessions[sessionId];
-  if (!session || session.credits < 1) {
+  if (!session || session.credits < safeAmount) {
     return false;
   }
-  session.credits -= 1;
+  session.credits -= safeAmount;
   session.updatedAt = new Date().toISOString();
   db.sessions[sessionId] = session;
   saveDatabase(db);
@@ -327,9 +328,13 @@ export function failOrderAndRefundOnce(
   db.orders[idx] = updated;
 
   const session = db.sessions[current.sessionId];
+  const refundAmount =
+    typeof current.creditCost === 'number' && current.creditCost > 0
+      ? Math.floor(current.creditCost)
+      : 1;
   let refunded = false;
   if (session) {
-    session.credits += 1;
+    session.credits += refundAmount;
     session.updatedAt = nowIso;
     db.sessions[current.sessionId] = session;
     refunded = true;

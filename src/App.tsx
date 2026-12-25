@@ -19,6 +19,7 @@ import {
   fetchUserCredits,
   type VideoHistoryEntry,
 } from '../lib/userStore';
+import { VIDEO_CREDIT_COST } from '../lib/credits';
 import {
   PLAN_ID_TO_WHOP_KEY,
   WHOP_PRODUCTS,
@@ -715,8 +716,20 @@ export default function App() {
     if (isSubmittingRef.current || generating) return;
     setGenerateError(null);
 
-    if (paywallEnabled && (!session || session.credits < 1)) {
+    // 1. Require Firebase login when configured
+    const fbUser = isFirebaseConfigured ? auth?.currentUser : null;
+    if (isFirebaseConfigured && !fbUser) {
+      setAuthMode('login');
+      setAuthOpen(true);
+      return;
+    }
+
+    // 2. Strict balance gate before uploading/calling generation backend
+    const liveBalance =
+      fbUser && firestoreCredits !== null ? firestoreCredits : (session?.credits ?? 0);
+    if ((fbUser || paywallEnabled) && liveBalance < VIDEO_CREDIT_COST) {
       setSelectedPlan('enthusiast');
+      setSelectedProductKey('rider');
       setCheckoutOpen(true);
       return;
     }
@@ -728,22 +741,32 @@ export default function App() {
       return;
     }
 
+    // 3. Immediately lock button & generate unique idempotency key against double-clicks/spam
     isSubmittingRef.current = true;
     setGenerating(true);
     setRenderStatus('rendering');
     setRenderedVideoUrl(null);
     setRenderedOrderId(null);
 
+    const reqIdempotencyKey =
+      idempotencyKeyRef.current ||
+      `nws_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    idempotencyKeyRef.current = reqIdempotencyKey;
+
     try {
+      const idToken = fbUser ? await fbUser.getIdToken().catch(() => '') : '';
       const activeSessionId = session?.userSessionId || session?.sessionId || readStoredSessionId() || '';
       const res = await fetch('/api/render-bg', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-Requested-With': 'NextWallStreet',
+          'X-Idempotency-Key': reqIdempotencyKey,
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {}),
           ...(activeSessionId ? { 'X-Session-Id': activeSessionId } : {}),
         },
         body: JSON.stringify({
+          userId: fbUser?.uid || undefined,
           recipeId: selectedRecipeId,
           presetId: selectedRecipeId,
           aspect_ratio: aspectRatio,
@@ -765,20 +788,34 @@ export default function App() {
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (res.status === 402 || data.paywallRequired) {
+      if (typeof data.credits === 'number') {
+        setSession((prev) => (prev ? { ...prev, credits: data.credits } : prev));
+        if (fbUser) {
+          setFirestoreCredits(data.credits);
+        }
+      }
+      if (res.status === 401) {
+        idempotencyKeyRef.current = null;
         setRenderStatus('idle');
         setGenerating(false);
+        setAuthMode('login');
+        setAuthOpen(true);
+        return;
+      }
+      if (res.status === 402 || data.paywallRequired) {
+        idempotencyKeyRef.current = null;
+        setRenderStatus('idle');
+        setGenerating(false);
+        setSelectedProductKey('rider');
         setCheckoutOpen(true);
         return;
       }
       if (!res.ok) {
+        idempotencyKeyRef.current = null;
         setRenderStatus('failed');
         setGenerating(false);
-        setGenerateError(data.error || 'Could not start Higgsfield render.');
+        setGenerateError(data.error || 'Could not start render.');
         return;
-      }
-      if (typeof data.credits === 'number') {
-        setSession((prev) => (prev ? { ...prev, credits: data.credits } : prev));
       }
       if (data.order) {
         setMyOrders((prev) => [
@@ -791,6 +828,7 @@ export default function App() {
       }
 
       if (data.status === 'completed' && data.videoUrl) {
+        idempotencyKeyRef.current = null;
         setRenderedVideoUrl(String(data.videoUrl));
         setRenderStatus('completed');
         recordVideoHistory(String(data.orderId || Date.now()), String(data.videoUrl));
@@ -799,13 +837,16 @@ export default function App() {
       }
 
       if (data.request_id) {
+        idempotencyKeyRef.current = null;
         startHiggsfieldPolling(String(data.request_id));
       } else {
+        idempotencyKeyRef.current = null;
         setRenderStatus('failed');
         setGenerating(false);
-        setGenerateError('Higgsfield did not return a request_id to poll.');
+        setGenerateError('Server did not return a request_id to poll.');
       }
     } catch {
+      idempotencyKeyRef.current = null;
       setRenderStatus('failed');
       setGenerating(false);
       setGenerateError('Network error starting render. Please try again.');
@@ -915,11 +956,14 @@ export default function App() {
   const selectedRecipe = getRideFxRecipe(selectedRecipeId) || RIDEFX_RECIPES[0];
   const isLooksRecipe = selectedRecipe.id === 'one-overlook-four-looks';
   const activeLookMeta = OVERLOOK_LOOK_PROMPTS[selectedLookId] || OVERLOOK_LOOK_PROMPTS.sunset;
-  const hasCredits = !paywallEnabled || Boolean(session && session.credits >= 1);
   const displayedCredits =
     localAccount && firestoreCredits !== null
       ? firestoreCredits
       : (session?.credits ?? firestoreCredits ?? 0);
+  const hasCredits =
+    localAccount?.uid
+      ? displayedCredits >= VIDEO_CREDIT_COST
+      : !paywallEnabled || displayedCredits >= VIDEO_CREDIT_COST;
 
   const selectedOptionLabel = `${selectedRecipe.toolLabel} — ${selectedRecipe.title}${
     isLooksRecipe
@@ -1544,14 +1588,14 @@ export default function App() {
                           : isWeatherOrLight
                           ? secForEstimate * 4 + 1
                           : secForEstimate * 3;
-                        const balanceCredits = session?.credits ?? 0;
+                        const balanceCredits = displayedCredits;
 
                         return (
                           <div className="space-y-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#222224] bg-[#08080a] px-3.5 py-2.5 text-[11px]">
                               <div className="flex flex-wrap items-center gap-2 text-zinc-300">
                                 <span className="font-mono font-semibold text-white tabular-nums">
-                                  Cost: 1 credit
+                                  Cost: {VIDEO_CREDIT_COST} credits
                                 </span>
                                 <span className="text-zinc-500">·</span>
                                 <span className="text-zinc-400 tabular-nums">
@@ -1562,7 +1606,7 @@ export default function App() {
                                 <span className="font-mono text-zinc-400 tabular-nums">
                                   Balance: <strong className="text-white">{balanceCredits}</strong>
                                 </span>
-                                {!paywallEnabled ? (
+                                {!paywallEnabled && !localAccount?.uid ? (
                                   <span className="rounded bg-[#C8FF00]/15 px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#C8FF00]">
                                     Unlocked · Test
                                   </span>
@@ -1580,39 +1624,39 @@ export default function App() {
                               </p>
                             )}
 
-                            {paywallEnabled && !hasCredits && (
+                            {(paywallEnabled || Boolean(localAccount?.uid)) && !hasCredits && (
                               <div className="rounded-xl border border-[#C8FF00]/35 bg-[#C8FF00]/[0.05] p-4">
                                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                                   <div className="min-w-0">
                                     <p className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#C8FF00]">
                                       <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                                      <span>Whop Paywall · 1 Credit Required</span>
+                                      <span>Top-Up Required · {VIDEO_CREDIT_COST} Credits</span>
                                     </p>
                                     <p className="mt-1 text-xs text-zinc-300 tabular-nums">
-                                      Balance: {balanceCredits} credits · Plans start at $12/mo (120 plan cr / 5 videos).
+                                      Balance: {balanceCredits} credits · One-time passes start at ₹999 (100 credits).
                                     </p>
                                   </div>
                                   <div className="flex shrink-0 flex-wrap gap-1.5">
                                     <button
                                       type="button"
-                                      onClick={() => handleOpenPlan('enthusiast')}
+                                      onClick={() => handleWhopCheckout('rider')}
                                       className="rounded-md bg-[#C8FF00] px-2.5 py-1.5 text-[11px] font-extrabold text-[#050505] hover:bg-[#d8ff40] cursor-pointer"
                                     >
-                                      Rider $12 · 120 cr
+                                      Rider ₹999 · 100 cr
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => handleOpenPlan('basic')}
+                                      onClick={() => handleWhopCheckout('basic')}
                                       className="rounded-md border border-white/20 bg-[#111113] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:border-[#C8FF00] cursor-pointer"
                                     >
-                                      Basic $34 · 270 cr
+                                      Basic ₹2,899 · 220 cr
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => handleOpenPlan('pro')}
+                                      onClick={() => handleWhopCheckout('creator')}
                                       className="rounded-md border border-white/20 bg-[#111113] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:border-[#C8FF00] cursor-pointer"
                                     >
-                                      Creator $69 · 600 cr
+                                      Creator ₹5,899 · 600 cr
                                     </button>
                                   </div>
                                 </div>

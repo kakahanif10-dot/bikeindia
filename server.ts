@@ -15,10 +15,14 @@ import {
   sanitizeStrength,
 } from './src/data/ridefxRecipes';
 import type { AspectRatioOption, VehicleType, VideoOrder } from './src/types';
+import { VIDEO_CREDIT_COST } from './lib/credits';
 import { matchWhopPaymentToCredits } from './lib/whop';
 import {
   applyWhopCreditsAtomically,
+  deductUserCreditsAtomically,
   isFirebaseAdminConfigured,
+  refundUserCreditsAtomically,
+  verifyFirebaseIdToken,
 } from './server/firebaseAdmin';
 import {
   resolvePlanFromWhopEvent,
@@ -63,6 +67,7 @@ import {
   addCreditsToSession,
   bindEmailToSession,
   consumeCredit,
+  refundCredit,
   createOrderRecord,
   failOrderAndRefundOnce,
   findOrderById,
@@ -904,8 +909,57 @@ async function startServer() {
     void handleWhopWebhook(req, res);
   });
 
+  // Helper: verifies Firebase ID token and blocks forged req.body.userId claims
+  const resolveVerifiedFirebaseUser = async (
+    req: Request,
+    requireAuth: boolean
+  ): Promise<
+    | { ok: true; user: { uid: string; email?: string | null } | null }
+    | { ok: false; status: number; error: string }
+  > => {
+    const authHeader = String(req.headers.authorization || '').trim();
+    const token = authHeader.toLowerCase().startsWith('bearer ')
+      ? authHeader.slice(7).trim()
+      : '';
+    const claimedUserId = String(req.body?.userId || '').trim();
+
+    if (!isFirebaseAdminConfigured()) {
+      return { ok: true, user: null };
+    }
+
+    if (!token) {
+      if (requireAuth || claimedUserId) {
+        return {
+          ok: false,
+          status: 401,
+          error: 'Please sign in with your account to generate videos.',
+        };
+      }
+      return { ok: true, user: null };
+    }
+
+    const verified = await verifyFirebaseIdToken(token);
+    if (!verified) {
+      return {
+        ok: false,
+        status: 401,
+        error: 'Session expired or invalid token. Please sign in again.',
+      };
+    }
+
+    if (claimedUserId && claimedUserId !== verified.uid) {
+      return {
+        ok: false,
+        status: 403,
+        error: 'Authenticated user mismatch.',
+      };
+    }
+
+    return { ok: true, user: verified };
+  };
+
   // Server-side WaveSpeedAI generation with strict paywall, Base64 conversion,
-  // idempotency lock, tier-based watermarking, and 4-key automatic rotation
+  // idempotency lock, tier-based watermarking, and 5-key automatic rotation
   app.post('/api/generate', async (req: Request, res: Response) => {
     if (!isSameOriginOrCustomHeader(req)) {
       res.status(403).json({ error: 'Request origin rejected.' });
@@ -944,12 +998,23 @@ async function startServer() {
       }
     }
 
-    // Paywall toggle via NEXT_PUBLIC_ENABLE_PAYWALL (false = test mode, true = enforce credits)
+    // Paywall toggle via NEXT_PUBLIC_ENABLE_PAYWALL (strictly enforced whenever Firebase user is signed in)
     const paywallActive = isPaywallEnabled();
-    if (paywallActive && session.credits < 1) {
+    const creditCost = VIDEO_CREDIT_COST;
+
+    const authCheck = await resolveVerifiedFirebaseUser(req, paywallActive);
+    if (!authCheck.ok) {
+      res.status(authCheck.status).json({ error: authCheck.error });
+      return;
+    }
+    const verifiedFirebaseUser = authCheck.user;
+    const enforceFirestoreCredits = Boolean(verifiedFirebaseUser && isFirebaseAdminConfigured());
+
+    if (!enforceFirestoreCredits && paywallActive && session.credits < creditCost) {
       res.status(402).json({
-        error: 'Active credit required to generate a 4K video.',
+        error: `Insufficient credits. Need ${creditCost} credits to generate a video.`,
         paywallRequired: true,
+        requiredCredits: creditCost,
         credits: session.credits,
       });
       return;
@@ -1030,15 +1095,75 @@ async function startServer() {
     );
     const requestedPlaceLabel = sanitizePlaceLabel(req.body?.placeLabel);
 
-    // Deduct 1 credit atomically when paywall is enabled
-    if (paywallActive && !consumeCredit(session.sessionId)) {
-      res.status(402).json({
-        error: 'Insufficient credits.',
-        paywallRequired: true,
-        credits: 0,
-      });
-      return;
+    const orderId = generateOrderId();
+    const creditTxId = `gen_${idempotencyKey && /^[a-zA-Z0-9_-]{8,100}$/.test(idempotencyKey) ? idempotencyKey : orderId}`;
+    let remainingCredits = session.credits;
+    let firestoreCharged = false;
+    let sessionCharged = false;
+
+    // Atomic deduction via Firestore runTransaction (never allows negative balance or parallel bypass)
+    if (enforceFirestoreCredits && verifiedFirebaseUser) {
+      let txResult;
+      try {
+        txResult = await deductUserCreditsAtomically({
+          userId: verifiedFirebaseUser.uid,
+          cost: creditCost,
+          txId: creditTxId,
+          orderId,
+          reason: `Video generation (${matchedRecipe?.id || legacyPreset?.id || 'video'})`,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Credit verification failed.';
+        res.status(503).json({ error: `Could not verify credit balance: ${msg}` });
+        return;
+      }
+
+      if (!txResult.ok) {
+        res.status(txResult.insufficient ? 402 : 400).json({
+          error: txResult.error || 'Insufficient credits.',
+          paywallRequired: txResult.insufficient,
+          requiredCredits: creditCost,
+          credits: txResult.credits,
+        });
+        return;
+      }
+
+      remainingCredits = txResult.credits;
+      firestoreCharged = !txResult.deduplicated;
+    } else if (paywallActive) {
+      if (!consumeCredit(session.sessionId, creditCost)) {
+        res.status(402).json({
+          error: `Insufficient credits. Need ${creditCost} credits.`,
+          paywallRequired: true,
+          requiredCredits: creditCost,
+          credits: session.credits,
+        });
+        return;
+      }
+      sessionCharged = true;
+      remainingCredits = Math.max(0, session.credits - creditCost);
     }
+
+    const refundChargeIfNeeded = async (reason: string): Promise<number> => {
+      if (firestoreCharged && verifiedFirebaseUser) {
+        firestoreCharged = false;
+        const refunded = await refundUserCreditsAtomically({
+          userId: verifiedFirebaseUser.uid,
+          cost: creditCost,
+          txId: creditTxId,
+          orderId,
+          reason,
+        }).catch(() => ({ ok: false, refunded: false, credits: remainingCredits }));
+        if (typeof refunded.credits === 'number') {
+          remainingCredits = refunded.credits;
+        }
+      } else if (sessionCharged) {
+        sessionCharged = false;
+        refundCredit(session.sessionId, creditCost);
+        remainingCredits = getOrCreateSession(session.sessionId).credits;
+      }
+      return remainingCredits;
+    };
 
     let promptUsed: string;
     let negativePromptUsed: string;
@@ -1098,7 +1223,6 @@ async function startServer() {
       }
     }
 
-    const orderId = generateOrderId();
     const nowIso = new Date().toISOString();
 
     // Watermark badge on lower plans; removed for Creator (pro) plan
@@ -1139,56 +1263,76 @@ async function startServer() {
           .join('. ')
       : legacyPreset?.scenePrompt || legacyPreset?.title || orderPresetName;
 
-    if (isVideoInput && isHiggsfieldConfigured() && publicVideoHttpsUrl) {
-      const hfResult = await submitHiggsfieldVideoEdit({
-        inputVideoUrl: publicVideoHttpsUrl,
-        backgroundReferenceImageUrl: publicRefImageHttpsUrl,
-        themeOrPrompt: userThemeOrPrompt,
-        aspectRatio,
-        vehicleType,
-      });
+    let generationFailedError: string | null = null;
+    try {
+      if (isVideoInput && isHiggsfieldConfigured() && publicVideoHttpsUrl) {
+        const hfResult = await submitHiggsfieldVideoEdit({
+          inputVideoUrl: publicVideoHttpsUrl,
+          backgroundReferenceImageUrl: publicRefImageHttpsUrl,
+          themeOrPrompt: userThemeOrPrompt,
+          aspectRatio,
+          vehicleType,
+        });
 
-      finalPromptUsed = hfResult.enhancedPrompt;
+        finalPromptUsed = hfResult.enhancedPrompt;
 
-      if (hfResult.ok) {
-        orderProvider = 'higgsfield';
-        orderProviderJobId = hfResult.requestId;
-        orderVideoUrl = hfResult.videoUrl;
-        orderStatus = hfResult.videoUrl ? 'completed' : 'rendering';
-        orderStageIndex = hfResult.videoUrl ? 3 : 2;
-        orderEstimatedWait = 2;
-        orderNotes = 'Submitted to Higgsfield Pro video-edit engine.';
+        if (hfResult.ok) {
+          orderProvider = 'higgsfield';
+          orderProviderJobId = hfResult.requestId;
+          orderVideoUrl = hfResult.videoUrl;
+          orderStatus = hfResult.videoUrl ? 'completed' : 'rendering';
+          orderStageIndex = hfResult.videoUrl ? 3 : 2;
+          orderEstimatedWait = 2;
+          orderNotes = 'Submitted to Higgsfield Pro video-edit engine.';
+        } else {
+          generationFailedError = hfResult.reason || 'Video generation failed on Higgsfield.';
+        }
       } else {
-        orderNotes = hfResult.reason || orderNotes;
-      }
-    } else {
-      // Fallback: keep enhanced prompt ready & use WaveSpeed if configured, otherwise queue_manual
-      finalPromptUsed = buildHiggsfieldPhotorealisticPrompt(userThemeOrPrompt, { vehicleType });
-      const wsResult = await submitWaveSpeedGeneration({
-        sourceMediaType: isVideoInput ? 'video' : 'image',
-        mediaDataOrUrl: waveSpeedPayload,
-        prompt: promptUsed,
-        negativePrompt: negativePromptUsed,
-        aspectRatio,
-        vehicleType,
-        referenceImage: referenceImagePayload,
-        strength: requestedStrength,
-        durationSec: optimalDurationSec,
-      });
+        // WaveSpeedAI with automatic 5-key rotation (WAVESPEED_API_KEY_1..5)
+        finalPromptUsed = buildHiggsfieldPhotorealisticPrompt(userThemeOrPrompt, { vehicleType });
+        const wsResult = await submitWaveSpeedGeneration({
+          sourceMediaType: isVideoInput ? 'video' : 'image',
+          mediaDataOrUrl: waveSpeedPayload,
+          prompt: promptUsed,
+          negativePrompt: negativePromptUsed,
+          aspectRatio,
+          vehicleType,
+          referenceImage: referenceImagePayload,
+          strength: requestedStrength,
+          durationSec: optimalDurationSec,
+        });
 
-      if (wsResult.ok) {
-        orderProvider = 'wavespeed';
-        orderProviderJobId = wsResult.jobId;
-        orderVideoUrl = wsResult.videoUrl;
-        orderKeySlotUsed = wsResult.keySlotUsed;
-        orderStatus = wsResult.videoUrl ? 'completed' : 'rendering';
-        orderStageIndex = wsResult.videoUrl ? 3 : 2;
-        orderEstimatedWait = 1;
-        orderNotes = `Submitted to render cluster (${optimalDurationSec}s).`;
-      } else if (isVideoInput && isHiggsfieldConfigured() && !publicVideoHttpsUrl) {
-        orderNotes =
-          'Set APP_URL to your public https:// domain so Higgsfield can fetch uploaded video clips.';
+        if (wsResult.ok) {
+          orderProvider = 'wavespeed';
+          orderProviderJobId = wsResult.jobId;
+          orderVideoUrl = wsResult.videoUrl;
+          orderKeySlotUsed = wsResult.keySlotUsed;
+          orderStatus = wsResult.videoUrl ? 'completed' : 'rendering';
+          orderStageIndex = wsResult.videoUrl ? 3 : 2;
+          orderEstimatedWait = 1;
+          orderNotes = `Submitted to render cluster (${optimalDurationSec}s).`;
+        } else if (firestoreCharged || sessionCharged) {
+          generationFailedError =
+            wsResult.reason ||
+            'All WaveSpeed API keys failed or ran out of quota. Your credits have been refunded automatically.';
+        } else if (isVideoInput && isHiggsfieldConfigured() && !publicVideoHttpsUrl) {
+          orderNotes =
+            'Set APP_URL to your public https:// domain so Higgsfield can fetch uploaded video clips.';
+        }
       }
+    } catch (err) {
+      generationFailedError =
+        err instanceof Error ? err.message : 'Unexpected error starting video generation.';
+    }
+
+    if (generationFailedError) {
+      const refundedCredits = await refundChargeIfNeeded(generationFailedError);
+      res.status(502).json({
+        error: generationFailedError,
+        refunded: true,
+        credits: refundedCredits,
+      });
+      return;
     }
 
     const newOrder: VideoOrder = {
@@ -1223,6 +1367,9 @@ async function startServer() {
       watermarkRequired,
       estimatedWaitMinutes: orderEstimatedWait,
       notes: orderNotes,
+      firebaseUserId: verifiedFirebaseUser?.uid || null,
+      creditCost: enforceFirestoreCredits || paywallActive ? creditCost : 0,
+      creditTxId: firestoreCharged ? creditTxId : null,
     };
 
     createOrderRecord(newOrder);
@@ -1233,7 +1380,7 @@ async function startServer() {
     const updatedSession = getOrCreateSession(session.sessionId);
     res.status(201).json({
       order: sanitizePublicOrder(newOrder),
-      credits: updatedSession.credits,
+      credits: enforceFirestoreCredits ? remainingCredits : updatedSession.credits,
     });
   });
 
@@ -1260,10 +1407,21 @@ async function startServer() {
     }
 
     const paywallActive = isPaywallEnabled();
-    if (paywallActive && session.credits < 1) {
+    const creditCost = VIDEO_CREDIT_COST;
+
+    const authCheck = await resolveVerifiedFirebaseUser(req, paywallActive);
+    if (!authCheck.ok) {
+      res.status(authCheck.status).json({ error: authCheck.error });
+      return;
+    }
+    const verifiedFirebaseUser = authCheck.user;
+    const enforceFirestoreCredits = Boolean(verifiedFirebaseUser && isFirebaseAdminConfigured());
+
+    if (!enforceFirestoreCredits && paywallActive && session.credits < creditCost) {
       res.status(402).json({
-        error: 'Active credit required to generate a video.',
+        error: `Insufficient credits. Need ${creditCost} credits to generate a video.`,
         paywallRequired: true,
+        requiredCredits: creditCost,
         credits: session.credits,
       });
       return;
@@ -1351,36 +1509,108 @@ async function startServer() {
       .filter(Boolean)
       .join('. ');
 
-    if (paywallActive && !consumeCredit(session.sessionId)) {
-      res.status(402).json({
-        error: 'Insufficient credits.',
-        paywallRequired: true,
-        credits: 0,
+    const orderId = generateOrderId();
+    const idempotencyKey = String(req.headers['x-idempotency-key'] || '').trim();
+    const creditTxId = `rbg_${idempotencyKey && /^[a-zA-Z0-9_-]{8,100}$/.test(idempotencyKey) ? idempotencyKey : orderId}`;
+    let remainingCredits = session.credits;
+    let firestoreCharged = false;
+    let sessionCharged = false;
+
+    if (enforceFirestoreCredits && verifiedFirebaseUser) {
+      let txResult;
+      try {
+        txResult = await deductUserCreditsAtomically({
+          userId: verifiedFirebaseUser.uid,
+          cost: creditCost,
+          txId: creditTxId,
+          orderId,
+          reason: `Video render (${matchedRecipe.id})`,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Credit verification failed.';
+        res.status(503).json({ error: `Could not verify credit balance: ${msg}` });
+        return;
+      }
+
+      if (!txResult.ok) {
+        res.status(txResult.insufficient ? 402 : 400).json({
+          error: txResult.error || 'Insufficient credits.',
+          paywallRequired: txResult.insufficient,
+          requiredCredits: creditCost,
+          credits: txResult.credits,
+        });
+        return;
+      }
+      remainingCredits = txResult.credits;
+      firestoreCharged = !txResult.deduplicated;
+    } else if (paywallActive) {
+      if (!consumeCredit(session.sessionId, creditCost)) {
+        res.status(402).json({
+          error: `Insufficient credits. Need ${creditCost} credits.`,
+          paywallRequired: true,
+          requiredCredits: creditCost,
+          credits: session.credits,
+        });
+        return;
+      }
+      sessionCharged = true;
+      remainingCredits = Math.max(0, session.credits - creditCost);
+    }
+
+    const refundChargeIfNeeded = async (reason: string): Promise<number> => {
+      if (firestoreCharged && verifiedFirebaseUser) {
+        firestoreCharged = false;
+        const refunded = await refundUserCreditsAtomically({
+          userId: verifiedFirebaseUser.uid,
+          cost: creditCost,
+          txId: creditTxId,
+          orderId,
+          reason,
+        }).catch(() => ({ ok: false, refunded: false, credits: remainingCredits }));
+        if (typeof refunded.credits === 'number') {
+          remainingCredits = refunded.credits;
+        }
+      } else if (sessionCharged) {
+        sessionCharged = false;
+        refundCredit(session.sessionId, creditCost);
+        remainingCredits = getOrCreateSession(session.sessionId).credits;
+      }
+      return remainingCredits;
+    };
+
+    let hfResult;
+    try {
+      hfResult = await submitHiggsfieldVideoEdit({
+        inputVideoUrl: publicVideoHttpsUrl,
+        backgroundReferenceImageUrl: publicRefImageHttpsUrl,
+        themeOrPrompt: selectedScenePrompt,
+        aspectRatio,
+        vehicleType,
+        subjectLockOverride: subjectLockInstruction,
+      });
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : 'Higgsfield video-edit submission error.';
+      const refundedCredits = await refundChargeIfNeeded(errMsg);
+      res.status(502).json({
+        error: errMsg,
+        refunded: true,
+        credits: refundedCredits,
       });
       return;
     }
 
-    const hfResult = await submitHiggsfieldVideoEdit({
-      inputVideoUrl: publicVideoHttpsUrl,
-      backgroundReferenceImageUrl: publicRefImageHttpsUrl,
-      themeOrPrompt: selectedScenePrompt,
-      aspectRatio,
-      vehicleType,
-      subjectLockOverride: subjectLockInstruction,
-    });
-
     if (!hfResult.ok) {
-      if (paywallActive) {
-        addCreditsToSession(session.sessionId, 1, session.activePlan || 'enthusiast');
-      }
+      const failMsg = hfResult.reason || 'Higgsfield video-edit submission failed.';
+      const refundedCredits = await refundChargeIfNeeded(failMsg);
       res.status(502).json({
-        error: hfResult.reason || 'Higgsfield video-edit submission failed.',
+        error: failMsg,
+        refunded: true,
+        credits: refundedCredits,
         enhancedPrompt: hfResult.enhancedPrompt,
       });
       return;
     }
 
-    const orderId = generateOrderId();
     const nowIso = new Date().toISOString();
     const newOrder: VideoOrder = {
       id: orderId,
@@ -1412,6 +1642,9 @@ async function startServer() {
       watermarkRequired: paywallActive && session.activePlan !== 'pro',
       estimatedWaitMinutes: 2,
       notes: 'Submitted to Higgsfield Pro video-edit engine.',
+      firebaseUserId: verifiedFirebaseUser?.uid || null,
+      creditCost: enforceFirestoreCredits || paywallActive ? creditCost : 0,
+      creditTxId: firestoreCharged ? creditTxId : null,
     };
 
     createOrderRecord(newOrder);
@@ -1425,7 +1658,7 @@ async function startServer() {
       provider: 'higgsfield',
       aspect_ratio: aspectRatio,
       prompt: hfResult.enhancedPrompt,
-      credits: updatedSession.credits,
+      credits: enforceFirestoreCredits ? remainingCredits : updatedSession.credits,
       paywallEnabled: paywallActive,
       order: sanitizePublicOrder(newOrder),
     });
@@ -1461,11 +1694,19 @@ async function startServer() {
         notes: 'Render completed on Higgsfield Pro engine.',
       });
     } else if (poll.status === 'failed' && matchingOrder && matchingOrder.status !== 'failed') {
+      const failCost = matchingOrder.creditCost ?? VIDEO_CREDIT_COST;
+      const failNote = `Render failed (${poll.error || 'Higgsfield error'}). ${failCost} credits refunded automatically.`;
+      if (matchingOrder.firebaseUserId && matchingOrder.creditTxId) {
+        void refundUserCreditsAtomically({
+          userId: matchingOrder.firebaseUserId,
+          cost: failCost,
+          txId: matchingOrder.creditTxId,
+          orderId: matchingOrder.id,
+          reason: failNote,
+        });
+      }
       if (isPaywallEnabled()) {
-        failOrderAndRefundOnce(
-          matchingOrder.id,
-          `Render failed (${poll.error || 'Higgsfield error'}). 1 credit refunded automatically.`
-        );
+        failOrderAndRefundOnce(matchingOrder.id, failNote);
       } else {
         updateOrderById(matchingOrder.id, {
           status: 'failed',
@@ -1522,10 +1763,18 @@ async function startServer() {
       }
 
       if (hfPoll.status === 'failed') {
-        const { order: failedOrder } = failOrderAndRefundOnce(
-          order.id,
-          `Render failed (${hfPoll.error || 'Higgsfield error'}). 1 credit refunded automatically.`
-        );
+        const failCost = order.creditCost ?? VIDEO_CREDIT_COST;
+        const failNote = `Render failed (${hfPoll.error || 'Higgsfield error'}). ${failCost} credits refunded automatically.`;
+        if (order.firebaseUserId && order.creditTxId) {
+          void refundUserCreditsAtomically({
+            userId: order.firebaseUserId,
+            cost: failCost,
+            txId: order.creditTxId,
+            orderId: order.id,
+            reason: failNote,
+          });
+        }
+        const { order: failedOrder } = failOrderAndRefundOnce(order.id, failNote);
         res.json({ order: sanitizePublicOrder(failedOrder || order) });
         return;
       }
@@ -1549,10 +1798,18 @@ async function startServer() {
       }
 
       if (poll.status === 'failed') {
-        const { order: failedOrder } = failOrderAndRefundOnce(
-          order.id,
-          `Render failed (${poll.error || 'provider error'}). 1 credit refunded automatically.`
-        );
+        const failCost = order.creditCost ?? VIDEO_CREDIT_COST;
+        const failNote = `Render failed (${poll.error || 'provider error'}). ${failCost} credits refunded automatically.`;
+        if (order.firebaseUserId && order.creditTxId) {
+          void refundUserCreditsAtomically({
+            userId: order.firebaseUserId,
+            cost: failCost,
+            txId: order.creditTxId,
+            orderId: order.id,
+            reason: failNote,
+          });
+        }
+        const { order: failedOrder } = failOrderAndRefundOnce(order.id, failNote);
         res.json({ order: sanitizePublicOrder(failedOrder || order) });
         return;
       }

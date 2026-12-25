@@ -1,4 +1,5 @@
 import { getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firestore';
 import type { PlanId } from '../src/types';
 
@@ -32,6 +33,42 @@ function getAdminDb(): Firestore {
   cachedApp = getApps().length ? getApp() : initializeApp({ projectId });
   cachedDb = getFirestore(cachedApp);
   return cachedDb;
+}
+
+function getAdminAuth() {
+  getAdminDb();
+  return getAuth(cachedApp!);
+}
+
+/**
+ * Cryptographically verifies a Firebase Auth ID token sent by the client.
+ * Returns null if invalid, expired, or Firebase Admin is not configured.
+ */
+export async function verifyFirebaseIdToken(
+  idToken: string
+): Promise<{ uid: string; email?: string | null } | null> {
+  const token = (idToken || '').trim();
+  if (!token || !isFirebaseAdminConfigured()) return null;
+  try {
+    const decoded = await getAdminAuth().verifyIdToken(token);
+    if (!decoded?.uid) return null;
+    return {
+      uid: decoded.uid,
+      email: decoded.email ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function getFirestoreUserCredits(userId: string): Promise<number | null> {
+  const uid = (userId || '').trim();
+  if (!uid || !isFirebaseAdminConfigured()) return null;
+  const db = getAdminDb();
+  const snap = await db.collection('users').doc(uid).get();
+  if (!snap.exists) return 0;
+  const raw = snap.data()?.credits;
+  return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? Math.floor(raw) : 0;
 }
 
 export interface AtomicCreditResult {
@@ -152,4 +189,170 @@ export async function applyWhopCreditsAtomically(params: {
     userId: targetUserId,
     credits: txResult.credits,
   };
+}
+
+export interface CreditDeductionResult {
+  ok: boolean;
+  insufficient: boolean;
+  credits: number;
+  txId: string;
+  deduplicated: boolean;
+  error?: string;
+}
+
+/**
+ * Atomically verifies `users/{userId}.credits >= cost` and deducts `cost`
+ * inside a Firestore transaction. Writes a `credit_ledger/{txId}` entry so
+ * retries are idempotent and refunds can never double-credit.
+ */
+export async function deductUserCreditsAtomically(params: {
+  userId: string;
+  cost: number;
+  txId: string;
+  orderId?: string | null;
+  reason: string;
+}): Promise<CreditDeductionResult> {
+  const uid = (params.userId || '').trim();
+  const safeCost = Math.max(1, Math.floor(params.cost));
+  const safeTxId = params.txId.trim().replace(/[^a-zA-Z0-9._:-]/g, '_').slice(0, 128);
+
+  if (!uid || !safeTxId) {
+    return {
+      ok: false,
+      insufficient: false,
+      credits: 0,
+      txId: safeTxId,
+      deduplicated: false,
+      error: 'Missing userId or transaction id.',
+    };
+  }
+
+  const db = getAdminDb();
+  const userRef = db.collection('users').doc(uid);
+  const ledgerRef = db.collection('credit_ledger').doc(safeTxId);
+  const nowIso = new Date().toISOString();
+
+  return db.runTransaction(async (tx) => {
+    const existingLedger = await tx.get(ledgerRef);
+    const userSnap = await tx.get(userRef);
+    const currentCredits =
+      userSnap.exists && typeof userSnap.data()?.credits === 'number' && Number.isFinite(userSnap.data()!.credits)
+        ? Math.max(0, Math.floor(userSnap.data()!.credits as number))
+        : 0;
+
+    if (existingLedger.exists) {
+      return {
+        ok: true,
+        insufficient: false,
+        credits: currentCredits,
+        txId: safeTxId,
+        deduplicated: true,
+      };
+    }
+
+    if (!userSnap.exists || currentCredits < safeCost) {
+      return {
+        ok: false,
+        insufficient: true,
+        credits: currentCredits,
+        txId: safeTxId,
+        deduplicated: false,
+        error: `Insufficient credits. Need ${safeCost} credits, balance is ${currentCredits}.`,
+      };
+    }
+
+    tx.update(userRef, {
+      credits: FieldValue.increment(-safeCost),
+      updatedAt: nowIso,
+    });
+
+    tx.set(ledgerRef, {
+      txId: safeTxId,
+      userId: uid,
+      orderId: params.orderId || null,
+      type: 'deduct',
+      amount: safeCost,
+      refunded: false,
+      reason: params.reason.slice(0, 200),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+
+    return {
+      ok: true,
+      insufficient: false,
+      credits: currentCredits - safeCost,
+      txId: safeTxId,
+      deduplicated: false,
+    };
+  });
+}
+
+/**
+ * Atomically and idempotently refunds a previously deducted generation charge
+ * inside a Firestore transaction. Impossible to double-refund under concurrency.
+ */
+export async function refundUserCreditsAtomically(params: {
+  userId: string;
+  cost: number;
+  txId: string;
+  orderId?: string | null;
+  reason: string;
+}): Promise<{ ok: boolean; refunded: boolean; credits?: number }> {
+  const uid = (params.userId || '').trim();
+  const safeCost = Math.max(1, Math.floor(params.cost));
+  const safeTxId = params.txId.trim().replace(/[^a-zA-Z0-9._:-]/g, '_').slice(0, 128);
+
+  if (!uid || !safeTxId || !isFirebaseAdminConfigured()) {
+    return { ok: false, refunded: false };
+  }
+
+  const db = getAdminDb();
+  const userRef = db.collection('users').doc(uid);
+  const ledgerRef = db.collection('credit_ledger').doc(safeTxId);
+  const nowIso = new Date().toISOString();
+
+  return db.runTransaction(async (tx) => {
+    const ledgerSnap = await tx.get(ledgerRef);
+    const userSnap = await tx.get(userRef);
+    const currentCredits =
+      userSnap.exists && typeof userSnap.data()?.credits === 'number' && Number.isFinite(userSnap.data()!.credits)
+        ? Math.max(0, Math.floor(userSnap.data()!.credits as number))
+        : 0;
+
+    if (!ledgerSnap.exists) {
+      return { ok: false, refunded: false, credits: currentCredits };
+    }
+
+    const ledgerData = ledgerSnap.data() || {};
+    if (ledgerData.refunded === true || ledgerData.userId !== uid) {
+      return { ok: true, refunded: false, credits: currentCredits };
+    }
+
+    const refundAmount =
+      typeof ledgerData.amount === 'number' && ledgerData.amount > 0
+        ? Math.floor(ledgerData.amount)
+        : safeCost;
+
+    if (userSnap.exists) {
+      tx.update(userRef, {
+        credits: FieldValue.increment(refundAmount),
+        updatedAt: nowIso,
+      });
+    }
+
+    tx.update(ledgerRef, {
+      refunded: true,
+      refundReason: params.reason.slice(0, 200),
+      refundedAt: nowIso,
+      updatedAt: nowIso,
+      ...(params.orderId ? { orderId: params.orderId } : {}),
+    });
+
+    return {
+      ok: true,
+      refunded: true,
+      credits: currentCredits + refundAmount,
+    };
+  });
 }
