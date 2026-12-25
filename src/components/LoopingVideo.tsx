@@ -1,6 +1,58 @@
 import { useEffect, useRef, useState } from 'react';
 
-/** Maps known fast/attached video URLs to their crisp HDR HD poster frames for instant zero-blank painting. */
+/**
+ * Maps known video URLs to zero-B-frame (-bf 0), dense-GOP, audio-free, fast-start
+ * HDR-baked MP4 streams inside /demos/smooth/ for true 0ms loop wrap & zero-copy GPU overlays.
+ */
+export function resolveSmoothVideoUrl(videoUrl: string): string {
+  if (!videoUrl) return videoUrl;
+  if (videoUrl.includes('/demos/smooth/')) return videoUrl;
+  if (videoUrl.includes('sunset-before') || videoUrl.includes('ride-before')) {
+    return '/demos/smooth/ride-before.mp4';
+  }
+  if (videoUrl.includes('sunset-after') || videoUrl.includes('ride-after')) {
+    return '/demos/smooth/ride-after.mp4';
+  }
+  if (videoUrl.includes('police-chase')) {
+    return '/demos/smooth/police-chase.mp4';
+  }
+  if (videoUrl.includes('character-before')) {
+    return '/demos/smooth/character-before.mp4';
+  }
+  if (videoUrl.includes('character-after')) {
+    return '/demos/smooth/character-after.mp4';
+  }
+  if (videoUrl.includes('bike-before')) {
+    return '/demos/smooth/bike-before.mp4';
+  }
+  if (videoUrl.includes('bike-after')) {
+    return '/demos/smooth/bike-after.mp4';
+  }
+  if (videoUrl.includes('snow-before')) {
+    return '/demos/smooth/snow-before.mp4';
+  }
+  if (videoUrl.includes('snow-after')) {
+    return '/demos/smooth/snow-after.mp4';
+  }
+  if (videoUrl.includes('light-before')) {
+    return '/demos/smooth/light-before.mp4';
+  }
+  if (videoUrl.includes('lighting-sunset') || videoUrl.includes('light-golden-sunset')) {
+    return '/demos/smooth/light-sunset.mp4';
+  }
+  if (videoUrl.includes('car-before')) {
+    return '/demos/smooth/car-before.mp4';
+  }
+  if (videoUrl.includes('car-after')) {
+    return '/demos/smooth/car-after.mp4';
+  }
+  if (videoUrl.includes('fall-after')) {
+    return '/demos/smooth/fall-after.mp4';
+  }
+  return videoUrl;
+}
+
+/** Maps known video URLs to their crisp HD poster frames for instant zero-blank painting. */
 export function resolvePosterUrl(videoUrl: string, explicitPoster?: string): string | undefined {
   if (explicitPoster) return explicitPoster;
   if (videoUrl.includes('sunset-before') || videoUrl.includes('ride-before')) {
@@ -30,7 +82,7 @@ export function resolvePosterUrl(videoUrl: string, explicitPoster?: string): str
   if (videoUrl.includes('bike-after')) {
     return '/assets/hd/bike-after-hd.jpg';
   }
-  if (videoUrl.includes('lighting-sunset') || videoUrl.includes('light-golden-sunset')) {
+  if (videoUrl.includes('lighting-sunset') || videoUrl.includes('light-golden-sunset') || videoUrl.includes('light-sunset')) {
     return '/assets/hd/light-sunset-hd.jpg';
   }
   if (videoUrl.includes('light-before')) {
@@ -55,11 +107,10 @@ export function resolvePosterUrl(videoUrl: string, explicitPoster?: string): str
 }
 
 /**
- * In-memory RAM Blob URL cache for zero-latency looping & instant slide/tab switching.
- * Videos stream directly on first load (no startup delay) while caching into RAM in parallel
- * so subsequent plays/switches never hit the network or stall on HTTP range requests.
+ * LRU in-memory RAM Blob cache for pre-warming UPCOMING/INACTIVE clips only.
+ * Never double-downloads an actively streaming <video> element.
  */
-const MAX_BLOB_CACHE_ENTRIES = 20;
+const MAX_BLOB_CACHE_ENTRIES = 16;
 const videoBlobCache = new Map<string, string>();
 const inflightBlobFetches = new Map<string, Promise<string | null>>();
 const preloadedPosters = new Set<string>();
@@ -71,7 +122,6 @@ function isCacheableLocalVideo(url: string): boolean {
 function getCachedBlobUrl(url: string): string | undefined {
   const existing = videoBlobCache.get(url);
   if (!existing) return undefined;
-  // Refresh LRU order
   videoBlobCache.delete(url);
   videoBlobCache.set(url, existing);
   return existing;
@@ -88,27 +138,27 @@ export function prefetchPoster(videoUrl: string, explicitPoster?: string): void 
   img.src = poster;
 }
 
-/** Pre-warms an MP4 clip into RAM as a Blob URL so transitions & loops run at 0ms latency. */
+/** Pre-warms an upcoming/inactive MP4 clip into RAM as a Blob URL for 0ms slide/tab switches. */
 export function prefetchVideo(url: string, explicitPoster?: string): Promise<string | null> {
   if (typeof window === 'undefined' || !url) return Promise.resolve(null);
-  prefetchPoster(url, explicitPoster);
-  if (!isCacheableLocalVideo(url)) return Promise.resolve(null);
+  const smoothUrl = resolveSmoothVideoUrl(url);
+  prefetchPoster(smoothUrl, explicitPoster);
+  if (!isCacheableLocalVideo(smoothUrl)) return Promise.resolve(null);
 
-  const cached = getCachedBlobUrl(url);
+  const cached = getCachedBlobUrl(smoothUrl);
   if (cached) return Promise.resolve(cached);
 
-  const pending = inflightBlobFetches.get(url);
+  const pending = inflightBlobFetches.get(smoothUrl);
   if (pending) return pending;
 
-  const task = fetch(url, { priority: 'low' as RequestPriority })
+  const task = fetch(smoothUrl, { priority: 'low' as RequestPriority })
     .then(async (res) => {
       if (!res.ok) return null;
       const blob = await res.blob();
-      if (!blob.size || blob.size > 6 * 1024 * 1024) return null;
+      if (!blob.size || blob.size > 5 * 1024 * 1024) return null;
       const typedBlob = blob.type === 'video/mp4' ? blob : new Blob([blob], { type: 'video/mp4' });
       const blobUrl = URL.createObjectURL(typedBlob);
 
-      // Evict oldest LRU entry if cache exceeds cap (skip revoking immediately to avoid aborting active tags)
       if (videoBlobCache.size >= MAX_BLOB_CACHE_ENTRIES) {
         const oldestKey = videoBlobCache.keys().next().value;
         if (oldestKey) {
@@ -126,15 +176,15 @@ export function prefetchVideo(url: string, explicitPoster?: string): Promise<str
         }
       }
 
-      videoBlobCache.set(url, blobUrl);
+      videoBlobCache.set(smoothUrl, blobUrl);
       return blobUrl;
     })
     .catch(() => null)
     .finally(() => {
-      inflightBlobFetches.delete(url);
+      inflightBlobFetches.delete(smoothUrl);
     });
 
-  inflightBlobFetches.set(url, task);
+  inflightBlobFetches.set(smoothUrl, task);
   return task;
 }
 
@@ -143,47 +193,40 @@ type VideoWithRVFC = HTMLVideoElement & {
   cancelVideoFrameCallback?: (handle: number) => void;
 };
 
+interface VideoEntry {
+  el: HTMLVideoElement;
+  wantPlay: boolean;
+  inViewport: boolean;
+  priority: boolean;
+}
+
 /**
- * Shared registry of active looping videos: single lightweight watchdog, visibility wake,
- * and first-gesture unlock keep every visible video smoothly playing with zero listener leaks.
+ * High-tech shared scheduler using a single IntersectionObserver (ZERO setInterval/getClientRects reflow).
+ * Keeps visible/near-viewport videos locked on hardware decoders without exhausting the GPU decoder pool.
  */
-const activeVideoRegistry = new Set<HTMLVideoElement>();
+const registry = new Map<HTMLVideoElement, VideoEntry>();
 const modalExemptSet = new WeakSet<HTMLVideoElement>();
 const inflightPlaySet = new WeakSet<HTMLVideoElement>();
 let modalPauseCount = 0;
+let sharedObserver: IntersectionObserver | null = null;
 let globalListenersAttached = false;
-let watchdogTimerId: number | null = null;
 let detachGlobalListeners: (() => void) | null = null;
 
 function isBlockedByModal(el: HTMLVideoElement): boolean {
   return modalPauseCount > 0 && !modalExemptSet.has(el);
 }
 
-/**
- * Pauses all non-exempt background looping videos while a heavy modal (e.g. Upload Editor)
- * is open so GPU/CPU decoders never hang the browser. Returns a cleanup function that resumes them.
- */
-export function acquireModalPause(): () => void {
-  modalPauseCount += 1;
-  activeVideoRegistry.forEach((el) => {
-    if (isBlockedByModal(el) && !el.paused) {
-      el.pause();
-    }
-  });
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    modalPauseCount = Math.max(0, modalPauseCount - 1);
-    if (modalPauseCount === 0) {
-      resumeAllActiveVideos();
-    }
-  };
-}
-
-function isElementRendered(el: HTMLVideoElement): boolean {
-  if (!el.isConnected) return false;
-  return el.getClientRects().length > 0;
+function shouldPlayEntry(entry: VideoEntry): boolean {
+  if (typeof document !== 'undefined' && document.hidden) return false;
+  if (!entry.el.isConnected || !entry.wantPlay) return false;
+  if (isBlockedByModal(entry.el)) return false;
+  // Exempt modal videos always play regardless of observer timing
+  if (modalExemptSet.has(entry.el)) return true;
+  // Skip hidden display:none responsive duplicates cleanly
+  if (entry.el.offsetParent === null && window.getComputedStyle(entry.el).position !== 'fixed') {
+    return false;
+  }
+  return entry.inViewport;
 }
 
 function enforceMutedInline(el: HTMLVideoElement) {
@@ -197,17 +240,16 @@ function enforceMutedInline(el: HTMLVideoElement) {
   el.setAttribute('x5-playsinline', 'true');
 }
 
-function safePlay(el: HTMLVideoElement) {
-  if (typeof document !== 'undefined' && document.hidden) return;
-  if (isBlockedByModal(el)) return;
-  if (!isElementRendered(el)) return;
+function attemptPlay(el: HTMLVideoElement) {
+  const entry = registry.get(el);
+  if (!entry || !shouldPlayEntry(entry)) return;
   enforceMutedInline(el);
 
   if (el.ended) {
     try {
       el.currentTime = 0;
     } catch {
-      // Ignore seek errors before metadata loads
+      // Ignore pre-metadata seek error
     }
   }
 
@@ -215,15 +257,13 @@ function safePlay(el: HTMLVideoElement) {
 
   inflightPlaySet.add(el);
   try {
-    const playPromise = el.play();
-    if (playPromise && typeof playPromise.then === 'function') {
-      playPromise
-        .catch(() => {
-          // Retried cleanly via media events, gesture unlock, or watchdog
-        })
-        .finally(() => {
-          inflightPlaySet.delete(el);
-        });
+    const p = el.play();
+    if (p && typeof p.then === 'function') {
+      p.catch(() => {
+        // Unlocked on next gesture / ready event
+      }).finally(() => {
+        inflightPlaySet.delete(el);
+      });
     } else {
       inflightPlaySet.delete(el);
     }
@@ -232,74 +272,143 @@ function safePlay(el: HTMLVideoElement) {
   }
 }
 
-function resumeAllActiveVideos() {
+function syncEntryPlayback(entry: VideoEntry) {
+  if (shouldPlayEntry(entry)) {
+    attemptPlay(entry.el);
+  } else if (!entry.el.paused) {
+    entry.el.pause();
+  }
+}
+
+function resumeAllEligibleVideos() {
   if (typeof document !== 'undefined' && document.hidden) return;
-  activeVideoRegistry.forEach((el) => {
-    if (el.paused && isElementRendered(el)) {
-      safePlay(el);
-    }
+  registry.forEach((entry) => {
+    syncEntryPlayback(entry);
   });
 }
 
-function ensureGlobalWatchdog() {
+/**
+ * Leak-proof ref-counted pause lock used when the Upload Editor modal opens so background
+ * videos yield GPU decoders completely and resume instantaneously on close.
+ */
+export function acquireModalPause(): () => void {
+  modalPauseCount += 1;
+  registry.forEach((entry) => {
+    if (isBlockedByModal(entry.el) && !entry.el.paused) {
+      entry.el.pause();
+    }
+  });
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    modalPauseCount = Math.max(0, modalPauseCount - 1);
+    if (modalPauseCount === 0) {
+      resumeAllEligibleVideos();
+    }
+  };
+}
+
+function ensureObserver(): IntersectionObserver | null {
+  if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
+    return null;
+  }
+  if (!sharedObserver) {
+    sharedObserver = new IntersectionObserver(
+      (entries) => {
+        for (const obsEntry of entries) {
+          const el = obsEntry.target as HTMLVideoElement;
+          const item = registry.get(el);
+          if (!item) continue;
+          item.inViewport = obsEntry.isIntersecting;
+          syncEntryPlayback(item);
+        }
+      },
+      {
+        rootMargin: '420px 0px',
+        threshold: 0.01,
+      }
+    );
+  }
+  return sharedObserver;
+}
+
+function ensureGlobalListeners() {
   if (typeof window === 'undefined' || globalListenersAttached) return;
   globalListenersAttached = true;
 
   const handleWake = () => {
     if (document.hidden) {
-      activeVideoRegistry.forEach((el) => {
-        if (!el.paused) el.pause();
+      registry.forEach((entry) => {
+        if (!entry.el.paused) entry.el.pause();
       });
     } else {
-      resumeAllActiveVideos();
+      resumeAllEligibleVideos();
     }
   };
 
   const handleGesture = () => {
-    resumeAllActiveVideos();
+    resumeAllEligibleVideos();
+  };
+
+  const handleResize = () => {
+    resumeAllEligibleVideos();
   };
 
   document.addEventListener('visibilitychange', handleWake);
-  window.addEventListener('focus', resumeAllActiveVideos);
-  window.addEventListener('pageshow', resumeAllActiveVideos);
-  window.addEventListener('pointerdown', handleGesture, { passive: true });
-  window.addEventListener('touchstart', handleGesture, { passive: true });
-  window.addEventListener('keydown', handleGesture, { passive: true });
-
-  watchdogTimerId = window.setInterval(() => {
-    resumeAllActiveVideos();
-  }, 1500);
+  window.addEventListener('focus', resumeAllEligibleVideos);
+  window.addEventListener('pageshow', resumeAllEligibleVideos);
+  window.addEventListener('resize', handleResize, { passive: true });
+  window.addEventListener('pointerdown', handleGesture, { passive: true, once: true });
+  window.addEventListener('touchstart', handleGesture, { passive: true, once: true });
 
   detachGlobalListeners = () => {
     document.removeEventListener('visibilitychange', handleWake);
-    window.removeEventListener('focus', resumeAllActiveVideos);
-    window.removeEventListener('pageshow', resumeAllActiveVideos);
+    window.removeEventListener('focus', resumeAllEligibleVideos);
+    window.removeEventListener('pageshow', resumeAllEligibleVideos);
+    window.removeEventListener('resize', handleResize);
     window.removeEventListener('pointerdown', handleGesture);
     window.removeEventListener('touchstart', handleGesture);
-    window.removeEventListener('keydown', handleGesture);
-    if (watchdogTimerId !== null) {
-      window.clearInterval(watchdogTimerId);
-      watchdogTimerId = null;
-    }
+    sharedObserver?.disconnect();
+    sharedObserver = null;
     detachGlobalListeners = null;
     globalListenersAttached = false;
   };
 }
 
-function registerActiveVideo(el: HTMLVideoElement) {
-  ensureGlobalWatchdog();
-  activeVideoRegistry.add(el);
+function registerVideo(el: HTMLVideoElement, wantPlay: boolean, priority: boolean) {
+  ensureGlobalListeners();
+  const observer = ensureObserver();
+  const existing = registry.get(el);
+  if (existing) {
+    existing.wantPlay = wantPlay;
+    existing.priority = priority;
+    syncEntryPlayback(existing);
+    return;
+  }
+
+  const entry: VideoEntry = {
+    el,
+    wantPlay,
+    // Assume visible initially for priority above-the-fold clips (zero waiting for first IO tick)
+    inViewport: priority || !observer,
+    priority,
+  };
+  registry.set(el, entry);
+  observer?.observe(el);
+  syncEntryPlayback(entry);
 }
 
-function unregisterActiveVideo(el: HTMLVideoElement) {
-  activeVideoRegistry.delete(el);
-  if (activeVideoRegistry.size === 0 && detachGlobalListeners) {
+function unregisterVideo(el: HTMLVideoElement) {
+  sharedObserver?.unobserve(el);
+  registry.delete(el);
+  if (registry.size === 0 && detachGlobalListeners) {
     detachGlobalListeners();
   }
 }
 
 interface LoopingVideoProps {
-  /** Direct fast-start MP4 URL */
+  /** Direct MP4 URL (automatically mapped to zero-B-frame /demos/smooth/ when available) */
   src: string;
   /** Optional fallback URL if src fails to load */
   fallbackSrc?: string;
@@ -320,11 +429,11 @@ interface LoopingVideoProps {
 }
 
 /**
- * Zero-blank, butter-smooth modern looping video engine:
- * 1. Uses RAM Blob cache (when already warm) for 0ms looping and slide switches.
- * 2. Uses requestVideoFrameCallback to guarantee real pixels are painted before fade-in (zero black flash).
- * 3. Uses isolated GPU compositor containment so video decoding never causes surrounding UI stutter.
- * 4. Self-heals silently if a browser ever pauses, stalls, or backgrounds a clip.
+ * High-tech zero-copy hardware-overlay looping video player:
+ * 1. Automatically uses zero-B-frame (-bf 0), dense-GOP, audio-free, HDR-baked MP4 streams.
+ * 2. Drops CSS filter from <video> so Chromium promotes playback to zero-copy hardware overlays.
+ * 3. Uses a single shared IntersectionObserver (zero setInterval/getClientRects layout thrashing).
+ * 4. Uses requestVideoFrameCallback for exact compositor frame commit with zero black flash.
  */
 export function LoopingVideo({
   src,
@@ -342,16 +451,21 @@ export function LoopingVideo({
   const retryTimerRef = useRef<number | null>(null);
   const rvfcHandleRef = useRef<number | null>(null);
   const firstFrameFiredRef = useRef(false);
+  const fallbackStageRef = useRef(0);
   const onFirstFrameRef = useRef(onFirstFrame);
   onFirstFrameRef.current = onFirstFrame;
 
-  const resolvedFallback = fallbackSrc || src;
-  const [logicalSrc, setLogicalSrc] = useState(src);
-  const [playbackSrc, setPlaybackSrc] = useState(() => getCachedBlobUrl(src) || src);
-  const [frameReady, setFrameReady] = useState(false);
-  const fallbackAppliedRef = useRef(src === resolvedFallback);
+  const smoothPrimary = resolveSmoothVideoUrl(src);
+  const smoothFallback = fallbackSrc ? resolveSmoothVideoUrl(fallbackSrc) : src;
 
-  const posterUrl = resolvePosterUrl(logicalSrc, posterSrc) || resolvePosterUrl(resolvedFallback);
+  const [logicalSrc, setLogicalSrc] = useState(smoothPrimary);
+  const [playbackSrc, setPlaybackSrc] = useState(() => getCachedBlobUrl(smoothPrimary) || smoothPrimary);
+  const [frameReady, setFrameReady] = useState(false);
+
+  const posterUrl =
+    resolvePosterUrl(src, posterSrc) ||
+    resolvePosterUrl(logicalSrc) ||
+    (fallbackSrc ? resolvePosterUrl(fallbackSrc) : undefined);
 
   const clearTimers = () => {
     if (retryTimerRef.current !== null) {
@@ -363,7 +477,7 @@ export function LoopingVideo({
       try {
         el.cancelVideoFrameCallback(rvfcHandleRef.current);
       } catch {
-        // Ignore stale handle cancellation
+        // Ignore stale handle
       }
       rvfcHandleRef.current = null;
     }
@@ -390,7 +504,7 @@ export function LoopingVideo({
     }
   };
 
-  const scheduleRetry = (el: HTMLVideoElement, delayMs = 200) => {
+  const scheduleRetry = (el: HTMLVideoElement, delayMs = 220) => {
     if (!active || (typeof document !== 'undefined' && document.hidden)) return;
     if (retryTimerRef.current !== null) {
       window.clearTimeout(retryTimerRef.current);
@@ -398,34 +512,24 @@ export function LoopingVideo({
     retryTimerRef.current = window.setTimeout(() => {
       retryTimerRef.current = null;
       if (active && videoRef.current === el) {
-        safePlay(el);
+        attemptPlay(el);
       }
     }, delayMs);
   };
 
-  // Sync src changes — grab RAM Blob immediately if warm, otherwise stream directly and warm RAM in background
+  // Sync src changes — grab RAM Blob immediately if warm, otherwise stream directly (NO double-fetch)
   useEffect(() => {
-    if (src === logicalSrc) {
-      void prefetchVideo(src, posterSrc);
-      return;
-    }
+    const nextSmooth = resolveSmoothVideoUrl(src);
+    if (nextSmooth === logicalSrc) return;
     firstFrameFiredRef.current = false;
+    fallbackStageRef.current = 0;
     setFrameReady(false);
-    setLogicalSrc(src);
-    fallbackAppliedRef.current = src === resolvedFallback;
-    const warmBlob = getCachedBlobUrl(src);
-    setPlaybackSrc(warmBlob || src);
-    if (!warmBlob) {
-      void prefetchVideo(src, posterSrc);
-    }
-  }, [src, resolvedFallback, logicalSrc, posterSrc]);
+    setLogicalSrc(nextSmooth);
+    const warmBlob = getCachedBlobUrl(nextSmooth);
+    setPlaybackSrc(warmBlob || nextSmooth);
+  }, [src, logicalSrc]);
 
-  // Warm the initial src into RAM on mount (without mid-play src swap flicker)
-  useEffect(() => {
-    void prefetchVideo(logicalSrc, posterSrc);
-  }, [logicalSrc, posterSrc]);
-
-  // Drive playback & register in shared watchdog
+  // Register & drive playback via shared IntersectionObserver scheduler
   useEffect(() => {
     const el = videoRef.current;
     if (!el) return;
@@ -442,54 +546,21 @@ export function LoopingVideo({
       scheduleFrameCommit(el);
     }
 
-    if (active) {
-      registerActiveVideo(el);
-      if (!isBlockedByModal(el)) {
-        safePlay(el);
-        scheduleRetry(el, 320);
-      } else if (!el.paused) {
-        el.pause();
-      }
-    } else {
-      unregisterActiveVideo(el);
-      if (retryTimerRef.current !== null) {
-        window.clearTimeout(retryTimerRef.current);
-        retryTimerRef.current = null;
-      }
-      if (!el.paused) {
-        el.pause();
-      }
-    }
+    registerVideo(el, active, priority || allowWhileModalOpen);
 
     return () => {
       modalExemptSet.delete(el);
-      unregisterActiveVideo(el);
+      unregisterVideo(el);
       clearTimers();
     };
-  }, [playbackSrc, active, allowWhileModalOpen]);
-
-  // Handle responsive breakpoint switches (mobile <-> desktop display:none duplicates)
-  useEffect(() => {
-    if (!active) return;
-    const handleResize = () => {
-      const el = videoRef.current;
-      if (!el) return;
-      if (isElementRendered(el)) {
-        safePlay(el);
-      } else if (!el.paused) {
-        el.pause();
-      }
-    };
-    window.addEventListener('resize', handleResize, { passive: true });
-    return () => window.removeEventListener('resize', handleResize);
-  }, [active]);
+  }, [playbackSrc, active, priority, allowWhileModalOpen]);
 
   const handleReady = () => {
     const el = videoRef.current;
     if (!el) return;
     scheduleFrameCommit(el);
     if (active) {
-      safePlay(el);
+      attemptPlay(el);
     }
   };
 
@@ -506,16 +577,10 @@ export function LoopingVideo({
     }
   };
 
-  const handlePause = () => {
-    const el = videoRef.current;
-    if (!el || !active || document.hidden || !isElementRendered(el)) return;
-    scheduleRetry(el, 150);
-  };
-
   const handleEnded = () => {
     const el = videoRef.current;
     if (!el || !active) return;
-    // Allow native loop to run first; only force-reset if browser leaves el.ended true
+    // Safety fallback only if a browser ignores native loop
     window.setTimeout(() => {
       if (videoRef.current === el && el.ended && active && !document.hidden) {
         try {
@@ -523,30 +588,35 @@ export function LoopingVideo({
         } catch {
           // Ignore seek error
         }
-        safePlay(el);
+        attemptPlay(el);
       }
-    }, 120);
+    }, 60);
   };
 
   const handleStalled = () => {
     const el = videoRef.current;
     if (!el || !active || document.hidden) return;
-    scheduleRetry(el, 350);
+    scheduleRetry(el, 300);
   };
 
   const handleError = () => {
-    // If a revoked/stale blob failed, revert cleanly to logical HTTP URL first
+    // 1. If a stale blob URL failed, revert cleanly to HTTP smooth URL
     if (playbackSrc.startsWith('blob:')) {
       videoBlobCache.delete(logicalSrc);
       setPlaybackSrc(logicalSrc);
       return;
     }
-    if (fallbackAppliedRef.current || logicalSrc === resolvedFallback) return;
-    fallbackAppliedRef.current = true;
+    // 2. Fall back from /demos/smooth/* to original src or fallbackSrc
+    const candidates = [src, smoothFallback, fallbackSrc].filter(
+      (u): u is string => Boolean(u && u !== logicalSrc)
+    );
+    const nextUrl = candidates[fallbackStageRef.current];
+    if (!nextUrl) return;
+    fallbackStageRef.current += 1;
     firstFrameFiredRef.current = false;
     setFrameReady(false);
-    setLogicalSrc(resolvedFallback);
-    setPlaybackSrc(getCachedBlobUrl(resolvedFallback) || resolvedFallback);
+    setLogicalSrc(nextUrl);
+    setPlaybackSrc(getCachedBlobUrl(nextUrl) || nextUrl);
   };
 
   const filterClass = fallbackFilterClass ? ` ${fallbackFilterClass}` : '';
@@ -554,7 +624,7 @@ export function LoopingVideo({
   return (
     <div
       aria-label={ariaLabel}
-      className={`relative h-full w-full overflow-hidden bg-[#0b0b0d] isolate [contain:layout_paint_style] [transform:translateZ(0)]${filterClass}`}
+      className={`relative h-full w-full overflow-hidden bg-[#0b0b0d] isolate [contain:strict]${filterClass}`}
     >
       {posterUrl && (
         <img
@@ -564,30 +634,26 @@ export function LoopingVideo({
           loading={priority ? 'eager' : 'lazy'}
           decoding={priority ? 'sync' : 'async'}
           fetchPriority={priority ? 'high' : 'auto'}
-          className="absolute inset-0 z-0 h-full w-full object-cover media-hdr [backface-visibility:hidden]"
+          className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover media-hdr"
         />
       )}
       <video
         ref={videoRef}
         src={playbackSrc}
-        poster={posterUrl}
         autoPlay
         loop
         muted
         playsInline
         disablePictureInPicture
         disableRemotePlayback
-        preload={active ? 'auto' : 'metadata'}
+        preload={priority || active ? 'auto' : 'metadata'}
         onLoadedData={handleReady}
         onCanPlay={handleReady}
-        onCanPlayThrough={handleReady}
         onPlaying={handlePlaying}
-        onPause={handlePause}
         onEnded={handleEnded}
         onStalled={handleStalled}
-        onWaiting={handleStalled}
         onError={handleError}
-        className={`${className} relative z-10 media-hdr [backface-visibility:hidden] transition-opacity duration-300 ease-out ${
+        className={`${className} relative z-10 [transform:translate3d(0,0,0)] transition-opacity duration-200 ease-out ${
           frameReady ? 'opacity-100' : 'opacity-0'
         }`}
       />

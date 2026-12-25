@@ -615,7 +615,15 @@ export default function App() {
     stopRenderPolling();
     idempotencyKeyRef.current = null;
 
-    setUploadedClip({ url: '', fileName: file.name });
+    const localPreviewUrl = (() => {
+      try {
+        return URL.createObjectURL(file);
+      } catch {
+        return undefined;
+      }
+    })();
+
+    setUploadedClip({ url: '', fileName: file.name, localPreviewUrl });
     setUploadProgress(0);
     setScanState('scanning');
 
@@ -672,6 +680,7 @@ export default function App() {
       setUploadedClip({
         url: uploaded.videoUrl || uploaded.url,
         fileName: uploaded.fileName,
+        localPreviewUrl,
         durationSec: uploaded.durationSec ?? (meta.durationSec > 0 ? meta.durationSec : undefined),
         originalDurationSec: uploaded.originalDurationSec,
         trimmedTo10s: uploaded.trimmedTo10s,
@@ -692,6 +701,9 @@ export default function App() {
       if (uploadAbortRef.current !== controller) return;
       setScanState('idle');
       setUploadProgress(null);
+      if (localPreviewUrl) {
+        URL.revokeObjectURL(localPreviewUrl);
+      }
       setUploadedClip(null);
       setTrimNotice(null);
       const msg = err instanceof Error ? err.message : 'Upload failed.';
@@ -1382,7 +1394,7 @@ export default function App() {
         <AnimatePresence>
           {editorOpen && (
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center p-4"
+              className="fixed inset-0 z-[55] flex items-center justify-center p-4"
               role="dialog"
               aria-modal="true"
               aria-labelledby="ridefx-editor-title"

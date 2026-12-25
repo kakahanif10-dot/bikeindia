@@ -330,7 +330,7 @@ export function WhopCheckoutModal({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 transition-opacity duration-150 ${
+      className={`fixed inset-0 z-[75] flex items-center justify-center p-2 sm:p-4 transition-opacity duration-150 ${
         isOpen
           ? 'visible opacity-100 pointer-events-auto'
           : 'invisible opacity-0 pointer-events-none'

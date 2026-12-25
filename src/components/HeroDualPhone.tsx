@@ -137,7 +137,7 @@ export function HeroDualPhone({
     if (prevSlideIndex === null) return;
     const timer = window.setTimeout(() => {
       setPrevSlideIndex(null);
-    }, 650);
+    }, 380);
     return () => window.clearTimeout(timer);
   }, [prevSlideIndex, slideIndex]);
 
@@ -231,11 +231,11 @@ export function HeroDualPhone({
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-3.5">
-            <div className="rotating-beam-btn-ring inline-flex rounded-[11px] p-[2px] shadow-[0_0_24px_rgba(200,255,0,0.34),0_0_46px_rgba(200,255,0,0.18)]">
+            <div className="rotating-beam-btn-ring relative z-30 inline-flex rounded-[11px] p-[2px] shadow-[0_0_24px_rgba(200,255,0,0.34),0_0_46px_rgba(200,255,0,0.18)]">
               <button
                 type="button"
                 onClick={onUploadClick}
-                className="btn-lime-glow inline-flex items-center justify-center gap-2 rounded-[9px] px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-[#050505] transition-all whitespace-nowrap cursor-pointer sm:px-6 sm:py-3.5 sm:text-sm"
+                className="btn-lime-glow relative z-30 inline-flex items-center justify-center gap-2 rounded-[9px] px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-[#050505] transition-all whitespace-nowrap cursor-pointer sm:px-6 sm:py-3.5 sm:text-sm"
               >
                 <span>{activeSlide.ctaLabel}</span>
                 <ArrowRight className="h-4 w-4 stroke-[2.6]" aria-hidden="true" />
@@ -245,7 +245,7 @@ export function HeroDualPhone({
             <button
               type="button"
               onClick={onSeeExamples}
-              className="inline-flex items-center justify-center rounded-md border border-[#303034] bg-[#111113] px-5 py-3 text-xs font-semibold uppercase tracking-wide text-zinc-100 hover:border-white/50 hover:text-white transition-colors whitespace-nowrap cursor-pointer sm:px-6 sm:py-3.5 sm:text-sm"
+              className="relative z-30 inline-flex items-center justify-center rounded-md border border-[#303034] bg-[#111113] px-5 py-3 text-xs font-semibold uppercase tracking-wide text-zinc-100 hover:border-white/50 hover:text-white transition-colors whitespace-nowrap cursor-pointer sm:px-6 sm:py-3.5 sm:text-sm"
             >
               See Examples
             </button>
@@ -284,17 +284,14 @@ export function HeroDualPhone({
                 {HERO_SLIDES.map((slide, idx) => {
                   const isActive = idx === slideIndex;
                   const isPrev = idx === prevSlideIndex && idx !== slideIndex;
-                  const isNext = idx === nextSlideIndex && idx !== slideIndex && !isPrev;
-                  if (!isActive && !isPrev && !isNext) return null;
+                  if (!isActive && !isPrev) return null;
                   return (
                     <div
                       key={`${slide.id}-before-layer`}
-                      className={`absolute inset-0 transition-opacity duration-500 ease-out [backface-visibility:hidden] ${
+                      className={`absolute inset-0 transition-opacity duration-300 ease-out [backface-visibility:hidden] ${
                         isActive
                           ? 'z-10 opacity-100'
-                          : isPrev
-                          ? 'z-[5] opacity-100 pointer-events-none'
-                          : 'z-0 opacity-0 pointer-events-none'
+                          : 'z-[5] opacity-100 pointer-events-none'
                       }`}
                     >
                       <LoopingVideo
@@ -371,17 +368,14 @@ export function HeroDualPhone({
                 {HERO_SLIDES.map((slide, idx) => {
                   const isActive = idx === slideIndex;
                   const isPrev = idx === prevSlideIndex && idx !== slideIndex;
-                  const isNext = idx === nextSlideIndex && idx !== slideIndex && !isPrev;
-                  if (!isActive && !isPrev && !isNext) return null;
+                  if (!isActive && !isPrev) return null;
                   return (
                     <div
                       key={`${slide.id}-after-layer`}
-                      className={`absolute inset-0 transition-opacity duration-500 ease-out [backface-visibility:hidden] ${
+                      className={`absolute inset-0 transition-opacity duration-300 ease-out [backface-visibility:hidden] ${
                         isActive
                           ? 'z-10 opacity-100'
-                          : isPrev
-                          ? 'z-[5] opacity-100 pointer-events-none'
-                          : 'z-0 opacity-0 pointer-events-none'
+                          : 'z-[5] opacity-100 pointer-events-none'
                       }`}
                     >
                       <LoopingVideo
