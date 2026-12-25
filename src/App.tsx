@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { ArrowRight, Bike, Car, CheckCircle2, Download, Film, ImagePlus, Loader2, Lock, X } from 'lucide-react';
+import { ArrowRight, Bike, Car, CheckCircle2, Download, Film, ImagePlus, Loader2, Lock, X, Zap } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import {
@@ -1415,7 +1415,11 @@ export default function App() {
                 transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
                 className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#222224] bg-[#0b0b0d] shadow-2xl"
               >
-                <div className="flex items-start justify-between gap-4 border-b border-[#1f1f22] px-6 py-4">
+                <div
+                  className={`flex items-start justify-between gap-4 border-b border-[#1f1f22] px-6 py-4 transition-opacity duration-200 ${
+                    !hasCredits ? 'pointer-events-none select-none opacity-25 brightness-50' : ''
+                  }`}
+                >
                   <div className="min-w-0 flex-1">
                     <h2
                       id="ridefx-editor-title"
@@ -1437,7 +1441,14 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="overflow-y-auto p-6">
+                <div
+                  className={`overflow-y-auto p-6 transition-all duration-200 ${
+                    !hasCredits
+                      ? 'pointer-events-none select-none opacity-30 brightness-[0.38] saturate-50'
+                      : ''
+                  }`}
+                  aria-hidden={!hasCredits}
+                >
                   <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
                     <div className="space-y-5 lg:col-span-7">
                       <StudioDropzone
@@ -1849,7 +1860,8 @@ export default function App() {
                               src={selectedRecipe.previewVideoUrl}
                               fallbackSrc={selectedRecipe.previewFallbackUrl}
                               priority
-                              allowWhileModalOpen
+                              active={hasCredits}
+                              allowWhileModalOpen={hasCredits}
                               ariaLabel={`${selectedRecipe.title} preview`}
                               className="h-full w-full object-cover"
                             />
@@ -1920,6 +1932,140 @@ export default function App() {
                     </div>
                   </div>
                 </div>
+
+                {/* Darker Paywall Top-Up Overlay sitting directly over the visible upload editor */}
+                {!hasCredits && (
+                  <div className="absolute inset-0 z-30 flex items-center justify-center overflow-y-auto bg-black/68 p-4 sm:p-6">
+                    <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl border border-[#C8FF00]/40 bg-[#09090b]/96 shadow-[0_32px_96px_rgba(0,0,0,0.95),0_0_52px_rgba(200,255,0,0.1)]">
+                      {/* Electric-lime top accent bar */}
+                      <div
+                        aria-hidden="true"
+                        className="h-[2px] w-full bg-gradient-to-r from-transparent via-[#C8FF00] to-transparent"
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() => setEditorOpen(false)}
+                        aria-label="Close paywall"
+                        className="absolute right-3.5 top-3.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-black/70 text-zinc-400 transition-colors hover:border-white/40 hover:text-white cursor-pointer"
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                      </button>
+
+                      <div className="p-5 sm:p-7">
+                        <div className="flex flex-col items-center text-center">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#C8FF00]/40 bg-[#C8FF00]/10 px-3 py-1 font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#C8FF00]">
+                            <Lock className="h-3 w-3" aria-hidden="true" />
+                            <span>Credits Required to Upload</span>
+                          </span>
+                          <h3 className="mt-3 font-display text-xl font-extrabold uppercase tracking-tight text-white sm:text-2xl">
+                            Unlock Upload &amp; Start Creating
+                          </h3>
+                          <p className="mt-1.5 max-w-md text-xs leading-relaxed text-zinc-400 sm:text-[13px]">
+                            The studio editor is ready right behind this screen. Top up once to upload your clip and render HD video swaps instantly.
+                          </p>
+                        </div>
+
+                        <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3 sm:gap-3">
+                          {(
+                            [
+                              {
+                                key: 'rider' as WhopProductKey,
+                                badge: 'Starter',
+                                videos: Math.floor(WHOP_PRODUCTS.rider.credits / VIDEO_CREDIT_COST),
+                                featured: false,
+                              },
+                              {
+                                key: 'basic' as WhopProductKey,
+                                badge: 'Most Popular',
+                                videos: Math.floor(WHOP_PRODUCTS.basic.credits / VIDEO_CREDIT_COST),
+                                featured: true,
+                              },
+                              {
+                                key: 'creator' as WhopProductKey,
+                                badge: 'Best Value',
+                                videos: Math.floor(WHOP_PRODUCTS.creator.credits / VIDEO_CREDIT_COST),
+                                featured: false,
+                              },
+                            ] as const
+                          ).map((tier) => {
+                            const product = WHOP_PRODUCTS[tier.key];
+                            return (
+                              <button
+                                key={tier.key}
+                                type="button"
+                                onMouseEnter={() => handlePrewarmProduct(tier.key)}
+                                onFocus={() => handlePrewarmProduct(tier.key)}
+                                onClick={() => handleWhopCheckout(tier.key)}
+                                className={`group relative flex flex-col items-start rounded-xl border p-4 text-left transition-all cursor-pointer ${
+                                  tier.featured
+                                    ? 'border-[#C8FF00]/80 bg-[#C8FF00]/[0.07] shadow-[0_0_28px_rgba(200,255,0,0.14)] hover:bg-[#C8FF00]/[0.12]'
+                                    : 'border-[#26262a] bg-[#0f0f12] hover:border-[#C8FF00]/55 hover:bg-[#141418]'
+                                }`}
+                              >
+                                <span
+                                  className={`font-mono text-[9.5px] font-bold uppercase tracking-[0.12em] ${
+                                    tier.featured ? 'text-[#C8FF00]' : 'text-zinc-400'
+                                  }`}
+                                >
+                                  {tier.badge}
+                                </span>
+                                <span className="mt-1 font-display text-base font-extrabold text-white">
+                                  {product.label}
+                                </span>
+                                <span className="mt-2 font-display text-2xl font-extrabold text-white tabular-nums">
+                                  ₹{product.priceInr.toLocaleString('en-IN')}
+                                </span>
+                                <span className="mt-1 inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-[#C8FF00] tabular-nums">
+                                  <Zap className="h-3 w-3" aria-hidden="true" />
+                                  <span>{product.credits} credits</span>
+                                </span>
+                                <span className="mt-0.5 text-[11px] text-zinc-400 tabular-nums">
+                                  Up to {tier.videos} HD videos
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="mt-5 space-y-2.5">
+                          <button
+                            type="button"
+                            onMouseEnter={() => handlePrewarmProduct('basic')}
+                            onClick={() => handleWhopCheckout('basic')}
+                            className="btn-lime-glow flex w-full items-center justify-center gap-2 rounded-lg px-5 py-3 text-xs font-extrabold uppercase tracking-wider text-[#050505] transition-all cursor-pointer sm:text-sm"
+                          >
+                            <Zap className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
+                            <span>
+                              Top Up &amp; Unlock Now · ₹{WHOP_PRODUCTS.basic.priceInr.toLocaleString('en-IN')}
+                            </span>
+                            <ArrowRight className="h-4 w-4 stroke-[2.5]" aria-hidden="true" />
+                          </button>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+                            <span className="font-mono tabular-nums">
+                              Your balance: <strong className="text-zinc-200">{displayedCredits} credits</strong> · {VIDEO_CREDIT_COST}/video
+                            </span>
+                            {!localAccount?.uid ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAuthMode('login');
+                                  setAuthOpen(true);
+                                }}
+                                className="font-semibold text-[#C8FF00] hover:underline cursor-pointer"
+                              >
+                                Already topped up? Sign in
+                              </button>
+                            ) : (
+                              <span className="font-mono text-zinc-500">One-time payment · Instant unlock</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </motion.div>
             </div>
           )}

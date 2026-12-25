@@ -34,7 +34,7 @@ const HERO_SLIDES: HeroSlide[] = [
     id: 'car-chase',
     prefix: 'ADD A',
     word: 'CAR CHASE.',
-    ctaLabel: 'TRY CAR CHASE',
+    ctaLabel: 'UPLOAD YOUR CLIP',
     cardLabel: 'Chase car',
     cardValue: 'Beach Cruiser',
     beforeVideoUrl: '/assets/aistudio/ride-before__1__e605d2ea.mp4',
@@ -230,25 +230,17 @@ export function HeroDualPhone({
             add a car chase.
           </p>
 
-          <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-3.5">
-            <div className="rotating-beam-btn-ring relative z-30 inline-flex rounded-[11px] p-[2px] shadow-[0_0_24px_rgba(200,255,0,0.34),0_0_46px_rgba(200,255,0,0.18)]">
+          <div className="mt-7 flex items-center sm:mt-9">
+            <div className="rotating-beam-btn-ring relative z-30 inline-flex w-full max-w-[380px] rounded-[14px] p-[2.5px] shadow-[0_0_32px_rgba(200,255,0,0.42),0_0_64px_rgba(200,255,0,0.22)] sm:w-auto sm:max-w-none">
               <button
                 type="button"
                 onClick={onUploadClick}
-                className="btn-lime-glow relative z-30 inline-flex items-center justify-center gap-2 rounded-[9px] px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-[#050505] transition-all whitespace-nowrap cursor-pointer sm:px-6 sm:py-3.5 sm:text-sm"
+                className="btn-lime-glow relative z-30 inline-flex w-full items-center justify-center gap-3 rounded-[11.5px] px-8 py-4 text-sm font-extrabold uppercase tracking-[0.06em] text-[#050505] transition-all whitespace-nowrap cursor-pointer sm:w-auto sm:px-11 sm:py-5 sm:text-base lg:px-14 lg:py-[22px] lg:text-lg"
               >
                 <span>{activeSlide.ctaLabel}</span>
-                <ArrowRight className="h-4 w-4 stroke-[2.6]" aria-hidden="true" />
+                <ArrowRight className="h-5 w-5 stroke-[2.8] sm:h-6 sm:w-6" aria-hidden="true" />
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={onSeeExamples}
-              className="relative z-30 inline-flex items-center justify-center rounded-md border border-[#303034] bg-[#111113] px-5 py-3 text-xs font-semibold uppercase tracking-wide text-zinc-100 hover:border-white/50 hover:text-white transition-colors whitespace-nowrap cursor-pointer sm:px-6 sm:py-3.5 sm:text-sm"
-            >
-              See Examples
-            </button>
           </div>
         </motion.div>
 
