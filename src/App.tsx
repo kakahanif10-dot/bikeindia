@@ -1370,7 +1370,7 @@ export default function App() {
         <AnimatePresence>
           {editorOpen && (
             <div
-              className="fixed inset-0 z-50 flex items-center justify-center p-4"
+              className="fixed inset-0 z-[60] flex items-center justify-center p-4"
               role="dialog"
               aria-modal="true"
               aria-labelledby="ridefx-editor-title"
@@ -1417,7 +1417,7 @@ export default function App() {
                     type="button"
                     onClick={() => setEditorOpen(false)}
                     aria-label="Close editor"
-                    className="rounded-md border border-[#2a2a2e] p-1.5 text-zinc-400 hover:border-white/40 hover:text-white cursor-pointer"
+                    className="relative z-50 rounded-md border border-[#2a2a2e] p-1.5 text-zinc-400 hover:border-white/40 hover:text-white cursor-pointer"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -1448,7 +1448,7 @@ export default function App() {
                               type="button"
                               onClick={() => setVehicleType('motorcycle')}
                               aria-pressed={vehicleType === 'motorcycle'}
-                              className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                              className={`relative z-50 inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                                 vehicleType === 'motorcycle'
                                   ? 'border-[#C8FF00] bg-[#C8FF00]/12 text-[#C8FF00]'
                                   : 'border-[#222224] bg-[#111113] text-zinc-400 hover:text-zinc-100'
@@ -1461,7 +1461,7 @@ export default function App() {
                               type="button"
                               onClick={() => setVehicleType('car')}
                               aria-pressed={vehicleType === 'car'}
-                              className={`inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                              className={`relative z-50 inline-flex items-center justify-center gap-1.5 rounded-md border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                                 vehicleType === 'car'
                                   ? 'border-[#C8FF00] bg-[#C8FF00]/12 text-[#C8FF00]'
                                   : 'border-[#222224] bg-[#111113] text-zinc-400 hover:text-zinc-100'
@@ -1482,7 +1482,7 @@ export default function App() {
                                 type="button"
                                 onClick={() => setAspectRatio(ratio)}
                                 aria-pressed={aspectRatio === ratio}
-                                className={`rounded-md border px-3 py-2 font-mono text-xs font-semibold transition-colors cursor-pointer ${
+                                className={`relative z-50 rounded-md border px-3 py-2 font-mono text-xs font-semibold transition-colors cursor-pointer ${
                                   aspectRatio === ratio
                                     ? 'border-[#C8FF00] bg-[#C8FF00]/12 text-[#C8FF00]'
                                     : 'border-[#222224] bg-[#111113] text-zinc-400 hover:text-zinc-100'
@@ -1545,7 +1545,7 @@ export default function App() {
                                         setSelectedLookId(lid);
                                       }}
                                       aria-pressed={active}
-                                      className={`rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                                      className={`relative z-50 rounded-md border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
                                         active
                                           ? 'border-[#C8FF00] bg-[#C8FF00] text-[#050505]'
                                           : 'border-[#2c2c30] bg-[#111113] text-zinc-300 hover:border-white/40 hover:text-white'
@@ -1598,7 +1598,7 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={handleClearReferencePhoto}
-                                  className="text-[11px] text-zinc-400 hover:text-rose-400 cursor-pointer"
+                                  className="relative z-50 text-[11px] text-zinc-400 hover:text-rose-400 cursor-pointer"
                                 >
                                   Remove
                                 </button>
@@ -1720,21 +1720,21 @@ export default function App() {
                                     <button
                                       type="button"
                                       onClick={() => handleWhopCheckout('rider')}
-                                      className="rounded-md bg-[#C8FF00] px-2.5 py-1.5 text-[11px] font-extrabold text-[#050505] hover:bg-[#d8ff40] cursor-pointer"
+                                      className="relative z-50 rounded-md bg-[#C8FF00] px-2.5 py-1.5 text-[11px] font-extrabold text-[#050505] hover:bg-[#d8ff40] cursor-pointer"
                                     >
                                       Rider ₹999 · 100 cr
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleWhopCheckout('basic')}
-                                      className="rounded-md border border-white/20 bg-[#111113] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:border-[#C8FF00] cursor-pointer"
+                                      className="relative z-50 rounded-md border border-white/20 bg-[#111113] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:border-[#C8FF00] cursor-pointer"
                                     >
                                       Basic ₹2,899 · 220 cr
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleWhopCheckout('creator')}
-                                      className="rounded-md border border-white/20 bg-[#111113] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:border-[#C8FF00] cursor-pointer"
+                                      className="relative z-50 rounded-md border border-white/20 bg-[#111113] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:border-[#C8FF00] cursor-pointer"
                                     >
                                       Creator ₹5,899 · 600 cr
                                     </button>
@@ -1751,7 +1751,7 @@ export default function App() {
                         onClick={() => void handleGenerate()}
                         disabled={generating || scanState === 'scanning'}
                         aria-busy={generating}
-                        className="flex w-full items-center justify-center gap-2 rounded-md bg-[#C8FF00] px-6 py-3.5 text-xs font-extrabold uppercase tracking-wider text-[#050505] hover:bg-[#d8ff40] disabled:cursor-not-allowed disabled:opacity-65 transition-colors cursor-pointer sm:text-sm"
+                        className="relative z-50 flex w-full items-center justify-center gap-2 rounded-md bg-[#C8FF00] px-6 py-3.5 text-xs font-extrabold uppercase tracking-wider text-[#050505] hover:bg-[#d8ff40] disabled:cursor-not-allowed disabled:opacity-65 transition-colors cursor-pointer sm:text-sm"
                       >
                         {generating ? (
                           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -1786,7 +1786,7 @@ export default function App() {
                                   setEditorOpen(false);
                                   navigate(`/order/${ord.id}`);
                                 }}
-                                className="inline-flex items-center gap-2 rounded-md border border-[#222224] bg-[#050505] px-2.5 py-1 text-xs text-zinc-200 hover:border-[#C8FF00] cursor-pointer"
+                                className="relative z-50 inline-flex items-center gap-2 rounded-md border border-[#222224] bg-[#050505] px-2.5 py-1 text-xs text-zinc-200 hover:border-[#C8FF00] cursor-pointer"
                               >
                                 <span className="font-mono font-semibold">{ord.id}</span>
                               </button>
@@ -1820,7 +1820,7 @@ export default function App() {
                               autoPlay
                               loop
                               playsInline
-                              preload="metadata"
+                              preload="none"
                               className="h-full w-full object-contain bg-black"
                             />
                           ) : isLooksRecipe ? (
@@ -1866,7 +1866,7 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => handleOpenPlan('enthusiast')}
-                              className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#C8FF00]/40 bg-black/75 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#C8FF00] backdrop-blur-md hover:bg-black/90 transition-colors cursor-pointer"
+                              className="absolute right-3 top-3 z-50 inline-flex items-center gap-1.5 rounded-full border border-[#C8FF00]/40 bg-black/75 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#C8FF00] backdrop-blur-md hover:bg-black/90 transition-colors cursor-pointer"
                             >
                               <Lock className="h-3 w-3" aria-hidden="true" />
                               <span>Whop Paywall</span>
@@ -1893,7 +1893,7 @@ export default function App() {
                                   setEditorOpen(false);
                                   navigate(`/order/${renderedOrderId}`);
                                 }}
-                                className="rounded-md border border-[#2c2c30] bg-[#111113] px-3 py-2 text-[11px] font-semibold text-zinc-200 hover:border-[#C8FF00] hover:text-white cursor-pointer"
+                                className="relative z-50 rounded-md border border-[#2c2c30] bg-[#111113] px-3 py-2 text-[11px] font-semibold text-zinc-200 hover:border-[#C8FF00] hover:text-white cursor-pointer"
                               >
                                 Details
                               </button>

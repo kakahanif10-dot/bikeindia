@@ -149,7 +149,7 @@ export function ChromeText({
 
   return (
     <span
-      className={`${
+      className={`pointer-events-none ${
         fullWidthMobile ? 'flex w-full sm:inline-flex sm:w-auto' : 'inline-flex'
       } max-w-full items-center align-middle ${className}`}
     >
@@ -159,7 +159,7 @@ export function ChromeText({
         preserveAspectRatio={align === 'center' ? 'xMidYMid meet' : 'xMinYMid meet'}
         aria-hidden="true"
         role="presentation"
-        className={`block ${
+        className={`pointer-events-none block ${
           fullWidthMobile ? 'h-auto w-full sm:h-[1em] sm:w-auto' : 'h-[1em] w-auto'
         } max-w-full overflow-visible`}
       >

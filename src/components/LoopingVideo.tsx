@@ -55,44 +55,34 @@ export function resolvePosterUrl(videoUrl: string, explicitPoster?: string): str
 }
 
 /**
- * Mobile hardware decoder guard:
- * iOS Safari and Android Chrome typically crash, freeze, or stall when more than 4–6
- * H.264 <video> elements hold active hardware decoders simultaneously.
- * On Windows/desktop this pool is bypassed so desktop playback stays 100% unchanged.
+ * Global single-active-video decoder pool:
+ * Ensures at most 1 <video> element decodes and plays at any moment across
+ * desktop and mobile so CPU, RAM, and bandwidth stay minimal under high traffic.
  */
-const MAX_MOBILE_ACTIVE_VIDEOS = 4;
+const MAX_ACTIVE_VIDEOS = 1;
 
 interface PoolEntry {
   id: string;
-  priority: boolean;
+  priority: number; // higher wins: hover (3) > modal/explicit priority (2) > scrolled in-view (1)
   setGranted: (granted: boolean) => void;
 }
 
-const mobilePoolEntries = new Map<string, PoolEntry>();
-let mobilePoolOrder: string[] = [];
+const activePoolEntries = new Map<string, PoolEntry>();
+let activePoolOrder: string[] = [];
 
-function isMobileVideoBudget(): boolean {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-    return false;
-  }
-  return window.matchMedia('(max-width: 1023px), (pointer: coarse)').matches;
-}
-
-function rebalanceMobilePool() {
-  const candidates = mobilePoolOrder
-    .map((id) => mobilePoolEntries.get(id))
+function rebalanceVideoPool() {
+  const candidates = activePoolOrder
+    .map((id) => activePoolEntries.get(id))
     .filter((entry): entry is PoolEntry => Boolean(entry));
 
-  // Keep priority (hero / active showcase) videos first, then most recently entered visible cards.
-  const priorityEntries = candidates.filter((e) => e.priority);
-  const regularEntries = candidates.filter((e) => !e.priority);
+  const ranked = [...candidates].sort((a, b) => {
+    if (b.priority !== a.priority) return b.priority - a.priority;
+    return activePoolOrder.indexOf(b.id) - activePoolOrder.indexOf(a.id);
+  });
 
   const winners = new Set<string>();
-  for (let i = priorityEntries.length - 1; i >= 0 && winners.size < MAX_MOBILE_ACTIVE_VIDEOS; i--) {
-    winners.add(priorityEntries[i].id);
-  }
-  for (let i = regularEntries.length - 1; i >= 0 && winners.size < MAX_MOBILE_ACTIVE_VIDEOS; i--) {
-    winners.add(regularEntries[i].id);
+  for (let i = 0; i < ranked.length && winners.size < MAX_ACTIVE_VIDEOS; i++) {
+    winners.add(ranked[i].id);
   }
 
   for (const entry of candidates) {
@@ -100,18 +90,18 @@ function rebalanceMobilePool() {
   }
 }
 
-function acquireMobileSlot(id: string, priority: boolean, setGranted: (granted: boolean) => void) {
-  mobilePoolEntries.set(id, { id, priority, setGranted });
-  mobilePoolOrder = mobilePoolOrder.filter((existing) => existing !== id);
-  mobilePoolOrder.push(id);
-  rebalanceMobilePool();
+function acquireVideoSlot(id: string, priority: number, setGranted: (granted: boolean) => void) {
+  activePoolEntries.set(id, { id, priority, setGranted });
+  activePoolOrder = activePoolOrder.filter((existing) => existing !== id);
+  activePoolOrder.push(id);
+  rebalanceVideoPool();
 }
 
-function releaseMobileSlot(id: string) {
-  if (!mobilePoolEntries.has(id)) return;
-  mobilePoolEntries.delete(id);
-  mobilePoolOrder = mobilePoolOrder.filter((existing) => existing !== id);
-  rebalanceMobilePool();
+function releaseVideoSlot(id: string) {
+  if (!activePoolEntries.has(id)) return;
+  activePoolEntries.delete(id);
+  activePoolOrder = activePoolOrder.filter((existing) => existing !== id);
+  rebalanceVideoPool();
 }
 
 interface LoopingVideoProps {
@@ -125,18 +115,20 @@ interface LoopingVideoProps {
   fallbackFilterClass?: string;
   className?: string;
   ariaLabel?: string;
-  /** Set true for above-the-fold hero & active showcase videos to bypass IntersectionObserver and preload eagerly */
+  /** Set true for the primary visible hero/showcase/modal video */
   priority?: boolean;
-  /** Optional play/pause gate used by double-buffered switchers (keeps last frame visible when false) */
+  /** Optional play/pause gate used by switchers */
   active?: boolean;
+  /** When true, displays only the static poster image until hovered/focused */
+  playOnHover?: boolean;
 }
 
 /**
- * Ultra-smooth, HDR-crisp, mobile-crash-safe looping video engine:
- * 1. Instant HD/HDR poster backdrop eliminates black frames before first decode & when evicted on mobile.
- * 2. IntersectionObserver pauses offscreen cards to save battery & decoder budget.
- * 3. On mobile/coarse-pointer viewports, caps active hardware video decoders at 4 & cleanly unloads evicted src attributes.
- * 4. Desktop/Windows bypasses the mobile cap for identical, zero-compromise playback.
+ * Ultra-lightweight looping video engine for high-traffic pages:
+ * 1. Always renders a static poster <img> with preload="none" on <video>.
+ * 2. Allows at most 1 active <video> decoder across the entire page at a time.
+ * 3. Releases evicted hardware decoders immediately (pause + remove src + load).
+ * 4. Always non-blocking to pointer events (pointer-events-none) so parent buttons always work.
  */
 export function LoopingVideo({
   src,
@@ -147,6 +139,7 @@ export function LoopingVideo({
   ariaLabel,
   priority = false,
   active = true,
+  playOnHover = false,
 }: LoopingVideoProps) {
   const poolId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -155,33 +148,12 @@ export function LoopingVideo({
 
   const [activeSrc, setActiveSrc] = useState(src);
   const [inView, setInView] = useState(priority);
-  const [isMobile, setIsMobile] = useState(() => isMobileVideoBudget());
-  const [mobileSlotGranted, setMobileSlotGranted] = useState(!isMobileVideoBudget());
+  const [hovered, setHovered] = useState(false);
+  const [slotGranted, setSlotGranted] = useState(false);
   const [frameReady, setFrameReady] = useState(false);
   const fallbackAppliedRef = useRef(src === resolvedFallback);
 
   const posterUrl = resolvePosterUrl(activeSrc, posterSrc) || resolvePosterUrl(resolvedFallback);
-
-  // Track responsive viewport/pointer changes for mobile decoder budgeting
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(max-width: 1023px), (pointer: coarse)');
-    const sync = () => {
-      const mobileNow = mq.matches;
-      setIsMobile(mobileNow);
-      if (!mobileNow) {
-        releaseMobileSlot(poolId);
-        setMobileSlotGranted(true);
-      }
-    };
-    sync();
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', sync);
-      return () => mq.removeEventListener('change', sync);
-    }
-    mq.addListener(sync);
-    return () => mq.removeListener(sync);
-  }, [poolId]);
 
   // Sync src prop changes cleanly without flashing blank
   useEffect(() => {
@@ -191,15 +163,11 @@ export function LoopingVideo({
     fallbackAppliedRef.current = src === resolvedFallback;
   }, [src, resolvedFallback, activeSrc]);
 
-  // Viewport-aware hardware decoder budgeting for non-priority clips
+  // Viewport visibility observer (only tracks when needed)
   useEffect(() => {
-    if (priority) {
-      setInView(true);
-      return;
-    }
     const node = containerRef.current;
     if (!node || typeof IntersectionObserver === 'undefined') {
-      setInView(true);
+      setInView(priority);
       return;
     }
 
@@ -209,100 +177,82 @@ export function LoopingVideo({
         setInView(Boolean(entry?.isIntersecting));
       },
       {
-        rootMargin: isMobile ? '90px 40px' : '160px 80px',
-        threshold: 0.01,
+        rootMargin: '40px 0px',
+        threshold: 0.2,
       }
     );
 
     observer.observe(node);
     return () => observer.disconnect();
-  }, [priority, isMobile]);
+  }, [priority]);
 
-  const wantsPlayback = (priority || inView) && active;
+  const wantsPlayback = active && (hovered || (!playOnHover && inView));
+  const poolPriority = hovered ? 3 : priority ? 2 : 1;
 
-  // Register/release slot in the mobile decoder pool
+  // Register/release the single global active video slot
   useEffect(() => {
-    if (!isMobile) {
-      setMobileSlotGranted(true);
-      return;
-    }
-
     if (wantsPlayback) {
-      acquireMobileSlot(poolId, priority, (granted) => {
-        setMobileSlotGranted(granted);
+      acquireVideoSlot(poolId, poolPriority, (granted) => {
+        setSlotGranted(granted);
         if (!granted) {
           setFrameReady(false);
         }
       });
     } else {
-      setMobileSlotGranted(false);
+      setSlotGranted(false);
       setFrameReady(false);
-      releaseMobileSlot(poolId);
+      releaseVideoSlot(poolId);
     }
 
     return () => {
-      releaseMobileSlot(poolId);
+      releaseVideoSlot(poolId);
     };
-  }, [isMobile, wantsPlayback, priority, poolId]);
+  }, [wantsPlayback, poolPriority, poolId]);
 
-  const shouldLoad = isMobile ? wantsPlayback && mobileSlotGranted : priority || inView;
+  const shouldMountVideo = wantsPlayback && slotGranted;
 
-  // Explicitly set WebKit/X5 inline playback attributes for older iOS & Android WebViews
+  // Set inline attributes and drive playback strictly while holding the single slot
   useEffect(() => {
     const el = videoRef.current;
-    if (!el) return;
+    if (!el || !shouldMountVideo) return;
+
     el.setAttribute('webkit-playsinline', 'true');
     el.setAttribute('x5-playsinline', 'true');
-  }, [shouldLoad]);
-
-  // Drive playback strictly when allowed; cleanly release mobile decoder on eviction/unmount
-  useEffect(() => {
-    const el = videoRef.current;
-    if (!el) return;
-
-    const shouldPlay = shouldLoad && active;
     el.muted = true;
     el.defaultMuted = true;
 
-    if (shouldPlay) {
-      if (el.readyState >= 2) {
-        setFrameReady(true);
-      }
-      const p = el.play();
-      if (p && typeof p.catch === 'function') {
-        p.catch(() => {
-          // Ignore transient autoplay abort errors during rapid scrolling/tab switching
-        });
-      }
-    } else if (!el.paused) {
-      el.pause();
+    const p = el.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        // Ignore transient autoplay aborts during rapid scroll/hover changes
+      });
     }
 
     return () => {
-      if (isMobile) {
-        try {
-          el.pause();
-          el.removeAttribute('src');
-          el.load();
-        } catch {
-          // Safe mobile decoder cleanup
-        }
+      try {
+        el.pause();
+        el.removeAttribute('src');
+        el.load();
+      } catch {
+        // Safe decoder cleanup
       }
     };
-  }, [activeSrc, shouldLoad, active, isMobile]);
+  }, [activeSrc, shouldMountVideo]);
 
-  // Resume smoothly if the browser tab regains focus
+  // Pause when browser tab is hidden to free CPU/battery
   useEffect(() => {
     const handleVisibility = () => {
       const el = videoRef.current;
-      if (!el || document.hidden) return;
-      if (shouldLoad && active && el.paused) {
+      if (!el) return;
+      if (document.hidden) {
+        if (!el.paused) el.pause();
+      } else if (shouldMountVideo && active && el.paused) {
         el.play().catch(() => {});
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [shouldLoad, active]);
+  }, [shouldMountVideo, active]);
 
   const handleReady = () => {
     setFrameReady(true);
@@ -321,34 +271,39 @@ export function LoopingVideo({
     <div
       ref={containerRef}
       aria-label={ariaLabel}
-      className={`relative h-full w-full overflow-hidden bg-[#0b0b0d] transform-gpu ${filterClass}`}
+      onMouseEnter={playOnHover ? () => setHovered(true) : undefined}
+      onMouseLeave={playOnHover ? () => setHovered(false) : undefined}
+      className={`relative h-full w-full overflow-hidden bg-[#0b0b0d] transform-gpu ${
+        playOnHover ? '' : 'pointer-events-none'
+      }${filterClass}`}
     >
       {posterUrl && (
         <img
           src={posterUrl}
           alt=""
           aria-hidden="true"
+          loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover media-hdr"
         />
       )}
-      {shouldLoad && (
+      {shouldMountVideo && (
         <video
           ref={videoRef}
           src={activeSrc}
           poster={posterUrl}
-          autoPlay={active}
+          autoPlay
           loop
           muted
           playsInline
           disablePictureInPicture
           disableRemotePlayback
-          preload={priority ? 'metadata' : 'none'}
+          preload="none"
           onLoadedData={handleReady}
           onCanPlay={handleReady}
           onPlaying={handleReady}
           onError={handleError}
-          className={`${className} relative z-10 media-hdr transition-opacity duration-200 will-change-[opacity] ${
+          className={`${className} pointer-events-none relative z-10 media-hdr transition-opacity duration-200 will-change-[opacity] ${
             frameReady ? 'opacity-100' : 'opacity-0'
           }`}
         />

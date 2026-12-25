@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, Camera } from 'lucide-react';
 import type { ShowcaseItem, ToolCategoryId, VehicleType } from '../types';
 import { ChromeText } from './ChromeText';
-import { LoopingVideo } from './LoopingVideo';
+import { LoopingVideo, resolvePosterUrl } from './LoopingVideo';
 
 interface LookVariant {
   id: 'sunset' | 'snow' | 'storm' | 'night';
@@ -416,7 +416,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                       alt="Original overlook bike"
                       loading="eager"
                       decoding="sync"
-                      className={`absolute inset-0 h-full w-full object-cover media-hdr ${
+                      className={`pointer-events-none absolute inset-0 h-full w-full object-cover media-hdr ${
                         isManualLooks ? 'transition-opacity duration-500' : ''
                       } ${
                         viewMode === 'before' ? 'z-10 opacity-100' : 'z-0 opacity-0'
@@ -429,7 +429,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                         alt={`${look.label} overlook result`}
                         loading="eager"
                         decoding="sync"
-                        className={`absolute inset-0 h-full w-full object-cover media-hdr ${
+                        className={`pointer-events-none absolute inset-0 h-full w-full object-cover media-hdr ${
                           isManualLooks ? 'transition-opacity duration-500' : ''
                         } ${
                           viewMode === 'after' && idx === activeLookIndex
@@ -439,61 +439,48 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                       />
                     ))}
                   </>
+                ) : viewMode === 'before' ? (
+                  <div className="absolute inset-0 z-10">
+                    <LoopingVideo
+                      key={`${activeEntry.id}-before`}
+                      src={activeEntry.beforeVideoUrl!}
+                      fallbackSrc={activeEntry.beforeFallbackUrl}
+                      active
+                      priority
+                      fallbackFilterClass={
+                        activeEntry.id === 'fall-overlook'
+                          ? 'grayscale-[0.65] brightness-[0.9] contrast-[0.92]'
+                          : undefined
+                      }
+                      ariaLabel={`${activeEntry.title} original clip`}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
                 ) : (
-                  <>
-                    <div
-                      className={`absolute inset-0 transition-opacity duration-200 will-change-[opacity] ${
-                        viewMode === 'before'
-                          ? 'z-10 opacity-100'
-                          : 'z-0 opacity-0 pointer-events-none'
-                      }`}
-                    >
-                      <LoopingVideo
-                        key={`${activeEntry.id}-before`}
-                        src={activeEntry.beforeVideoUrl!}
-                        fallbackSrc={activeEntry.beforeFallbackUrl}
-                        active={viewMode === 'before'}
-                        priority
-                        fallbackFilterClass={
-                          activeEntry.id === 'fall-overlook'
-                            ? 'grayscale-[0.65] brightness-[0.9] contrast-[0.92]'
-                            : undefined
-                        }
-                        ariaLabel={`${activeEntry.title} original clip`}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                    <div
-                      className={`absolute inset-0 transition-opacity duration-200 will-change-[opacity] ${
-                        viewMode === 'after'
-                          ? 'z-10 opacity-100'
-                          : 'z-0 opacity-0 pointer-events-none'
-                      }`}
-                    >
-                      <LoopingVideo
-                        key={`${activeEntry.id}-after`}
-                        src={activeEntry.afterVideoUrl!}
-                        fallbackSrc={activeEntry.afterFallbackUrl}
-                        active={viewMode === 'after'}
-                        priority
-                        ariaLabel={`${activeEntry.title} NextWallStreet result`}
-                        className="h-full w-full object-cover"
-                      />
-                    </div>
-                  </>
+                  <div className="absolute inset-0 z-10">
+                    <LoopingVideo
+                      key={`${activeEntry.id}-after`}
+                      src={activeEntry.afterVideoUrl!}
+                      fallbackSrc={activeEntry.afterFallbackUrl}
+                      active
+                      priority
+                      ariaLabel={`${activeEntry.title} NextWallStreet result`}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
                 )}
 
                 {/* Top-center Original / NextWallStreet Pill Toggle */}
                 <div
                   role="group"
                   aria-label="Compare original and swapped preview"
-                  className="absolute left-1/2 top-3.5 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-white/15 bg-black/55 p-0.5 backdrop-blur-md"
+                  className="absolute left-1/2 top-3.5 z-50 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-white/15 bg-black/55 p-0.5 backdrop-blur-md"
                 >
                   <button
                     type="button"
                     onClick={() => setViewMode('before')}
                     aria-pressed={viewMode === 'before'}
-                    className={`rounded-full px-3.5 py-1 text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`relative z-50 rounded-full px-3.5 py-1 text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
                       viewMode === 'before'
                         ? 'bg-white text-[#050505]'
                         : 'text-white/85 hover:text-white'
@@ -505,7 +492,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                     type="button"
                     onClick={() => setViewMode('after')}
                     aria-pressed={viewMode === 'after'}
-                    className={`rounded-full px-3.5 py-1 text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                    className={`relative z-50 rounded-full px-3.5 py-1 text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
                       viewMode === 'after'
                         ? 'bg-white text-[#050505]'
                         : 'text-white/85 hover:text-white'
@@ -575,18 +562,23 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                 <div>
                   <div className="relative aspect-[3/4] overflow-hidden rounded-xl border border-white/10 bg-[#141416]">
                     {activeEntry.inputCard1Video ? (
-                      <LoopingVideo
-                        src={activeEntry.inputCard1Video}
-                        fallbackSrc={activeEntry.inputCard1Video}
-                        ariaLabel="Original input clip frame"
-                        className="h-full w-full object-cover"
+                      <img
+                        src={
+                          resolvePosterUrl(activeEntry.inputCard1Video, activeEntry.inputCard1Image) ||
+                          activeEntry.inputCard1Image
+                        }
+                        alt="Original input clip frame"
+                        loading="lazy"
+                        decoding="async"
+                        className="pointer-events-none h-full w-full object-cover media-hdr"
                       />
                     ) : (
                       <img
                         src={activeEntry.inputCard1Image}
                         alt="Their clip thumbnail"
                         loading="lazy"
-                        className="h-full w-full object-cover media-hdr"
+                        decoding="async"
+                        className="pointer-events-none h-full w-full object-cover media-hdr"
                       />
                     )}
                   </div>
@@ -650,7 +642,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
               <button
                 type="button"
                 onClick={handleMakeThisClick}
-                className="btn-lime-glow inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-xs font-extrabold uppercase tracking-[0.08em] text-[#050505] transition-all cursor-pointer"
+                className="btn-lime-glow relative z-50 inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-xs font-extrabold uppercase tracking-[0.08em] text-[#050505] transition-all cursor-pointer"
               >
                 <span>Make this</span>
                 <ArrowRight className="h-4 w-4 stroke-[2.6]" aria-hidden="true" />
