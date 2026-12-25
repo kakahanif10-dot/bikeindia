@@ -7,7 +7,6 @@ export const config = {
 };
 
 const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
-const REQUEST_DEADLINE_MS = 2000;
 
 let cachedToken: { value: string; expiresAt: number; clientEmail: string } | null = null;
 
@@ -19,7 +18,7 @@ function b64url(input: Buffer | string): string {
     .replace(/=+$/g, '');
 }
 
-async function getAdminToken(timeoutMs: number): Promise<{ token: string; projectId?: string } | null> {
+async function getAdminToken(): Promise<{ token: string; projectId?: string } | null> {
   const raw = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
   if (!raw) return null;
 
@@ -56,12 +55,15 @@ async function getAdminToken(timeoutMs: number): Promise<{ token: string; projec
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${encodeURIComponent(`${unsigned}.${b64url(sig)}`)}`,
-      signal: AbortSignal.timeout(Math.max(250, Math.min(timeoutMs, 900))),
     });
     if (!res.ok) return null;
     const json = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number };
     if (!json.access_token) return null;
-    cachedToken = { value: json.access_token, clientEmail: email, expiresAt: now + (json.expires_in ?? 3600) * 1000 };
+    cachedToken = {
+      value: json.access_token,
+      clientEmail: email,
+      expiresAt: now + (json.expires_in ?? 3600) * 1000,
+    };
     return { token: json.access_token, projectId: sa.project_id };
   } catch {
     return null;
@@ -147,49 +149,8 @@ function verifyWebhookSignature(
   return false;
 }
 
-async function verifyPaymentWithWhopApi(
-  paymentId: string,
-  eventType: string,
-  apiKey: string,
-  timeoutMs: number
-): Promise<Record<string, any> | null> {
-  if (!apiKey || !paymentId || !/^[a-zA-Z0-9_-]{4,120}$/.test(paymentId)) return null;
-  const isMem = paymentId.startsWith('mem_') || (eventType.includes('membership') && !paymentId.startsWith('pay_'));
-  const urls = isMem
-    ? [
-        `https://api.whop.com/api/v5/memberships/${encodeURIComponent(paymentId)}`,
-        `https://api.whop.com/api/v1/memberships/${encodeURIComponent(paymentId)}`,
-      ]
-    : [
-        `https://api.whop.com/api/v5/payments/${encodeURIComponent(paymentId)}`,
-        `https://api.whop.com/api/v1/payments/${encodeURIComponent(paymentId)}`,
-      ];
-
-  try {
-    return await Promise.any(
-      urls.map(async (url) => {
-        const r = await fetch(url, {
-          headers: { Authorization: `Bearer ${apiKey}` },
-          signal: AbortSignal.timeout(Math.max(250, Math.min(timeoutMs, 900))),
-        });
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const json = (await r.json().catch(() => ({}))) as Record<string, any>;
-        const status = String(json.status || '').toLowerCase();
-        const sub = String(json.substatus || '').toLowerCase();
-        const settled = isMem
-          ? json.valid === true || status === 'active' || status === 'completed'
-          : status === 'paid' || status === 'succeeded' || status === 'completed' || sub === 'succeeded' || json.paid === true;
-        if (!settled) throw new Error('unsettled');
-        return json;
-      })
-    );
-  } catch {
-    return null;
-  }
-}
-
-function getCreditsFromData(data: Record<string, any>): number {
-  const hay = JSON.stringify(data || {}).toLowerCase();
+function getCreditsFromPayload(payload: Record<string, any>, payloadStr: string): number {
+  const data = payload?.data || payload || {};
   const labelText = [
     data?.product?.title,
     data?.product?.name,
@@ -202,12 +163,11 @@ function getCreditsFromData(data: Record<string, any>): number {
     .join(' ')
     .toLowerCase();
 
-  // Check product/plan name first
   if (labelText.includes('creator')) return 600;
   if (labelText.includes('basic')) return 220;
   if (labelText.includes('rider')) return 100;
 
-  // Then check stringified data (exact boundaries to avoid matching random timestamps/IDs)
+  const hay = payloadStr.toLowerCase();
   if (/\b(5899|589900|creator)\b/.test(hay)) return 600;
   if (/\b(2899|289900|basic)\b/.test(hay)) return 220;
   if (/\b(2999|299900|230)\b/.test(hay)) return 230;
@@ -218,11 +178,12 @@ function getCreditsFromData(data: Record<string, any>): number {
   return 100;
 }
 
-function extractEmail(data: Record<string, any>): string | null {
+function extractEmail(payload: Record<string, any>, payloadStr: string): string | null {
+  const data = payload?.data || payload || {};
   const direct = String(
     data?.user?.email ||
-      data?.email ||
       data?.member?.email ||
+      data?.email ||
       data?.billing_details?.email ||
       data?.customer?.email ||
       data?.buyer?.email ||
@@ -232,7 +193,7 @@ function extractEmail(data: Record<string, any>): string | null {
     .toLowerCase();
   if (direct && EMAIL_REGEX.test(direct)) return direct;
 
-  const match = JSON.stringify(data || {}).match(EMAIL_REGEX);
+  const match = payloadStr.match(EMAIL_REGEX);
   return match ? match[0].toLowerCase() : null;
 }
 
@@ -245,25 +206,17 @@ async function readRawBody(req: any): Promise<Buffer> {
 
   const chunks: Buffer[] = [];
   await new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, 400);
-    const done = () => {
-      clearTimeout(timer);
-      resolve();
-    };
     req.on('data', (c: Buffer | string) => chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
-    req.on('end', done);
-    req.on('error', done);
+    req.on('end', () => resolve());
+    req.on('error', () => resolve());
   });
   return Buffer.concat(chunks);
 }
 
 export default async function handler(req: any, res: any) {
-  const deadline = Date.now() + REQUEST_DEADLINE_MS;
-  const timeLeft = () => Math.max(250, deadline - Date.now());
-
   try {
     if (req.method !== 'POST') {
-      return res.status(200).json({ received: true });
+      return res.status(200).json({ ok: true });
     }
 
     const rawBody = await readRawBody(req);
@@ -275,46 +228,43 @@ export default async function handler(req: any, res: any) {
       payload = req.body && typeof req.body === 'object' ? req.body : {};
     }
 
-    console.log('WHOP_PAYLOAD:', JSON.stringify(payload));
+    const payloadStr = JSON.stringify(payload || {});
+    console.log('WHOP_PAYLOAD:', payloadStr);
 
     const eventType = String(payload?.type || payload?.event || payload?.action || '').toLowerCase();
-    let data: Record<string, any> = payload?.data || payload || {};
+    const data: Record<string, any> = payload?.data || payload || {};
     const paymentId = String(data?.payment_id || data?.id || payload?.id || '').trim();
 
-    // Only credit on valid payment/membership events (or events without a conflicting type)
     if (
       eventType &&
       !['payment.succeeded', 'payment_succeeded', 'membership.went_valid', 'membership_went_valid'].includes(eventType)
     ) {
-      return res.status(200).json({ received: true });
+      return res.status(200).json({ ok: true });
     }
 
-    // Security check: verify webhook signature OR confirm settled payment via Whop API before crediting
+    // Local HMAC verification only (zero network calls to api.whop.com, zero timeouts)
     const webhookSecret = (process.env.WHOP_WEBHOOK_SECRET || '').trim();
-    const whopApiKey = (process.env.WHOP_API_KEY || '').trim();
-    const sigOk = webhookSecret ? verifyWebhookSignature(rawBody, req.headers || {}, webhookSecret) : false;
-    let verifiedData: Record<string, any> | null = null;
-
-    if (!sigOk) {
-      verifiedData = await verifyPaymentWithWhopApi(paymentId, eventType, whopApiKey, timeLeft());
-      if (!verifiedData) {
-        console.warn('[whop-webhook] Unverified payload ignored (no credits added).', { paymentId, eventType });
-        return res.status(200).json({ received: true });
-      }
-      data = verifiedData;
+    if (!webhookSecret || !verifyWebhookSignature(rawBody, req.headers || {}, webhookSecret)) {
+      console.warn('[whop-webhook] Missing or invalid webhook signature; refusing to add credits.', {
+        paymentId,
+        eventType,
+        hasWebhookSecret: Boolean(webhookSecret),
+      });
+      return res.status(200).json({ ok: true });
     }
 
-    const buyerEmail = extractEmail(data);
+    const buyerEmail = extractEmail(payload, payloadStr);
     const directUserId = String(
       data?.metadata?.userId || data?.metadata?.user_id || data?.metadata?.uid || ''
     ).trim();
 
     if (!directUserId && !buyerEmail) {
-      return res.status(200).json({ received: true });
+      console.log('FIRESTORE_UPDATE_RESULT:', { skipped: 'no user identifier' });
+      return res.status(200).json({ ok: true });
     }
 
-    const creditsToAdd = getCreditsFromData(data);
-    const auth = await getAdminToken(timeLeft());
+    const creditsToAdd = getCreditsFromPayload(payload, payloadStr);
+    const auth = await getAdminToken();
     const projectId = (
       auth?.projectId ||
       process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
@@ -324,8 +274,8 @@ export default async function handler(req: any, res: any) {
     const apiKey = (process.env.NEXT_PUBLIC_FIREBASE_API_KEY || '').trim();
 
     if (!projectId) {
-      console.error('[whop-webhook] Missing NEXT_PUBLIC_FIREBASE_PROJECT_ID');
-      return res.status(200).json({ received: true });
+      console.error('FIRESTORE_UPDATE_RESULT:', { ok: false, error: 'Missing NEXT_PUBLIC_FIREBASE_PROJECT_ID' });
+      return res.status(200).json({ ok: true });
     }
 
     const authHeaders: Record<string, string> = auth?.token
@@ -353,13 +303,18 @@ export default async function handler(req: any, res: any) {
               limit: 1,
             },
           }),
-          signal: AbortSignal.timeout(Math.max(250, Math.min(timeLeft(), 900))),
         }
       );
 
       if (!qRes.ok) {
-        console.error('[whop-webhook] Firestore runQuery failed:', qRes.status, await qRes.text().catch(() => ''));
-        return res.status(200).json({ received: true });
+        const qErr = await qRes.text().catch(() => '');
+        console.log('FIRESTORE_UPDATE_RESULT:', {
+          ok: false,
+          step: 'runQuery',
+          status: qRes.status,
+          error: qErr.slice(0, 300),
+        });
+        return res.status(200).json({ ok: true });
       }
 
       const rows = (await qRes.json().catch(() => [])) as Array<{ document?: { name?: string } }>;
@@ -368,8 +323,8 @@ export default async function handler(req: any, res: any) {
     }
 
     if (!userId) {
-      console.warn('[whop-webhook] No matching Firestore user for:', buyerEmail);
-      return res.status(200).json({ received: true });
+      console.log('FIRESTORE_UPDATE_RESULT:', { ok: false, skipped: 'user not found', email: buyerEmail });
+      return res.status(200).json({ ok: true });
     }
 
     const base = `projects/${projectId}/databases/(default)/documents`;
@@ -410,21 +365,22 @@ export default async function handler(req: any, res: any) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({ writes }),
-        signal: AbortSignal.timeout(Math.max(250, Math.min(timeLeft(), 900))),
       }
     );
 
-    if (!cRes.ok) {
-      const errTxt = await cRes.text().catch(() => '');
-      if (cRes.status !== 409 && !errTxt.includes('ALREADY_EXISTS')) {
-        console.error('[whop-webhook] Firestore commit failed:', cRes.status, errTxt.slice(0, 200));
-      }
-    } else {
-      console.log('[whop-webhook] Credits added:', { userId, creditsToAdd, paymentId });
-    }
+    const commitText = await cRes.text().catch(() => '');
+    console.log('FIRESTORE_UPDATE_RESULT:', {
+      ok: cRes.ok,
+      status: cRes.status,
+      userId,
+      email: buyerEmail,
+      creditsToAdd,
+      paymentId,
+      body: commitText.slice(0, 300),
+    });
   } catch (err) {
     console.error('[whop-webhook] Error:', err instanceof Error ? err.message : String(err));
   }
 
-  return res.status(200).json({ received: true });
+  return res.status(200).json({ ok: true });
 }
