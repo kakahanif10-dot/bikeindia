@@ -343,7 +343,7 @@ export function WhopCheckoutModal({
       {/* Backdrop */}
       <div
         onClick={onClose}
-        className="absolute inset-0 bg-black/82 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/85"
       />
 
       {/* Spacious, comfortable non-zoomed Pop-Up shell kept alive in DOM for 0ms open */}

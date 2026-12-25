@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Home, LayoutGrid, Tag, User } from 'lucide-react';
 import type { LocalUserProfile } from './AuthModal';
 import { PoolAvatar } from './PoolAvatar';
@@ -14,7 +15,7 @@ interface MobileBottomNavProps {
  * Explore | Tools | Pricing | Log in
  * Strictly hidden on md+ (Windows/desktop layout stays 100% untouched).
  */
-export function MobileBottomNav({
+export const MobileBottomNav = memo(function MobileBottomNav({
   activePath,
   account,
   onNavigate,
@@ -30,7 +31,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="Mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-[#1c1c1f] bg-[#050505]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-[#1c1c1f] bg-[#050505] pb-[env(safe-area-inset-bottom)] md:hidden"
     >
       <div className="grid grid-cols-4">
         <button
@@ -91,4 +92,4 @@ export function MobileBottomNav({
       </div>
     </nav>
   );
-}
+});

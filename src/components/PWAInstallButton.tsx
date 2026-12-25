@@ -48,7 +48,7 @@ export function PWAInstallButton({ className = '' }: PWAInstallButtonProps) {
           >
             <div
               onClick={() => setShowGuide(false)}
-              className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+              className="absolute inset-0 bg-black/85"
             />
             <div className="relative z-10 w-full max-w-sm rounded-2xl border border-[#26262a] bg-[#0b0b0d] p-5 text-zinc-100 shadow-2xl">
               <div className="flex items-start justify-between gap-3">

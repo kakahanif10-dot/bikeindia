@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 
 /**
  * Maps known video URLs to zero-B-frame (-bf 0), dense-GOP, audio-free, fast-start
@@ -435,7 +435,7 @@ interface LoopingVideoProps {
  * 3. Uses a single shared IntersectionObserver (zero setInterval/getClientRects layout thrashing).
  * 4. Uses requestVideoFrameCallback for exact compositor frame commit with zero black flash.
  */
-export function LoopingVideo({
+export const LoopingVideo = memo(function LoopingVideo({
   src,
   fallbackSrc,
   posterSrc,
@@ -659,4 +659,4 @@ export function LoopingVideo({
       />
     </div>
   );
-}
+});

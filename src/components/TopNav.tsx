@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ChevronDown, Zap } from 'lucide-react';
 import type { LocalUserProfile } from './AuthModal';
 import { ChromeText } from './ChromeText';
@@ -15,7 +16,7 @@ interface TopNavProps {
   onOpenCredits: () => void;
 }
 
-export function TopNav({
+export const TopNav = memo(function TopNav({
   credits,
   activePath,
   account,
@@ -37,7 +38,7 @@ export function TopNav({
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#242429] bg-[#050505]/96 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-[#242429] bg-[#050505]">
       <div className="mx-auto flex h-[56px] max-w-[1400px] flex-row flex-nowrap items-center justify-between gap-2 px-2.5 sm:h-[60px] sm:gap-4 sm:px-5 lg:h-[62px] lg:gap-5 lg:px-7">
         {/* Left: Compact Original Brand Wordmark + Tagline + Desktop Nav Links */}
         <div className="flex min-w-0 flex-1 items-center gap-4 lg:gap-6 xl:gap-7">
@@ -190,4 +191,4 @@ export function TopNav({
       </div>
     </header>
   );
-}
+});

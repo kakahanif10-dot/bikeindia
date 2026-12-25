@@ -128,7 +128,7 @@ function CustomVideoPlayer({
         {watermarkRequired && (
           <div
             data-testid="watermark-badge"
-            className="pointer-events-none absolute right-3 top-3 rounded-md border border-white/15 bg-black/70 px-2.5 py-1 font-mono text-[10px] tracking-wide text-zinc-200 backdrop-blur-sm"
+            className="pointer-events-none absolute right-3 top-3 rounded-md border border-white/15 bg-black/80 px-2.5 py-1 font-mono text-[10px] tracking-wide text-zinc-200"
           >
             Powered by NextWallStreet
           </div>
@@ -469,7 +469,7 @@ export function OrderView({ orderId, onNavigate }: OrderViewProps) {
                     {watermarkRequired && (
                       <div
                         data-testid="watermark-preview-badge"
-                        className="pointer-events-none absolute right-2 top-2 rounded border border-white/15 bg-black/70 px-2 py-0.5 font-mono text-[9px] text-zinc-200 backdrop-blur-sm"
+                        className="pointer-events-none absolute right-2 top-2 rounded border border-white/15 bg-black/80 px-2 py-0.5 font-mono text-[9px] text-zinc-200"
                       >
                         Powered by NextWallStreet
                       </div>

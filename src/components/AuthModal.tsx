@@ -335,7 +335,7 @@ export function AuthModal({
       aria-modal="true"
       aria-labelledby="nws-auth-modal-title"
     >
-      <div onClick={onClose} className="absolute inset-0 bg-black/82 backdrop-blur-sm" />
+      <div onClick={onClose} className="absolute inset-0 bg-black/85" />
 
       <div className="relative z-10 flex max-h-[92vh] w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-[#26262b] bg-[#0b0b0d] text-zinc-100 shadow-2xl">
         {/* Header */}

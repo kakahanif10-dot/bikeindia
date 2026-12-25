@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { ArrowRight, Check, Download, Minus, Plus } from 'lucide-react';
 import { PRICING_PLANS } from '../data/presets';
 import type { PlanId } from '../types';
@@ -160,7 +160,7 @@ const RIDEFX_FAQS = [
   },
 ];
 
-export function PricingSection({
+export const PricingSection = memo(function PricingSection({
   onSelectPlan,
   onSelectProduct,
   onPrewarmProduct,
@@ -229,7 +229,7 @@ export function PricingSection({
                       ariaLabel="Original raw clip"
                       className="h-full w-full object-cover"
                     />
-                    <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-full border border-white/10 bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+                    <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-full border border-white/10 bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-white">
                       Your clip
                     </span>
                   </div>
@@ -386,7 +386,7 @@ export function PricingSection({
                     ariaLabel="Original raw clip"
                     className="h-full w-full object-cover"
                   />
-                  <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-full border border-white/10 bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-md">
+                  <span className="pointer-events-none absolute left-3 top-3 z-20 rounded-full border border-white/10 bg-black/75 px-2.5 py-1 text-[11px] font-semibold text-white">
                     Your clip
                   </span>
                 </div>
@@ -1070,14 +1070,6 @@ export function PricingSection({
                       <stop offset="51.2%" stopColor="#e2efff" stopOpacity="0.45" />
                       <stop offset="54.5%" stopColor="#ffffff" stopOpacity="0" />
                       <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-                      <animateTransform
-                        attributeName="gradientTransform"
-                        type="translate"
-                        from="-1.1 0"
-                        to="1.1 0"
-                        dur="4.6s"
-                        repeatCount="indefinite"
-                      />
                     </linearGradient>
 
                     <radialGradient id="nwsFlareGlow" cx="50%" cy="50%" r="50%">
@@ -1319,4 +1311,4 @@ export function PricingSection({
       )}
     </div>
   );
-}
+});

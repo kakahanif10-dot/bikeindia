@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 
 interface ChromeTextProps {
   text: string;
@@ -42,7 +42,7 @@ interface ChromeTextProps {
  * 4. Razor inner specular ridge + crisp overhead white studio highlight + sweeping gleam
  * 5. Pinpoint needle-sharp 4-point corner star flare anchored directly on the top-left corner
  */
-export function ChromeText({
+export const ChromeText = memo(function ChromeText({
   text,
   className = '',
   withGlint = true,
@@ -212,14 +212,6 @@ export function ChromeText({
             <stop offset="51.2%" stopColor="#e2efff" stopOpacity="0.45" />
             <stop offset="54.5%" stopColor="#ffffff" stopOpacity="0" />
             <stop offset="100%" stopColor="#ffffff" stopOpacity="0" />
-            <animateTransform
-              attributeName="gradientTransform"
-              type="translate"
-              from="-1.1 0"
-              to="1.1 0"
-              dur="4.6s"
-              repeatCount="indefinite"
-            />
           </linearGradient>
 
           {/* Tight cold-white flare halo for pinpoint star glint */}
@@ -375,4 +367,4 @@ export function ChromeText({
       </svg>
     </span>
   );
-}
+});
