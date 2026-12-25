@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { ChromeText } from './ChromeText';
-import { LoopingVideo } from './LoopingVideo';
+import { LoopingVideo, prefetchVideo, resolvePosterUrl } from './LoopingVideo';
 
 interface HeroSlide {
   id: string;
@@ -116,12 +116,30 @@ export function HeroDualPhone({
   onSeeTools,
 }: HeroDualPhoneProps) {
   const [slideIndex, setSlideIndex] = useState(0);
+  const [prevSlideIndex, setPrevSlideIndex] = useState<number | null>(null);
   const [headlineText, setHeadlineText] = useState(HERO_SLIDES[0].word);
   const [cardText, setCardText] = useState(HERO_SLIDES[0].cardValue);
   const [phase, setPhase] = useState<'typing' | 'holding' | 'deleting'>('holding');
 
   const activeSlide = HERO_SLIDES[slideIndex] || HERO_SLIDES[0];
   const nextSlideIndex = (slideIndex + 1) % HERO_SLIDES.length;
+  const nextSlide = HERO_SLIDES[nextSlideIndex];
+  const prevSlide = prevSlideIndex !== null ? HERO_SLIDES[prevSlideIndex] : null;
+
+  // Pre-warm upcoming hero slide video & HD poster into RAM during hold so slide changes have 0ms delay
+  useEffect(() => {
+    void prefetchVideo(nextSlide.beforeVideoUrl);
+    void prefetchVideo(nextSlide.afterVideoUrl);
+  }, [nextSlide.beforeVideoUrl, nextSlide.afterVideoUrl]);
+
+  // Keep outgoing slide mounted underneath until crossfade completes so zero black flash can ever appear
+  useEffect(() => {
+    if (prevSlideIndex === null) return;
+    const timer = window.setTimeout(() => {
+      setPrevSlideIndex(null);
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [prevSlideIndex, slideIndex]);
 
   // Synchronized typewriter animation driving both the hero headline word
   // and the floating card text inside Phone 1, paired with video transitions.
@@ -141,7 +159,10 @@ export function HeroDualPhone({
           setCardText((prev) => prev.slice(0, Math.max(0, prev.length - 1)));
         }, 38);
       } else {
-        setSlideIndex((prev) => (prev + 1) % HERO_SLIDES.length);
+        setSlideIndex((prev) => {
+          setPrevSlideIndex(prev);
+          return (prev + 1) % HERO_SLIDES.length;
+        });
         setPhase('typing');
         return;
       }
@@ -243,22 +264,44 @@ export function HeroDualPhone({
                   className="pointer-events-none hidden sm:block sm:absolute sm:left-1/2 sm:top-3.5 sm:z-30 sm:h-[25px] sm:w-[86px] sm:-translate-x-1/2 sm:rounded-full sm:bg-black"
                 />
 
+                {/* Safety HD poster base layer so container background can never show through */}
+                {(() => {
+                  const basePoster = resolvePosterUrl(
+                    prevSlide ? prevSlide.beforeVideoUrl : activeSlide.beforeVideoUrl
+                  );
+                  return basePoster ? (
+                    <img
+                      src={basePoster}
+                      alt=""
+                      aria-hidden="true"
+                      loading="eager"
+                      decoding="sync"
+                      className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover media-hdr"
+                    />
+                  ) : null;
+                })()}
+
                 {HERO_SLIDES.map((slide, idx) => {
                   const isActive = idx === slideIndex;
-                  const isNext = idx === nextSlideIndex;
-                  if (!isActive && !isNext) return null;
+                  const isPrev = idx === prevSlideIndex && idx !== slideIndex;
+                  const isNext = idx === nextSlideIndex && idx !== slideIndex && !isPrev;
+                  if (!isActive && !isPrev && !isNext) return null;
                   return (
                     <div
                       key={`${slide.id}-before-layer`}
-                      className={`absolute inset-0 transition-opacity duration-300 ${
-                        isActive ? 'z-10 opacity-100' : 'z-0 opacity-0 pointer-events-none'
+                      className={`absolute inset-0 transition-opacity duration-500 ease-out [backface-visibility:hidden] ${
+                        isActive
+                          ? 'z-10 opacity-100'
+                          : isPrev
+                          ? 'z-[5] opacity-100 pointer-events-none'
+                          : 'z-0 opacity-0 pointer-events-none'
                       }`}
                     >
                       <LoopingVideo
                         src={slide.beforeVideoUrl}
                         fallbackSrc={slide.beforeFallbackUrl}
                         priority
-                        active={isActive}
+                        active={isActive || isPrev}
                         ariaLabel={`Original raw clip: ${slide.cardValue}`}
                         className="h-full w-full object-cover"
                       />
@@ -268,13 +311,13 @@ export function HeroDualPhone({
 
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-28 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
 
-                <span className="pointer-events-none absolute left-2.5 top-2.5 z-20 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#050505] sm:left-3.5 sm:top-13 sm:bg-black/65 sm:px-3 sm:py-1 sm:text-[11px] sm:font-semibold sm:text-white sm:backdrop-blur-md">
+                <span className="pointer-events-none absolute left-2.5 top-2.5 z-20 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#050505] sm:left-3.5 sm:top-13 sm:bg-black/78 sm:px-3 sm:py-1 sm:text-[11px] sm:font-semibold sm:text-white">
                   <span className="sm:hidden">Original</span>
                   <span className="hidden sm:inline">Your clip</span>
                 </span>
 
-                {/* Floating bottom card matching reference screenshot */}
-                <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 z-20 rounded-[12px] border border-white/10 bg-black/78 px-2.5 py-2 backdrop-blur-md sm:bottom-4 sm:left-3.5 sm:right-3.5 sm:rounded-[22px] sm:px-4 sm:py-3.5">
+                {/* Floating bottom card matching reference screenshot (no per-frame blur readback over 30fps video) */}
+                <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 z-20 rounded-[12px] border border-white/12 bg-black/84 px-2.5 py-2 sm:bottom-4 sm:left-3.5 sm:right-3.5 sm:rounded-[22px] sm:px-4 sm:py-3.5">
                   <p className="text-[9.5px] font-medium text-zinc-400 sm:text-[11px]">
                     {activeSlide.cardLabel}
                   </p>
@@ -308,22 +351,44 @@ export function HeroDualPhone({
                   className="pointer-events-none hidden sm:block sm:absolute sm:left-1/2 sm:top-3.5 sm:z-30 sm:h-[25px] sm:w-[86px] sm:-translate-x-1/2 sm:rounded-full sm:bg-black"
                 />
 
+                {/* Safety HD poster base layer so container background can never show through */}
+                {(() => {
+                  const basePoster = resolvePosterUrl(
+                    prevSlide ? prevSlide.afterVideoUrl : activeSlide.afterVideoUrl
+                  );
+                  return basePoster ? (
+                    <img
+                      src={basePoster}
+                      alt=""
+                      aria-hidden="true"
+                      loading="eager"
+                      decoding="sync"
+                      className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover media-hdr"
+                    />
+                  ) : null;
+                })()}
+
                 {HERO_SLIDES.map((slide, idx) => {
                   const isActive = idx === slideIndex;
-                  const isNext = idx === nextSlideIndex;
-                  if (!isActive && !isNext) return null;
+                  const isPrev = idx === prevSlideIndex && idx !== slideIndex;
+                  const isNext = idx === nextSlideIndex && idx !== slideIndex && !isPrev;
+                  if (!isActive && !isPrev && !isNext) return null;
                   return (
                     <div
                       key={`${slide.id}-after-layer`}
-                      className={`absolute inset-0 transition-opacity duration-300 ${
-                        isActive ? 'z-10 opacity-100' : 'z-0 opacity-0 pointer-events-none'
+                      className={`absolute inset-0 transition-opacity duration-500 ease-out [backface-visibility:hidden] ${
+                        isActive
+                          ? 'z-10 opacity-100'
+                          : isPrev
+                          ? 'z-[5] opacity-100 pointer-events-none'
+                          : 'z-0 opacity-0 pointer-events-none'
                       }`}
                     >
                       <LoopingVideo
                         src={slide.afterVideoUrl}
                         fallbackSrc={slide.afterFallbackUrl}
                         priority
-                        active={isActive}
+                        active={isActive || isPrev}
                         ariaLabel={`NextWallStreet result: ${slide.cardValue}`}
                         className="h-full w-full object-cover"
                       />
@@ -331,7 +396,7 @@ export function HeroDualPhone({
                   );
                 })}
 
-                <span className="pointer-events-none absolute left-2.5 top-2.5 z-20 rounded-full bg-black/70 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-md sm:left-3.5 sm:top-13 sm:bg-[#C8FF00] sm:px-3 sm:py-1 sm:text-[11px] sm:text-[#050505]">
+                <span className="pointer-events-none absolute left-2.5 top-2.5 z-20 rounded-full bg-black/82 px-2.5 py-0.5 text-[10px] font-bold text-white sm:left-3.5 sm:top-13 sm:bg-[#C8FF00] sm:px-3 sm:py-1 sm:text-[11px] sm:text-[#050505]">
                   NextWallStreet
                 </span>
               </div>

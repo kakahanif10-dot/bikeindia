@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, Camera } from 'lucide-react';
 import type { ShowcaseItem, ToolCategoryId, VehicleType } from '../types';
 import { ChromeText } from './ChromeText';
-import { LoopingVideo } from './LoopingVideo';
+import { LoopingVideo, prefetchVideo, resolvePosterUrl } from './LoopingVideo';
 
 interface LookVariant {
   id: 'sunset' | 'snow' | 'storm' | 'night';
@@ -357,6 +357,14 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                   <button
                     key={entry.id}
                     type="button"
+                    onMouseEnter={() => {
+                      if (entry.beforeVideoUrl) void prefetchVideo(entry.beforeVideoUrl);
+                      if (entry.afterVideoUrl) void prefetchVideo(entry.afterVideoUrl);
+                    }}
+                    onFocus={() => {
+                      if (entry.beforeVideoUrl) void prefetchVideo(entry.beforeVideoUrl);
+                      if (entry.afterVideoUrl) void prefetchVideo(entry.afterVideoUrl);
+                    }}
                     onClick={() => handleSelectEntry(idx)}
                     aria-pressed={isActive}
                     className={`group flex w-[62vw] max-w-[235px] shrink-0 snap-start items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-all cursor-pointer lg:w-full lg:max-w-none ${
@@ -441,8 +449,26 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                   </>
                 ) : (
                   <>
+                    {/* Safety HD poster base layer so showcase stage never flashes black */}
+                    {(() => {
+                      const basePoster = resolvePosterUrl(
+                        viewMode === 'before'
+                          ? activeEntry.beforeVideoUrl || ''
+                          : activeEntry.afterVideoUrl || ''
+                      );
+                      return basePoster ? (
+                        <img
+                          src={basePoster}
+                          alt=""
+                          aria-hidden="true"
+                          loading="eager"
+                          decoding="sync"
+                          className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover media-hdr"
+                        />
+                      ) : null;
+                    })()}
                     <div
-                      className={`absolute inset-0 transition-opacity duration-200 will-change-[opacity] ${
+                      className={`absolute inset-0 transition-opacity duration-300 ease-out [backface-visibility:hidden] ${
                         viewMode === 'before'
                           ? 'z-10 opacity-100'
                           : 'z-0 opacity-0 pointer-events-none'
@@ -464,7 +490,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                       />
                     </div>
                     <div
-                      className={`absolute inset-0 transition-opacity duration-200 will-change-[opacity] ${
+                      className={`absolute inset-0 transition-opacity duration-300 ease-out [backface-visibility:hidden] ${
                         viewMode === 'after'
                           ? 'z-10 opacity-100'
                           : 'z-0 opacity-0 pointer-events-none'
@@ -487,7 +513,7 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                 <div
                   role="group"
                   aria-label="Compare original and swapped preview"
-                  className="absolute left-1/2 top-3.5 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-white/15 bg-black/55 p-0.5 backdrop-blur-md"
+                  className="absolute left-1/2 top-3.5 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-white/15 bg-black/82 p-0.5"
                 >
                   <button
                     type="button"
