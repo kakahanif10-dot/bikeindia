@@ -72,41 +72,274 @@ function timingSafeEq(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+function getHeader(headers: Record<string, any> | undefined, name: string): string | undefined {
+  if (!headers) return undefined;
+  const target = name.toLowerCase();
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() === target) {
+      if (Array.isArray(v)) return typeof v[0] === 'string' ? v[0] : undefined;
+      return typeof v === 'string' ? v : undefined;
+    }
+  }
+  return undefined;
+}
+
+function getCandidateSecretKeys(secret: string): Buffer[] {
+  const trimmed = secret.trim();
+  if (!trimmed) return [];
+
+  const keys: Buffer[] = [];
+  const seen = new Set<string>();
+  const addKey = (buf: Buffer) => {
+    if (!buf.length) return;
+    const fp = buf.toString('hex');
+    if (seen.has(fp)) return;
+    seen.add(fp);
+    keys.push(buf);
+  };
+
+  // Raw UTF-8 secret (including any ws_ / whsec_ prefix)
+  addKey(Buffer.from(trimmed, 'utf8'));
+
+  // Standard Webhooks / Whop prefixed secrets: strip ws_ or whsec_
+  const stripped = trimmed.replace(/^(ws_|whsec_)/i, '');
+  if (stripped && stripped !== trimmed) {
+    addKey(Buffer.from(stripped, 'utf8'));
+    if (/^[A-Za-z0-9+/=_-]+$/.test(stripped) && stripped.length >= 8) {
+      const normalized = stripped.replace(/-/g, '+').replace(/_/g, '/');
+      addKey(Buffer.from(normalized, 'base64'));
+    }
+  }
+
+  // Raw base64-encoded secret without prefix
+  if (/^[A-Za-z0-9+/=_-]+$/.test(trimmed) && trimmed.length >= 16) {
+    const normalized = trimmed.replace(/-/g, '+').replace(/_/g, '/');
+    addKey(Buffer.from(normalized, 'base64'));
+  }
+
+  return keys;
+}
+
+function isTimestampFresh(timestamp: string, maxSkewMs = 5 * 60 * 1000): boolean {
+  if (!/^\d+$/.test(timestamp)) return false;
+  const tsMs = timestamp.length >= 13 ? Number(timestamp) : Number(timestamp) * 1000;
+  const skewMs = Math.abs(Date.now() - tsMs);
+  return Number.isFinite(skewMs) && skewMs <= maxSkewMs;
+}
+
+function extractSignatureCandidates(headerVal: string): {
+  timestamp: string;
+  signatures: string[];
+} {
+  const trimmed = headerVal.trim();
+  let timestamp = '';
+  const signatures: string[] = [];
+
+  // Format 1: Standard Webhooks space-separated "v1,<base64sig> v1,<base64sig2>"
+  for (const token of trimmed.split(/\s+/)) {
+    const t = token.trim();
+    if (!t) continue;
+    if (t.startsWith('v1,')) {
+      const sig = t.slice(3).trim();
+      if (sig) signatures.push(sig);
+    }
+  }
+
+  // Format 2: Legacy comma-separated "t=123456,v1=<hex_or_b64>"
+  if (trimmed.includes('v1=') || trimmed.includes('t=')) {
+    for (const part of trimmed.split(',').map((s) => s.trim())) {
+      if (part.startsWith('t=')) {
+        timestamp = part.slice(2).trim();
+      } else if (part.startsWith('v1=')) {
+        const sig = part.slice(3).trim();
+        if (sig) signatures.push(sig);
+      }
+    }
+  }
+
+  // Format 3: Raw hex or base64 digest
+  if (signatures.length === 0 && trimmed) {
+    signatures.push(trimmed);
+  }
+
+  return { timestamp, signatures };
+}
+
 function verifySignature(
   rawBody: Buffer,
-  signatureHeader: string | undefined,
+  headers: Record<string, any> | undefined,
   secret: string
 ): boolean {
-  if (!signatureHeader || !secret) return false;
+  if (!secret || !headers) return false;
+  const secretKeys = getCandidateSecretKeys(secret);
+  if (secretKeys.length === 0) return false;
+
   const bodyStr = rawBody.toString('utf8');
-  const trimmed = signatureHeader.trim();
+  const webhookId = (getHeader(headers, 'webhook-id') || '').trim();
+  const webhookTimestamp = (getHeader(headers, 'webhook-timestamp') || '').trim();
+  const stdSigHeader = getHeader(headers, 'webhook-signature');
+  const legacyHeaders = [
+    getHeader(headers, 'x-whop-signature'),
+    getHeader(headers, 'whop-signature'),
+    stdSigHeader,
+  ].filter((h): h is string => Boolean(h && h.trim()));
 
-  let timestamp = '';
-  let candidateSig = trimmed;
-  if (trimmed.includes('v1=')) {
-    for (const part of trimmed.split(',').map((s) => s.trim())) {
-      if (part.startsWith('t=')) timestamp = part.slice(2);
-      if (part.startsWith('v1=')) candidateSig = part.slice(3);
+  if (legacyHeaders.length === 0) return false;
+
+  const checkMatches = (payloads: string[], signatures: string[]): boolean => {
+    for (const key of secretKeys) {
+      for (const data of payloads) {
+        const expectedHex = crypto.createHmac('sha256', key).update(data).digest('hex');
+        const expectedB64 = crypto.createHmac('sha256', key).update(data).digest('base64');
+        for (const sig of signatures) {
+          if (timingSafeEq(sig, expectedB64) || timingSafeEq(sig, expectedHex)) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  };
+
+  // 1. Standard Webhooks verification (webhook-id + webhook-timestamp + webhook-signature)
+  if (webhookId && webhookTimestamp && stdSigHeader) {
+    if (isTimestampFresh(webhookTimestamp)) {
+      const { signatures } = extractSignatureCandidates(stdSigHeader);
+      const stdPayload = `${webhookId}.${webhookTimestamp}.${bodyStr}`;
+      if (signatures.length > 0 && checkMatches([stdPayload], signatures)) {
+        return true;
+      }
     }
   }
 
-  if (timestamp && /^\d+$/.test(timestamp)) {
-    const tsMs = timestamp.length >= 13 ? Number(timestamp) : Number(timestamp) * 1000;
-    const skewMs = Math.abs(Date.now() - tsMs);
-    if (!Number.isFinite(skewMs) || skewMs > 5 * 60 * 1000) {
-      return false;
-    }
-  }
+  // 2. Legacy Whop header verification (x-whop-signature / whop-signature / raw)
+  for (const headerVal of legacyHeaders) {
+    const { timestamp, signatures } = extractSignatureCandidates(headerVal);
+    if (signatures.length === 0) continue;
+    if (timestamp && !isTimestampFresh(timestamp)) continue;
 
-  const payloads = timestamp ? [`${timestamp}.${bodyStr}`, bodyStr] : [bodyStr];
-  for (const data of payloads) {
-    const expectedHex = crypto.createHmac('sha256', secret).update(data).digest('hex');
-    const expectedB64 = crypto.createHmac('sha256', secret).update(data).digest('base64');
-    if (timingSafeEq(candidateSig, expectedHex) || timingSafeEq(candidateSig, expectedB64)) {
+    const payloads: string[] = [];
+    if (timestamp) payloads.push(`${timestamp}.${bodyStr}`);
+    if (webhookId && webhookTimestamp && isTimestampFresh(webhookTimestamp)) {
+      payloads.push(`${webhookId}.${webhookTimestamp}.${bodyStr}`);
+    }
+    if (webhookTimestamp && isTimestampFresh(webhookTimestamp)) {
+      payloads.push(`${webhookTimestamp}.${bodyStr}`);
+    }
+    payloads.push(bodyStr);
+
+    if (checkMatches(payloads, signatures)) {
       return true;
     }
   }
+
   return false;
+}
+
+function extractAmount(obj: Record<string, any> | null | undefined): number | undefined {
+  if (!obj) return undefined;
+  for (const key of ['final_amount', 'subtotal', 'amount', 'total']) {
+    if (typeof obj[key] === 'number' && Number.isFinite(obj[key])) {
+      return obj[key];
+    }
+  }
+  return undefined;
+}
+
+function extractUserId(obj: Record<string, any> | null | undefined): string {
+  if (!obj) return '';
+  return String(
+    obj?.metadata?.userId ||
+      obj?.metadata?.user_id ||
+      obj?.metadata?.uid ||
+      obj?.custom_fields?.userId ||
+      obj?.custom_fields?.user_id ||
+      ''
+  ).trim();
+}
+
+function extractBuyerEmail(obj: Record<string, any> | null | undefined): string | null {
+  if (!obj) return null;
+  const raw = String(
+    obj?.user?.email ||
+      obj?.email ||
+      obj?.buyer?.email ||
+      obj?.customer_email ||
+      obj?.user_email ||
+      ''
+  )
+    .trim()
+    .toLowerCase();
+  return raw || null;
+}
+
+function isSettledPayment(obj: Record<string, any> | null | undefined): boolean {
+  if (!obj) return false;
+  const status = String(obj.status || '').toLowerCase();
+  const substatus = String(obj.substatus || '').toLowerCase();
+  return (
+    status === 'paid' ||
+    status === 'succeeded' ||
+    substatus === 'succeeded' ||
+    obj.paid === true
+  );
+}
+
+function isValidMembership(obj: Record<string, any> | null | undefined): boolean {
+  if (!obj) return false;
+  const status = String(obj.status || '').toLowerCase();
+  return obj.valid === true || status === 'active' || status === 'completed';
+}
+
+async function fetchWhopResource(
+  paymentId: string,
+  eventType: string,
+  whopApiKey: string
+): Promise<{ ok: boolean; data?: Record<string, any>; kind?: 'payment' | 'membership' }> {
+  if (!whopApiKey || !paymentId || !/^[a-zA-Z0-9_-]{4,120}$/.test(paymentId)) {
+    return { ok: false };
+  }
+
+  const isMembershipId = paymentId.startsWith('mem_') || (eventType.includes('membership') && !paymentId.startsWith('pay_'));
+  const endpoints: Array<{ url: string; kind: 'payment' | 'membership' }> = isMembershipId
+    ? [
+        { url: `https://api.whop.com/api/v5/memberships/${encodeURIComponent(paymentId)}`, kind: 'membership' },
+        { url: `https://api.whop.com/api/v5/payments/${encodeURIComponent(paymentId)}`, kind: 'payment' },
+      ]
+    : [
+        { url: `https://api.whop.com/api/v5/payments/${encodeURIComponent(paymentId)}`, kind: 'payment' },
+      ];
+
+  for (const ep of endpoints) {
+    try {
+      const apiRes = await fetch(ep.url, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${whopApiKey}` },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!apiRes.ok) continue;
+      const json = (await apiRes.json().catch(() => ({}))) as Record<string, any>;
+      const valid = ep.kind === 'membership' ? isValidMembership(json) : isSettledPayment(json);
+      if (valid) {
+        return { ok: true, data: json, kind: ep.kind };
+      }
+      console.warn('[whop-webhook] Whop API returned non-settled status', {
+        paymentId,
+        kind: ep.kind,
+        status: json?.status,
+        substatus: json?.substatus,
+        valid: json?.valid,
+      });
+      return { ok: false };
+    } catch (err) {
+      console.warn('[whop-webhook] Whop API verification request failed', {
+        paymentId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  return { ok: false };
 }
 
 function matchTier(params: {
@@ -171,21 +404,8 @@ export default async function handler(req: any, res: any) {
   }
 
   const webhookSecret = (process.env.WHOP_WEBHOOK_SECRET || '').trim();
-  if (!webhookSecret) {
-    return res.status(503).json({
-      error: 'WHOP_WEBHOOK_SECRET is not configured on this Vercel deployment.',
-    });
-  }
-
+  const whopApiKey = (process.env.WHOP_API_KEY || '').trim();
   const rawBody = await readRawBody(req);
-  const sigHeader =
-    (req.headers?.['whop-signature'] as string | undefined) ||
-    (req.headers?.['x-whop-signature'] as string | undefined) ||
-    (req.headers?.['webhook-signature'] as string | undefined);
-
-  if (!verifySignature(rawBody, sigHeader, webhookSecret)) {
-    return res.status(401).json({ error: 'Invalid webhook signature.' });
-  }
 
   let payload: Record<string, any> = {};
   try {
@@ -196,45 +416,55 @@ export default async function handler(req: any, res: any) {
   }
 
   const eventType = String(payload.action || payload.type || payload.event || '').toLowerCase();
+  const signatureValid = webhookSecret
+    ? verifySignature(rawBody, req.headers || {}, webhookSecret)
+    : false;
+
   if (!['payment.succeeded', 'membership.went_valid', 'membership_went_valid'].includes(eventType)) {
+    if (!signatureValid) {
+      return res.status(401).json({ error: 'Invalid webhook signature.' });
+    }
     return res.status(200).json({ ignored: true, eventType });
   }
 
   let data: Record<string, any> = payload.data ?? payload;
   const paymentId = String(data?.payment_id || data?.id || payload?.id || '').trim();
 
-  let amount =
-    typeof data?.final_amount === 'number'
-      ? data.final_amount
-      : typeof data?.subtotal === 'number'
-      ? data.subtotal
-      : typeof data?.amount === 'number'
-      ? data.amount
-      : undefined;
+  let verifiedViaApi = false;
+  if (!signatureValid) {
+    console.warn('[whop-webhook] Signature missing or mismatch; attempting authoritative Whop API verification', {
+      eventType,
+      paymentId,
+      hasWebhookSecret: Boolean(webhookSecret),
+      hasWhopApiKey: Boolean(whopApiKey),
+    });
 
-  let userId = String(
-    data?.metadata?.userId ||
-      data?.metadata?.user_id ||
-      data?.metadata?.uid ||
-      data?.custom_fields?.userId ||
-      data?.custom_fields?.user_id ||
-      ''
-  ).trim();
+    if (!whopApiKey || !paymentId) {
+      return res.status(401).json({
+        error: 'Invalid webhook signature and unable to verify payment via Whop API.',
+      });
+    }
 
-  let buyerEmail =
-    String(
-      data?.user?.email ||
-        data?.email ||
-        data?.buyer?.email ||
-        data?.customer_email ||
-        ''
-    )
-      .trim()
-      .toLowerCase() || null;
+    const apiCheck = await fetchWhopResource(paymentId, eventType, whopApiKey);
+    if (!apiCheck.ok || !apiCheck.data) {
+      return res.status(401).json({
+        error: 'Invalid webhook signature and Whop API could not verify settled payment.',
+      });
+    }
 
-  // Optional Whop API v5 enrichment when WHOP_API_KEY is present and fields are missing
-  const whopApiKey = (process.env.WHOP_API_KEY || '').trim();
+    // Security: strictly replace untrusted payload fields with authoritative Whop API data
+    data = apiCheck.data;
+    verifiedViaApi = true;
+  }
+
+  let amount = extractAmount(data);
+  let userId = extractUserId(data);
+  let buyerEmail = extractBuyerEmail(data);
+
+  // Optional Whop API v5 enrichment when signature was valid and fields are missing
   if (
+    signatureValid &&
+    !verifiedViaApi &&
     whopApiKey &&
     paymentId &&
     /^[a-zA-Z0-9_-]{4,120}$/.test(paymentId) &&
@@ -252,24 +482,9 @@ export default async function handler(req: any, res: any) {
       if (apiRes.ok) {
         const enriched = (await apiRes.json().catch(() => ({}))) as Record<string, any>;
         data = { ...data, ...enriched };
-        if (amount === undefined) {
-          if (typeof enriched?.final_amount === 'number') amount = enriched.final_amount;
-          else if (typeof enriched?.subtotal === 'number') amount = enriched.subtotal;
-          else if (typeof enriched?.amount === 'number') amount = enriched.amount;
-        }
-        if (!userId) {
-          userId = String(
-            enriched?.metadata?.userId || enriched?.metadata?.user_id || ''
-          ).trim();
-        }
-        if (!buyerEmail) {
-          buyerEmail =
-            String(
-              enriched?.user?.email || enriched?.email || enriched?.buyer?.email || ''
-            )
-              .trim()
-              .toLowerCase() || null;
-        }
+        if (amount === undefined) amount = extractAmount(enriched);
+        if (!userId) userId = extractUserId(enriched);
+        if (!buyerEmail) buyerEmail = extractBuyerEmail(enriched);
       }
     } catch {
       // Keep original webhook fields if enrichment fails transiently
