@@ -343,7 +343,7 @@ export function LoopingVideo({
           playsInline
           disablePictureInPicture
           disableRemotePlayback
-          preload={priority ? 'auto' : 'metadata'}
+          preload={priority ? 'metadata' : 'none'}
           onLoadedData={handleReady}
           onCanPlay={handleReady}
           onPlaying={handleReady}

@@ -125,6 +125,8 @@ export default function App() {
   const [aspectRatio, setAspectRatio] = useState<AspectRatioOption>('9:16');
   const [uploadedClip, setUploadedClip] = useState<UploadedClip | null>(null);
   const [scanState, setScanState] = useState<'idle' | 'scanning' | 'locked'>('idle');
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const uploadAbortRef = useRef<AbortController | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [trimNotice, setTrimNotice] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
@@ -461,41 +463,146 @@ export default function App() {
     [localAccount?.uid, selectedRecipeId]
   );
 
-  const probeClientVideoDuration = (objectUrl: string): Promise<number> =>
+  const probeClientVideoMetadata = (
+    file: File
+  ): Promise<{ durationSec: number; width?: number; height?: number }> =>
     new Promise((resolve) => {
+      const probeUrl = URL.createObjectURL(file);
       const video = document.createElement('video');
       video.preload = 'metadata';
       video.muted = true;
       let settled = false;
-      const timer = window.setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          cleanup();
-          resolve(0);
-        }
-      }, 3000);
       const cleanup = () => {
         window.clearTimeout(timer);
         video.onloadedmetadata = null;
         video.onerror = null;
+        try {
+          video.pause();
+          video.removeAttribute('src');
+          video.load();
+        } catch {
+          // Ignore cleanup errors on detached element
+        }
+        URL.revokeObjectURL(probeUrl);
       };
+      const timer = window.setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          cleanup();
+          resolve({ durationSec: 0 });
+        }
+      }, 3000);
       video.onloadedmetadata = () => {
         if (settled) return;
         settled = true;
         const dur = Number.isFinite(video.duration) ? video.duration : 0;
+        const width = video.videoWidth > 0 ? video.videoWidth : undefined;
+        const height = video.videoHeight > 0 ? video.videoHeight : undefined;
         cleanup();
-        resolve(dur);
+        resolve({ durationSec: dur, width, height });
       };
       video.onerror = () => {
         if (settled) return;
         settled = true;
         cleanup();
-        resolve(0);
+        resolve({ durationSec: 0 });
       };
-      video.src = objectUrl;
+      video.src = probeUrl;
+    });
+
+  const uploadToServerWithProgress = (
+    file: File,
+    signal: AbortSignal,
+    onProgress: (percent: number) => void
+  ): Promise<{
+    url: string;
+    videoUrl?: string;
+    fileName: string;
+    durationSec?: number;
+    originalDurationSec?: number;
+    trimmedTo10s?: boolean;
+    width?: number;
+    height?: number;
+    normalized?: boolean;
+    storageProvider?: string;
+    isPublicHttps?: boolean;
+  }> =>
+    new Promise((resolve, reject) => {
+      const formData = new FormData();
+      formData.append('clip', file);
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/upload', true);
+      xhr.setRequestHeader('X-Requested-With', 'NextWallStreet');
+
+      const onAbort = () => {
+        xhr.abort();
+        reject(new Error('Upload canceled.'));
+      };
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
+      signal.addEventListener('abort', onAbort, { once: true });
+      const cleanup = () => signal.removeEventListener('abort', onAbort);
+
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) {
+          onProgress(Math.min(99, Math.max(0, Math.round((event.loaded / event.total) * 100))));
+        }
+      };
+
+      xhr.onload = () => {
+        cleanup();
+        let parsed: any = null;
+        try {
+          parsed = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+        } catch {
+          parsed = null;
+        }
+        if (xhr.status >= 200 && xhr.status < 300 && parsed) {
+          onProgress(100);
+          resolve(parsed);
+          return;
+        }
+        if (parsed?.error) {
+          reject(new Error(parsed.error));
+          return;
+        }
+        if (xhr.status === 413) {
+          reject(new Error('Video file is too large for upload limit (max 50MB).'));
+          return;
+        }
+        if (xhr.status === 404) {
+          reject(new Error('Upload endpoint unavailable — please make sure the server is running.'));
+          return;
+        }
+        if (xhr.status === 502 || xhr.status === 504) {
+          reject(new Error('Upload timed out on server — try a shorter or smaller MP4 clip.'));
+          return;
+        }
+        reject(new Error(`Could not upload video clip (HTTP ${xhr.status}).`));
+      };
+
+      xhr.onerror = () => {
+        cleanup();
+        reject(new Error('Network error uploading video clip.'));
+      };
+      xhr.onabort = () => {
+        cleanup();
+        reject(new Error('Upload canceled.'));
+      };
+      xhr.send(formData);
     });
 
   const handleFileSelected = async (file: File) => {
+    uploadAbortRef.current?.abort();
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+
+    if (uploadedClip?.localPreviewUrl) {
+      URL.revokeObjectURL(uploadedClip.localPreviewUrl);
+    }
+
     setUploadError(null);
     setTrimNotice(null);
     setGenerateError(null);
@@ -504,25 +611,36 @@ export default function App() {
     setRenderedOrderId(null);
     stopRenderPolling();
     idempotencyKeyRef.current = null;
-    const localPreviewUrl = URL.createObjectURL(file);
-    setUploadedClip({ url: localPreviewUrl, fileName: file.name, localPreviewUrl });
+
+    setUploadedClip({ url: '', fileName: file.name });
+    setUploadProgress(0);
     setScanState('scanning');
 
-    const detectedDuration = await probeClientVideoDuration(localPreviewUrl);
-    if (detectedDuration > 10.05) {
-      setTrimNotice(
-        `Clip is ${detectedDuration.toFixed(1)}s — automatically trimming the first 10s for Higgsfield Pro.`
-      );
-    }
+    // Read metadata once & immediately revoke object URL in parallel with raw upload
+    const metadataPromise = probeClientVideoMetadata(file).then((meta) => {
+      if (uploadAbortRef.current !== controller) return meta;
+      if (meta.durationSec > 10.05) {
+        setTrimNotice(
+          `Clip is ${meta.durationSec.toFixed(1)}s — automatically trimming the first 10s for Higgsfield Pro.`
+        );
+      }
+      return meta;
+    });
 
-    const scanTimer = new Promise((resolve) => window.setTimeout(resolve, 1200));
     const uploadPromise = (async () => {
       // Direct browser upload to Cloudinary when NEXT_PUBLIC_CLOUDINARY_CONFIG is provided
       if (isCloudinaryConfigured()) {
         const cloud = await uploadVideoToCloudinary(file, {
           folder: 'nextwallstreet/videos',
+          signal: controller.signal,
+          onProgress: (pct) => {
+            if (uploadAbortRef.current === controller) {
+              setUploadProgress(pct);
+            }
+          },
         });
-        const finalDuration = cloud.durationSec ?? detectedDuration;
+        const meta = await metadataPromise;
+        const finalDuration = cloud.durationSec ?? meta.durationSec;
         return {
           url: cloud.secureUrl,
           videoUrl: cloud.secureUrl,
@@ -530,65 +648,32 @@ export default function App() {
           durationSec: finalDuration > 0 ? Math.min(10, finalDuration) : undefined,
           originalDurationSec: finalDuration > 0 ? finalDuration : undefined,
           trimmedTo10s: false,
-          width: cloud.width,
-          height: cloud.height,
+          width: cloud.width ?? meta.width,
+          height: cloud.height ?? meta.height,
           normalized: true,
           storageProvider: 'cloudinary',
           isPublicHttps: true,
         };
       }
 
-      const formData = new FormData();
-      formData.append('clip', file);
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        headers: {
-          'X-Requested-With': 'NextWallStreet',
-        },
-        body: formData,
+      return uploadToServerWithProgress(file, controller.signal, (pct) => {
+        if (uploadAbortRef.current === controller) {
+          setUploadProgress(pct);
+        }
       });
-      if (!res.ok) {
-        const err = (await res.json().catch(() => null)) as { error?: string } | null;
-        if (err?.error) {
-          throw new Error(err.error);
-        }
-        if (res.status === 413) {
-          throw new Error('Video file is too large for upload limit (max 50MB).');
-        }
-        if (res.status === 404) {
-          throw new Error('Upload endpoint unavailable — please make sure the server is running.');
-        }
-        if (res.status === 502 || res.status === 504) {
-          throw new Error('Upload timed out on server — try a shorter or smaller MP4 clip.');
-        }
-        throw new Error(`Could not upload video clip (HTTP ${res.status}).`);
-      }
-      return (await res.json()) as {
-        url: string;
-        videoUrl?: string;
-        fileName: string;
-        durationSec?: number;
-        originalDurationSec?: number;
-        trimmedTo10s?: boolean;
-        width?: number;
-        height?: number;
-        normalized?: boolean;
-        storageProvider?: string;
-        isPublicHttps?: boolean;
-      };
     })();
 
     try {
-      const [uploaded] = await Promise.all([uploadPromise, scanTimer]);
+      const [uploaded, meta] = await Promise.all([uploadPromise, metadataPromise]);
+      if (uploadAbortRef.current !== controller) return;
       setUploadedClip({
         url: uploaded.videoUrl || uploaded.url,
         fileName: uploaded.fileName,
-        localPreviewUrl,
-        durationSec: uploaded.durationSec,
+        durationSec: uploaded.durationSec ?? (meta.durationSec > 0 ? meta.durationSec : undefined),
         originalDurationSec: uploaded.originalDurationSec,
         trimmedTo10s: uploaded.trimmedTo10s,
-        width: uploaded.width,
-        height: uploaded.height,
+        width: uploaded.width ?? meta.width,
+        height: uploaded.height ?? meta.height,
         normalized: uploaded.normalized,
         storageProvider: uploaded.storageProvider,
         isPublicHttps: uploaded.isPublicHttps,
@@ -598,16 +683,28 @@ export default function App() {
           `Trimmed ${uploaded.originalDurationSec.toFixed(1)}s clip to first 10.0s for Higgsfield Pro.`
         );
       }
+      setUploadProgress(100);
       setScanState('locked');
     } catch (err) {
+      if (uploadAbortRef.current !== controller) return;
       setScanState('idle');
+      setUploadProgress(null);
       setUploadedClip(null);
       setTrimNotice(null);
-      setUploadError(err instanceof Error ? err.message : 'Upload failed.');
+      const msg = err instanceof Error ? err.message : 'Upload failed.';
+      if (msg !== 'Upload canceled.') {
+        setUploadError(msg);
+      }
+    } finally {
+      if (uploadAbortRef.current === controller) {
+        uploadAbortRef.current = null;
+      }
     }
   };
 
   const handleClearClip = () => {
+    uploadAbortRef.current?.abort();
+    uploadAbortRef.current = null;
     if (uploadedClip?.localPreviewUrl) {
       URL.revokeObjectURL(uploadedClip.localPreviewUrl);
     }
@@ -615,6 +712,7 @@ export default function App() {
     idempotencyKeyRef.current = null;
     setUploadedClip(null);
     setScanState('idle');
+    setUploadProgress(null);
     setTrimNotice(null);
     setUploadError(null);
     setGenerateError(null);
@@ -1348,6 +1446,7 @@ export default function App() {
                       <StudioDropzone
                         clip={uploadedClip}
                         scanState={scanState}
+                        uploadProgress={uploadProgress}
                         onFileSelected={(file) => void handleFileSelected(file)}
                         onClear={handleClearClip}
                         errorMessage={uploadError}
@@ -1750,6 +1849,7 @@ export default function App() {
                               autoPlay
                               loop
                               playsInline
+                              preload="metadata"
                               className="h-full w-full object-contain bg-black"
                             />
                           ) : isLooksRecipe ? (

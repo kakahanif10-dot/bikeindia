@@ -114,6 +114,7 @@ function CustomVideoPlayer({
           muted={isMuted}
           loop
           playsInline
+          preload="metadata"
           onPlay={() => setIsPlaying(true)}
           onPause={() => setIsPlaying(false)}
           onTimeUpdate={() => {
@@ -454,6 +455,7 @@ export function OrderView({ orderId, onNavigate }: OrderViewProps) {
                         loop
                         muted
                         playsInline
+                        preload="metadata"
                         className="aspect-[9/12] w-full object-cover bg-black"
                       />
                     ) : (

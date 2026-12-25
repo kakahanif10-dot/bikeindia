@@ -20,6 +20,7 @@ export interface UploadedClip {
 interface StudioDropzoneProps {
   clip: UploadedClip | null;
   scanState: 'idle' | 'scanning' | 'locked';
+  uploadProgress?: number | null;
   onFileSelected: (file: File) => void;
   onClear: () => void;
   errorMessage?: string | null;
@@ -28,6 +29,7 @@ interface StudioDropzoneProps {
 export function StudioDropzone({
   clip,
   scanState,
+  uploadProgress = null,
   onFileSelected,
   onClear,
   errorMessage,
@@ -113,25 +115,41 @@ export function StudioDropzone({
       ) : (
         <div className="relative overflow-hidden rounded-xl border border-[#2c2c30] bg-black">
           <div className="relative aspect-video w-full overflow-hidden bg-black">
-            {displaySrc && (
+            {displaySrc ? (
               <video
                 src={displaySrc}
-                autoPlay
+                preload="metadata"
+                controls
                 loop
                 muted
                 playsInline
                 className="h-full w-full object-contain bg-black"
               />
+            ) : (
+              <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#0a0a0c] px-4 text-center">
+                <Film className="h-7 w-7 text-[#C8FF00]/80" aria-hidden="true" />
+                <p className="max-w-full truncate font-mono text-xs text-zinc-300">
+                  {clip.fileName}
+                </p>
+              </div>
             )}
 
-            {/* Geometry Lock Laser Scan Overlay */}
+            {/* Lightweight upload progress overlay (non-blocking) */}
             {scanState === 'scanning' && (
-              <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#C8FF00]/[0.05]">
-                <div className="scan-beam-vertical h-16 w-full bg-gradient-to-b from-transparent via-[#C8FF00]/45 to-transparent border-b border-[#C8FF00]" />
-                <div className="absolute inset-x-0 bottom-3 flex justify-center">
-                  <span className="rounded-full border border-[#C8FF00]/70 bg-black/85 px-3 py-1 font-mono text-[11px] font-medium text-[#C8FF00] backdrop-blur-sm">
-                    Preparing your clip...
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-4 pb-3 pt-6">
+                <div className="flex items-center justify-between text-[11px] font-mono text-[#C8FF00]">
+                  <span>Uploading clip...</span>
+                  <span className="tabular-nums">
+                    {typeof uploadProgress === 'number' ? `${uploadProgress}%` : '...'}
                   </span>
+                </div>
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                  <div
+                    className="h-full rounded-full bg-[#C8FF00] transition-[width] duration-150 ease-out"
+                    style={{
+                      width: `${typeof uploadProgress === 'number' ? Math.max(4, uploadProgress) : 25}%`,
+                    }}
+                  />
                 </div>
               </div>
             )}
@@ -151,7 +169,7 @@ export function StudioDropzone({
               type="button"
               onClick={onClear}
               aria-label="Remove uploaded clip"
-              className="absolute right-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-black/80 text-zinc-200 hover:border-rose-400 hover:text-rose-300 transition-colors cursor-pointer"
+              className="absolute right-2.5 top-2.5 z-20 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-black/80 text-zinc-200 hover:border-rose-400 hover:text-rose-300 transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>

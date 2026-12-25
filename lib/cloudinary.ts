@@ -82,7 +82,11 @@ function assertValidHttpsUrl(rawUrl: string): string {
  */
 export async function uploadVideoToCloudinary(
   file: File,
-  options?: { folder?: string; signal?: AbortSignal }
+  options?: {
+    folder?: string;
+    signal?: AbortSignal;
+    onProgress?: (percent: number) => void;
+  }
 ): Promise<CloudinaryUploadResult> {
   const config = getCloudinaryConfig();
   if (!config) {
@@ -112,13 +116,7 @@ export async function uploadVideoToCloudinary(
     formData.append('folder', options.folder.replace(/[^a-zA-Z0-9/_-]/g, ''));
   }
 
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    body: formData,
-    signal: options?.signal ?? AbortSignal.timeout(120000),
-  });
-
-  const payload = (await res.json().catch(() => ({}))) as {
+  const payload = await new Promise<{
     secure_url?: string;
     public_id?: string;
     duration?: number;
@@ -127,12 +125,65 @@ export async function uploadVideoToCloudinary(
     bytes?: number;
     format?: string;
     error?: { message?: string };
-  };
+  }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', endpoint, true);
 
-  if (!res.ok) {
-    const message = payload?.error?.message || `Cloudinary upload failed (HTTP ${res.status}).`;
-    throw new Error(message);
-  }
+    const onAbort = () => {
+      xhr.abort();
+      reject(new Error('Upload canceled.'));
+    };
+
+    if (options?.signal) {
+      if (options.signal.aborted) {
+        onAbort();
+        return;
+      }
+      options.signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    const cleanup = () => {
+      if (options?.signal) {
+        options.signal.removeEventListener('abort', onAbort);
+      }
+    };
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && options?.onProgress) {
+        const pct = Math.min(99, Math.max(0, Math.round((event.loaded / event.total) * 100)));
+        options.onProgress(pct);
+      }
+    };
+
+    xhr.onload = () => {
+      cleanup();
+      let parsed: any = {};
+      try {
+        parsed = xhr.responseText ? JSON.parse(xhr.responseText) : {};
+      } catch {
+        parsed = {};
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        options?.onProgress?.(100);
+        resolve(parsed);
+      } else {
+        const message = parsed?.error?.message || `Cloudinary upload failed (HTTP ${xhr.status}).`;
+        reject(new Error(message));
+      }
+    };
+
+    xhr.onerror = () => {
+      cleanup();
+      reject(new Error('Network error while uploading video to Cloudinary.'));
+    };
+
+    xhr.onabort = () => {
+      cleanup();
+      reject(new Error('Upload canceled.'));
+    };
+
+    xhr.send(formData);
+  });
 
   if (typeof payload.secure_url !== 'string' || !payload.secure_url.trim()) {
     throw new Error('Cloudinary response did not include a secure_url.');

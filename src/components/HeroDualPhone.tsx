@@ -175,7 +175,7 @@ export function HeroDualPhone({
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="lg:col-span-6"
+          className="relative z-20 lg:col-span-6"
         >
           <h1 className="font-bold uppercase leading-[1.04] tracking-[0.03em] sm:tracking-[0.04em]">
             <span className="block whitespace-nowrap text-[clamp(2.4rem,12vw,3.9rem)] sm:text-[clamp(3.3rem,6.4vw,5.4rem)]">
@@ -210,11 +210,11 @@ export function HeroDualPhone({
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-3.5">
-            <div className="rotating-beam-btn-ring inline-flex rounded-[11px] p-[2px] shadow-[0_0_24px_rgba(200,255,0,0.34),0_0_46px_rgba(200,255,0,0.18)]">
+            <div className="rotating-beam-btn-ring relative z-30 inline-flex rounded-[11px] p-[2px] shadow-[0_0_24px_rgba(200,255,0,0.34),0_0_46px_rgba(200,255,0,0.18)]">
               <button
                 type="button"
                 onClick={onUploadClick}
-                className="btn-lime-glow inline-flex items-center justify-center gap-2 rounded-[9px] px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-[#050505] transition-all whitespace-nowrap cursor-pointer sm:px-6 sm:py-3.5 sm:text-sm"
+                className="btn-lime-glow relative z-10 inline-flex items-center justify-center gap-2 rounded-[9px] px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-[#050505] transition-all whitespace-nowrap cursor-pointer sm:px-6 sm:py-3.5 sm:text-sm"
               >
                 <span>{activeSlide.ctaLabel}</span>
                 <ArrowRight className="h-4 w-4 stroke-[2.6]" aria-hidden="true" />
@@ -232,7 +232,7 @@ export function HeroDualPhone({
         </motion.div>
 
         {/* Right Column: Sleek Dual iPhone Pro Mockups */}
-        <div className="lg:col-span-6">
+        <div className="relative z-10 lg:col-span-6">
           <div className="relative mx-auto grid max-w-[460px] grid-cols-2 items-center gap-3.5 sm:max-w-[500px] sm:gap-5 lg:ml-auto lg:mr-0 lg:max-w-[520px]">
             {/* Phone 1: Original Raw Clip (clean rounded card on mobile, full iPhone Pro frame on sm:/lg:) */}
             <div className="relative overflow-hidden rounded-[18px] bg-transparent p-0 sm:rounded-[50px] sm:border sm:border-white/15 sm:bg-[#2a2a2e]/90 sm:p-[7px] sm:shadow-[0_32px_90px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.22)]">
@@ -258,7 +258,7 @@ export function HeroDualPhone({
                       <LoopingVideo
                         src={slide.beforeVideoUrl}
                         fallbackSrc={slide.beforeFallbackUrl}
-                        priority={isActive || isNext}
+                        priority={isActive}
                         active={isActive}
                         ariaLabel={`Original raw clip: ${slide.cardValue}`}
                         className="h-full w-full object-cover"
@@ -323,7 +323,7 @@ export function HeroDualPhone({
                       <LoopingVideo
                         src={slide.afterVideoUrl}
                         fallbackSrc={slide.afterFallbackUrl}
-                        priority={isActive || isNext}
+                        priority={isActive}
                         active={isActive}
                         ariaLabel={`NextWallStreet result: ${slide.cardValue}`}
                         className="h-full w-full object-cover"

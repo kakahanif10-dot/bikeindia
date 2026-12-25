@@ -356,6 +356,7 @@ export function AdminStudio({ onNavigate }: AdminStudioProps) {
                           muted
                           loop
                           playsInline
+                          preload="none"
                           onMouseEnter={(e) => {
                             void e.currentTarget.play().catch(() => {});
                           }}
