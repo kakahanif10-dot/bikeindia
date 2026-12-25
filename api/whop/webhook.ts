@@ -236,24 +236,47 @@ function verifySignature(
   return false;
 }
 
-function extractAmount(obj: Record<string, any> | null | undefined): number | undefined {
-  if (!obj) return undefined;
-  for (const key of ['final_amount', 'subtotal', 'amount', 'total']) {
-    if (typeof obj[key] === 'number' && Number.isFinite(obj[key])) {
-      return obj[key];
+function parseNumericAmount(val: unknown): number | undefined {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string') {
+    const cleaned = val.trim().replace(/,/g, '');
+    if (/^\d+(\.\d+)?$/.test(cleaned)) {
+      const n = Number(cleaned);
+      if (Number.isFinite(n)) return n;
     }
   }
   return undefined;
 }
 
-function extractUserId(obj: Record<string, any> | null | undefined): string {
-  if (!obj) return '';
-  return String(
+function extractAmount(obj: Record<string, any> | null | undefined): number | undefined {
+  if (!obj) return undefined;
+  for (const key of ['final_amount', 'amount', 'subtotal', 'total', 'amount_after_fees', 'usd_total']) {
+    const parsed = parseNumericAmount(obj[key]);
+    if (parsed !== undefined) {
+      return parsed;
+    }
+  }
+  return undefined;
+}
+
+function extractUserId(
+  obj: Record<string, any> | null | undefined,
+  fallback?: Record<string, any> | null
+): string {
+  const fromObj = String(
     obj?.metadata?.userId ||
       obj?.metadata?.user_id ||
       obj?.metadata?.uid ||
       obj?.custom_fields?.userId ||
       obj?.custom_fields?.user_id ||
+      ''
+  ).trim();
+  if (fromObj) return fromObj;
+  if (!fallback) return '';
+  return String(
+    fallback?.metadata?.userId ||
+      fallback?.metadata?.user_id ||
+      fallback?.metadata?.uid ||
       ''
   ).trim();
 }
@@ -262,10 +285,15 @@ function extractBuyerEmail(obj: Record<string, any> | null | undefined): string 
   if (!obj) return null;
   const raw = String(
     obj?.user?.email ||
+      obj?.member?.email ||
       obj?.email ||
+      obj?.billing_details?.email ||
+      obj?.customer?.email ||
       obj?.buyer?.email ||
       obj?.customer_email ||
       obj?.user_email ||
+      obj?.payment_method?.billing_details?.email ||
+      obj?.receipt_email ||
       ''
   )
     .trim()
@@ -280,6 +308,7 @@ function isSettledPayment(obj: Record<string, any> | null | undefined): boolean 
   return (
     status === 'paid' ||
     status === 'succeeded' ||
+    status === 'completed' ||
     substatus === 'succeeded' ||
     obj.paid === true
   );
@@ -304,10 +333,13 @@ async function fetchWhopResource(
   const endpoints: Array<{ url: string; kind: 'payment' | 'membership' }> = isMembershipId
     ? [
         { url: `https://api.whop.com/api/v5/memberships/${encodeURIComponent(paymentId)}`, kind: 'membership' },
+        { url: `https://api.whop.com/api/v1/memberships/${encodeURIComponent(paymentId)}`, kind: 'membership' },
         { url: `https://api.whop.com/api/v5/payments/${encodeURIComponent(paymentId)}`, kind: 'payment' },
+        { url: `https://api.whop.com/api/v1/payments/${encodeURIComponent(paymentId)}`, kind: 'payment' },
       ]
     : [
         { url: `https://api.whop.com/api/v5/payments/${encodeURIComponent(paymentId)}`, kind: 'payment' },
+        { url: `https://api.whop.com/api/v1/payments/${encodeURIComponent(paymentId)}`, kind: 'payment' },
       ];
 
   for (const ep of endpoints) {
@@ -415,19 +447,28 @@ export default async function handler(req: any, res: any) {
     return res.status(400).json({ error: 'Invalid JSON payload.' });
   }
 
-  const eventType = String(payload.action || payload.type || payload.event || '').toLowerCase();
+  console.log('Whop Webhook Payload:', JSON.stringify(payload));
+
+  const eventType = String(payload.type || payload.event || payload.action || '').toLowerCase();
   const signatureValid = webhookSecret
     ? verifySignature(rawBody, req.headers || {}, webhookSecret)
     : false;
 
-  if (!['payment.succeeded', 'membership.went_valid', 'membership_went_valid'].includes(eventType)) {
+  if (
+    ![
+      'payment.succeeded',
+      'payment_succeeded',
+      'membership.went_valid',
+      'membership_went_valid',
+    ].includes(eventType)
+  ) {
     if (!signatureValid) {
       return res.status(401).json({ error: 'Invalid webhook signature.' });
     }
     return res.status(200).json({ ignored: true, eventType });
   }
 
-  let data: Record<string, any> = payload.data ?? payload;
+  let data: Record<string, any> = payload.data || payload;
   const paymentId = String(data?.payment_id || data?.id || payload?.id || '').trim();
 
   let verifiedViaApi = false;
@@ -458,7 +499,7 @@ export default async function handler(req: any, res: any) {
   }
 
   let amount = extractAmount(data);
-  let userId = extractUserId(data);
+  let userId = extractUserId(data, verifiedViaApi ? undefined : payload);
   let buyerEmail = extractBuyerEmail(data);
 
   // Optional Whop API v5 enrichment when signature was valid and fields are missing
@@ -494,10 +535,13 @@ export default async function handler(req: any, res: any) {
   const productText = [
     data?.product?.title,
     data?.product?.name,
-    data?.plan?.title,
     data?.plan?.name,
+    data?.plan?.title,
+    data?.product_name,
+    data?.plan_name,
     data?.plan?.internal_notes,
     data?.product?.description,
+    data?.product_id,
     data?.plan_id,
     data?.plan?.id,
     data?.membership?.plan_id,
@@ -510,13 +554,22 @@ export default async function handler(req: any, res: any) {
     .filter(Boolean)
     .join(' ');
 
-  const matched = matchTier({ productText, amount });
-  if (!matched) {
-    return res.status(400).json({ error: 'Unable to match Whop event to a credit package.' });
+  if (!userId && !buyerEmail) {
+    console.warn('[whop-webhook] Skipping event with no user identifier (test/dummy payload?)', {
+      eventType,
+      paymentId,
+    });
+    return res.status(200).json({ received: true, skipped: 'no user identifier' });
   }
 
-  if (!userId && !buyerEmail) {
-    return res.status(400).json({ error: 'Missing metadata.userId and buyer email in webhook.' });
+  let matched = matchTier({ productText, amount });
+  if (!matched) {
+    console.warn('[whop-webhook] Unmatched product/amount; defaulting to Rider (+100 credits)', {
+      paymentId,
+      productText,
+      amount,
+    });
+    matched = WHOP_TIERS.find((t) => t.key === 'rider')!;
   }
 
   const safePaymentId = (paymentId || `whop_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`)
@@ -609,6 +662,7 @@ export default async function handler(req: any, res: any) {
     });
 
     return res.status(200).json({
+      success: true,
       received: true,
       paymentId: safePaymentId,
       product: matched.key,
