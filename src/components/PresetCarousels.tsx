@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { memo, useRef, useState } from 'react';
 import {
   AlignJustify,
   ArrowLeft,
@@ -491,10 +491,10 @@ function LightAndWeatherRow({
                 />
                 {/* Bottom-left translucent circular icon badge matching reference */}
                 <span
-                  className={`pointer-events-none absolute bottom-3 left-3 flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-md transition-colors ${
+                  className={`pointer-events-none absolute bottom-3 left-3 flex h-8 w-8 items-center justify-center rounded-full border transition-colors ${
                     isSelected
                       ? 'border-[#C8FF00] bg-[#C8FF00] text-[#050505]'
-                      : 'border-white/20 bg-black/45 text-white'
+                      : 'border-white/20 bg-black/60 text-white'
                   }`}
                 >
                   {renderLightWeatherIcon(item.icon)}
@@ -526,7 +526,7 @@ interface PresetCarouselsProps {
   onSelectRecipe: (selection: CarouselRecipeSelection) => void;
 }
 
-export function PresetCarousels({
+export const PresetCarousels = memo(function PresetCarousels({
   onSelectRecipe,
 }: PresetCarouselsProps) {
   return (
@@ -539,4 +539,4 @@ export function PresetCarousels({
       <LightAndWeatherRow onSelectRecipe={onSelectRecipe} />
     </section>
   );
-}
+});

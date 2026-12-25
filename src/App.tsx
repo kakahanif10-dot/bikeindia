@@ -147,6 +147,18 @@ export default function App() {
   const previousCreditsRef = useRef<number | null>(null);
   const checkoutOpenRef = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
+  const uploadProgressStateRef = useRef<{ last: number; at: number }>({ last: -1, at: 0 });
+
+  const publishUploadProgress = useCallback((percent: number) => {
+    const state = uploadProgressStateRef.current;
+    const now = performance.now();
+    if (percent === state.last) return;
+    if (percent >= 100 || state.last < 0 || now - state.at >= 120) {
+      state.last = percent;
+      state.at = now;
+      setUploadProgress(percent);
+    }
+  }, []);
 
   useEffect(() => {
     checkoutOpenRef.current = checkoutOpen;
@@ -624,6 +636,7 @@ export default function App() {
     })();
 
     setUploadedClip({ url: '', fileName: file.name, localPreviewUrl });
+    uploadProgressStateRef.current = { last: 0, at: performance.now() };
     setUploadProgress(0);
     setScanState('scanning');
 
@@ -646,7 +659,7 @@ export default function App() {
           signal: controller.signal,
           onProgress: (pct) => {
             if (uploadAbortRef.current === controller) {
-              setUploadProgress(pct);
+              publishUploadProgress(pct);
             }
           },
         });
@@ -669,7 +682,7 @@ export default function App() {
 
       return uploadToServerWithProgress(file, controller.signal, (pct) => {
         if (uploadAbortRef.current === controller) {
-          setUploadProgress(pct);
+          publishUploadProgress(pct);
         }
       });
     })();
@@ -736,13 +749,15 @@ export default function App() {
     setRenderedOrderId(null);
   };
 
-  const handleClearReferencePhoto = () => {
-    if (referencePhoto?.previewUrl) {
-      URL.revokeObjectURL(referencePhoto.previewUrl);
-    }
-    setReferencePhoto(null);
+  const handleClearReferencePhoto = useCallback(() => {
+    setReferencePhoto((current) => {
+      if (current?.previewUrl) {
+        URL.revokeObjectURL(current.previewUrl);
+      }
+      return null;
+    });
     setReferenceError(null);
-  };
+  }, []);
 
   const handleReferencePhotoSelected = async (file: File) => {
     setReferenceError(null);
@@ -967,7 +982,7 @@ export default function App() {
     }
   };
 
-  const handleOpenPlan = (planId: PlanId) => {
+  const handleOpenPlan = useCallback((planId: PlanId) => {
     const currentUser = isFirebaseConfigured ? auth?.currentUser : null;
     if (isFirebaseConfigured && !currentUser) {
       setAuthMode('login');
@@ -977,7 +992,7 @@ export default function App() {
     setSelectedPlan(planId);
     setSelectedProductKey(PLAN_ID_TO_WHOP_KEY[planId]);
     setCheckoutOpen(true);
-  };
+  }, []);
 
   const handlePrewarmProduct = useCallback((productKey: WhopProductKey) => {
     setPrewarmedProducts((prev) => (prev.includes(productKey) ? prev : [...prev, productKey]));
@@ -1023,53 +1038,80 @@ export default function App() {
     [refreshSession, showPaymentToast]
   );
 
-  const selectRecipe = (
-    nextRecipeId: string,
-    opts?: {
-      vehicleType?: VehicleType;
-      lookId?: OverlookLookId;
-      placeLabel?: string | null;
-    }
-  ) => {
-    const matched = getRideFxRecipe(nextRecipeId) || RIDEFX_RECIPES[0];
-    idempotencyKeyRef.current = null;
-    setSelectedRecipeId(matched.id);
-    setStrength(matched.defaultStrength);
-    setVehicleType(opts?.vehicleType || matched.defaultVehicle);
-    setPlaceLabel(opts?.placeLabel ?? null);
-    if (opts?.lookId) {
-      setSelectedLookId(opts.lookId);
-    }
-    if (!matched.supportsReferenceImage) {
-      handleClearReferencePhoto();
-    }
-    setGenerateError(null);
-  };
+  const selectRecipe = useCallback(
+    (
+      nextRecipeId: string,
+      opts?: {
+        vehicleType?: VehicleType;
+        lookId?: OverlookLookId;
+        placeLabel?: string | null;
+      }
+    ) => {
+      const matched = getRideFxRecipe(nextRecipeId) || RIDEFX_RECIPES[0];
+      idempotencyKeyRef.current = null;
+      setSelectedRecipeId(matched.id);
+      setStrength(matched.defaultStrength);
+      setVehicleType(opts?.vehicleType || matched.defaultVehicle);
+      setPlaceLabel(opts?.placeLabel ?? null);
+      if (opts?.lookId) {
+        setSelectedLookId(opts.lookId);
+      }
+      if (!matched.supportsReferenceImage) {
+        handleClearReferencePhoto();
+      }
+      setGenerateError(null);
+    },
+    [handleClearReferencePhoto]
+  );
 
-  const handleOpenTool = (tool: ToolCardItem) => {
-    const targetRecipeId = TOOL_TO_RECIPE_ID[tool.id] || 'sunset-beach-wheelie';
-    selectRecipe(targetRecipeId, { vehicleType: tool.defaultVehicle });
-    setEditorOpen(true);
-  };
+  const handleOpenTool = useCallback(
+    (tool: ToolCardItem) => {
+      const targetRecipeId = TOOL_TO_RECIPE_ID[tool.id] || 'sunset-beach-wheelie';
+      selectRecipe(targetRecipeId, { vehicleType: tool.defaultVehicle });
+      setEditorOpen(true);
+    },
+    [selectRecipe]
+  );
 
-  const handleMakeThis = (item: ShowcaseItem) => {
-    const targetRecipeId = item.recipeId || item.id || 'sunset-beach-wheelie';
-    selectRecipe(targetRecipeId, {
-      vehicleType: item.vehicleType,
-      lookId: item.lookId,
-      placeLabel: item.placeLabel ?? null,
-    });
-    setEditorOpen(true);
-  };
+  const handleMakeThis = useCallback(
+    (item: ShowcaseItem) => {
+      const targetRecipeId = item.recipeId || item.id || 'sunset-beach-wheelie';
+      selectRecipe(targetRecipeId, {
+        vehicleType: item.vehicleType,
+        lookId: item.lookId,
+        placeLabel: item.placeLabel ?? null,
+      });
+      setEditorOpen(true);
+    },
+    [selectRecipe]
+  );
 
-  const handleSelectCarouselRecipe = (selection: CarouselRecipeSelection) => {
-    selectRecipe(selection.recipeId, {
-      vehicleType: selection.vehicleType,
-      lookId: selection.lookId,
-      placeLabel: selection.placeLabel ?? null,
-    });
-    setEditorOpen(true);
-  };
+  const handleSelectCarouselRecipe = useCallback(
+    (selection: CarouselRecipeSelection) => {
+      selectRecipe(selection.recipeId, {
+        vehicleType: selection.vehicleType,
+        lookId: selection.lookId,
+        placeLabel: selection.placeLabel ?? null,
+      });
+      setEditorOpen(true);
+    },
+    [selectRecipe]
+  );
+
+  const openLoginModal = useCallback(() => {
+    setAuthMode('login');
+    setAuthOpen(true);
+  }, []);
+
+  const openSignUpModal = useCallback(() => {
+    setAuthMode('signup');
+    setAuthOpen(true);
+  }, []);
+
+  const handleStartCreating = useCallback(() => setEditorOpen(true), []);
+  const handleOpenCredits = useCallback(() => handleOpenPlan('enthusiast'), [handleOpenPlan]);
+  const scrollToExamples = useCallback(() => scrollToId('showcase'), [scrollToId]);
+  const scrollToTools = useCallback(() => scrollToId('tools'), [scrollToId]);
 
   const selectedRecipe = getRideFxRecipe(selectedRecipeId) || RIDEFX_RECIPES[0];
   const isLooksRecipe = selectedRecipe.id === 'one-overlook-four-looks';
@@ -1103,19 +1145,10 @@ export default function App() {
           activePath={path}
           account={localAccount}
           onNavigate={navigate}
-          onOpenLogin={() => {
-            setAuthMode('login');
-            setAuthOpen(true);
-          }}
-          onOpenSignUp={() => {
-            setAuthMode('signup');
-            setAuthOpen(true);
-          }}
-          onOpenProfile={() => {
-            setAuthMode('login');
-            setAuthOpen(true);
-          }}
-          onOpenCredits={() => handleOpenPlan('enthusiast')}
+          onOpenLogin={openLoginModal}
+          onOpenSignUp={openSignUpModal}
+          onOpenProfile={openLoginModal}
+          onOpenCredits={handleOpenCredits}
         />
 
         {isAdminRoute ? (
@@ -1138,16 +1171,16 @@ export default function App() {
               onSelectPlan={handleOpenPlan}
               onSelectProduct={handleWhopCheckout}
               onPrewarmProduct={handlePrewarmProduct}
-              onStartCreating={() => setEditorOpen(true)}
+              onStartCreating={handleStartCreating}
             />
           </main>
         ) : (
           <main className="relative z-10">
             {/* 1. Hero Section */}
             <HeroDualPhone
-              onUploadClick={() => setEditorOpen(true)}
-              onSeeExamples={() => scrollToId('showcase')}
-              onSeeTools={() => scrollToId('tools')}
+              onUploadClick={handleStartCreating}
+              onSeeExamples={scrollToExamples}
+              onSeeTools={scrollToTools}
             />
 
             {/* 2. TOOLS */}
@@ -1164,7 +1197,7 @@ export default function App() {
               onSelectPlan={handleOpenPlan}
               onSelectProduct={handleWhopCheckout}
               onPrewarmProduct={handlePrewarmProduct}
-              onStartCreating={() => setEditorOpen(true)}
+              onStartCreating={handleStartCreating}
             />
           </main>
         )}
@@ -1382,10 +1415,7 @@ export default function App() {
           activePath={path}
           account={localAccount}
           onNavigate={navigate}
-          onOpenLogin={() => {
-            setAuthMode('login');
-            setAuthOpen(true);
-          }}
+          onOpenLogin={openLoginModal}
         />
 
         <OfflineIndicator />
@@ -1442,7 +1472,7 @@ export default function App() {
                 </div>
 
                 <div
-                  className={`overflow-y-auto p-6 transition-all duration-200 ${
+                  className={`overflow-y-auto p-6 transition-opacity duration-200 ${
                     !hasCredits
                       ? 'pointer-events-none select-none opacity-30 brightness-[0.38] saturate-50'
                       : ''
@@ -1868,7 +1898,7 @@ export default function App() {
                           )}
 
                           {renderStatus === 'rendering' && (
-                            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/68 px-4 text-center backdrop-blur-[2px]">
+                            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/72 px-4 text-center">
                               <Loader2 className="h-8 w-8 animate-spin text-[#C8FF00]" aria-hidden="true" />
                               <p className="mt-3 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#C8FF00]">
                                 Rendering on WaveSpeed
@@ -1894,7 +1924,7 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => handleOpenPlan('enthusiast')}
-                              className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#C8FF00]/40 bg-black/75 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#C8FF00] backdrop-blur-md hover:bg-black/90 transition-colors cursor-pointer"
+                              className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-[#C8FF00]/40 bg-black/85 px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#C8FF00] hover:bg-black/95 transition-colors cursor-pointer"
                             >
                               <Lock className="h-3 w-3" aria-hidden="true" />
                               <span>Whop Paywall</span>
@@ -2080,7 +2110,7 @@ export default function App() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -12 }}
               transition={{ duration: 0.2 }}
-              className="fixed right-4 top-20 z-50 flex max-w-sm items-start gap-2.5 rounded-xl border border-[#C8FF00]/50 bg-[#0d1206]/95 px-4 py-3 text-xs text-zinc-100 shadow-[0_12px_40px_rgba(0,0,0,0.65)] backdrop-blur-md"
+              className="fixed right-4 top-20 z-50 flex max-w-sm items-start gap-2.5 rounded-xl border border-[#C8FF00]/50 bg-[#0d1206] px-4 py-3 text-xs text-zinc-100 shadow-[0_12px_40px_rgba(0,0,0,0.65)]"
             >
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#C8FF00]" aria-hidden="true" />
               <p className="flex-1 leading-relaxed">{paymentToast}</p>

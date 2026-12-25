@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { TOOL_CARDS } from '../data/presets';
 import type { ToolCardItem } from '../types';
@@ -8,7 +9,7 @@ interface ToolCardsRowProps {
   onOpenTool: (tool: ToolCardItem) => void;
 }
 
-export function ToolCardsRow({ onOpenTool }: ToolCardsRowProps) {
+export const ToolCardsRow = memo(function ToolCardsRow({ onOpenTool }: ToolCardsRowProps) {
   return (
     <section id="tools" className="mx-auto max-w-[1400px] px-4 py-12 sm:px-6 sm:py-14 lg:px-8 lg:py-20">
       <div>
@@ -82,4 +83,4 @@ export function ToolCardsRow({ onOpenTool }: ToolCardsRowProps) {
       </div>
     </section>
   );
-}
+});

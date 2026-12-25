@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { ArrowRight, Camera } from 'lucide-react';
 import type { ShowcaseItem, ToolCategoryId, VehicleType } from '../types';
 import { ChromeText } from './ChromeText';
@@ -240,7 +240,9 @@ interface MadeWithShowcaseProps {
   onMakeThis: (item: ShowcaseItem) => void;
 }
 
-export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
+export const MadeWithShowcase = memo(function MadeWithShowcase({
+  onMakeThis,
+}: MadeWithShowcaseProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [viewMode, setViewMode] = useState<'after' | 'before'>('after');
   const [activeLookIndex, setActiveLookIndex] = useState(0);
@@ -560,10 +562,10 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
                             setActiveLookIndex(idx);
                           }}
                           aria-pressed={selected}
-                          className={`rounded-full px-3 py-1 text-[11px] font-bold backdrop-blur-md transition-colors whitespace-nowrap cursor-pointer ${
+                          className={`rounded-full px-3 py-1 text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
                             selected
                               ? 'bg-white text-[#050505] shadow-md'
-                              : 'border border-white/15 bg-black/60 text-zinc-200 hover:bg-black/80 hover:text-white'
+                              : 'border border-white/15 bg-black/75 text-zinc-200 hover:bg-black/90 hover:text-white'
                           }`}
                         >
                           {look.label}
@@ -690,4 +692,4 @@ export function MadeWithShowcase({ onMakeThis }: MadeWithShowcaseProps) {
       </div>
     </section>
   );
-}
+});

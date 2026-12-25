@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, ChevronDown } from 'lucide-react';
 import { ChromeText } from './ChromeText';
@@ -110,7 +110,7 @@ interface HeroDualPhoneProps {
   onSeeTools?: () => void;
 }
 
-export function HeroDualPhone({
+export const HeroDualPhone = memo(function HeroDualPhone({
   onUploadClick,
   onSeeExamples,
   onSeeTools,
@@ -404,4 +404,4 @@ export function HeroDualPhone({
       </div>
     </section>
   );
-}
+});

@@ -442,7 +442,7 @@ export function AdminStudio({ onNavigate }: AdminStudioProps) {
         >
           <div
             onClick={() => setOverrideOrder(null)}
-            className="absolute inset-0 bg-black/85 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/90"
           />
           <div className="relative z-10 w-full max-w-lg rounded-2xl border border-[#2a2a2e] bg-[#111113] p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4 border-b border-[#222224] pb-4">
