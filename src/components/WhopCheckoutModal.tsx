@@ -447,10 +447,12 @@ export function WhopCheckoutModal({
                       setLoadedMap((prev) => (prev[key] ? prev : { ...prev, [key]: true }))
                     }
                     className={`absolute inset-0 h-full w-full border-0 transition-opacity duration-100 ${
-                      isActive
+                      isOpen && isActive
                         ? 'z-20 opacity-100 pointer-events-auto visible'
                         : 'z-0 opacity-0 pointer-events-none invisible'
                     }`}
+                    tabIndex={isOpen && isActive ? undefined : -1}
+                    aria-hidden={!(isOpen && isActive)}
                   />
                 );
               })}
