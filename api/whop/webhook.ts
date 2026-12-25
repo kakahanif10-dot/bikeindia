@@ -1,6 +1,4 @@
 import crypto from 'node:crypto';
-import { cert, getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
-import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firestore';
 
 export const config = {
   api: {
@@ -8,671 +6,425 @@ export const config = {
   },
 };
 
-interface WhopTier {
-  key: 'rider' | 'basic' | 'creator' | 'pack-60' | 'pack-130' | 'pack-230';
-  label: string;
-  priceInr: number;
-  pricePaise: number;
-  credits: number;
-  planId: 'enthusiast' | 'basic' | 'pro';
+const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
+const REQUEST_DEADLINE_MS = 2000;
+
+let cachedToken: { value: string; expiresAt: number; clientEmail: string } | null = null;
+
+function b64url(input: Buffer | string): string {
+  return Buffer.from(input)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
 }
 
-const WHOP_TIERS: WhopTier[] = [
-  { key: 'creator', label: 'Creator', priceInr: 5899, pricePaise: 589900, credits: 600, planId: 'pro' },
-  { key: 'basic', label: 'Basic', priceInr: 2899, pricePaise: 289900, credits: 220, planId: 'basic' },
-  { key: 'rider', label: 'Rider', priceInr: 999, pricePaise: 99900, credits: 100, planId: 'enthusiast' },
-  { key: 'pack-230', label: '230 Credits Pack', priceInr: 2999, pricePaise: 299900, credits: 230, planId: 'pro' },
-  { key: 'pack-130', label: '130 Credits Pack', priceInr: 1699, pricePaise: 169900, credits: 130, planId: 'basic' },
-  { key: 'pack-60', label: '60 Credits Pack', priceInr: 849, pricePaise: 84900, credits: 60, planId: 'enthusiast' },
-];
+async function getAdminToken(timeoutMs: number): Promise<{ token: string; projectId?: string } | null> {
+  const raw = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+  if (!raw) return null;
 
-let cachedAdminApp: App | null = null;
-let cachedAdminDb: Firestore | null = null;
-
-function getAdminDb(): Firestore {
-  if (cachedAdminDb) return cachedAdminDb;
-
-  const projectId = (
-    process.env.FIREBASE_PROJECT_ID ||
-    process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
-    ''
-  ).trim();
-
-  if (!projectId) {
-    throw new Error('NEXT_PUBLIC_FIREBASE_PROJECT_ID / FIREBASE_PROJECT_ID is not set.');
+  let sa: { client_email?: string; private_key?: string; project_id?: string };
+  try {
+    sa = JSON.parse(raw);
+  } catch {
+    return null;
   }
 
-  if (getApps().length > 0) {
-    cachedAdminApp = getApp();
-  } else {
-    const rawSa = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
-    if (rawSa) {
-      const parsed = JSON.parse(rawSa);
-      if (typeof parsed.private_key === 'string') {
-        parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
-      }
-      cachedAdminApp = initializeApp({
-        credential: cert(parsed),
-        projectId: parsed.project_id || projectId,
-      });
-    } else {
-      cachedAdminApp = initializeApp({ projectId });
-    }
+  const email = (sa.client_email || '').trim();
+  const key = (sa.private_key || '').replace(/\\n/g, '\n').trim();
+  if (!email || !key) return null;
+
+  const now = Date.now();
+  if (cachedToken && cachedToken.clientEmail === email && cachedToken.expiresAt - 60_000 > now) {
+    return { token: cachedToken.value, projectId: sa.project_id };
   }
 
-  cachedAdminDb = getFirestore(cachedAdminApp);
-  return cachedAdminDb;
+  const iat = Math.floor(now / 1000);
+  const unsigned = `${b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${b64url(
+    JSON.stringify({
+      iss: email,
+      scope: 'https://www.googleapis.com/auth/datastore',
+      aud: 'https://oauth2.googleapis.com/token',
+      iat,
+      exp: iat + 3600,
+    })
+  )}`;
+  const sig = crypto.createSign('RSA-SHA256').update(unsigned).sign(key);
+
+  try {
+    const res = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${encodeURIComponent(`${unsigned}.${b64url(sig)}`)}`,
+      signal: AbortSignal.timeout(Math.max(250, Math.min(timeoutMs, 900))),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json().catch(() => ({}))) as { access_token?: string; expires_in?: number };
+    if (!json.access_token) return null;
+    cachedToken = { value: json.access_token, clientEmail: email, expiresAt: now + (json.expires_in ?? 3600) * 1000 };
+    return { token: json.access_token, projectId: sa.project_id };
+  } catch {
+    return null;
+  }
 }
 
-function timingSafeEq(a: string, b: string): boolean {
-  if (!a || !b) return false;
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  if (bufA.length !== bufB.length) return false;
-  return crypto.timingSafeEqual(bufA, bufB);
+function safeEq(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 }
 
-function getHeader(headers: Record<string, any> | undefined, name: string): string | undefined {
-  if (!headers) return undefined;
+function getHeader(headers: Record<string, any> | undefined, name: string): string {
+  if (!headers) return '';
   const target = name.toLowerCase();
   for (const [k, v] of Object.entries(headers)) {
     if (k.toLowerCase() === target) {
-      if (Array.isArray(v)) return typeof v[0] === 'string' ? v[0] : undefined;
-      return typeof v === 'string' ? v : undefined;
+      return Array.isArray(v) ? String(v[0] || '') : String(v || '');
     }
   }
-  return undefined;
+  return '';
 }
 
-function getCandidateSecretKeys(secret: string): Buffer[] {
-  const trimmed = secret.trim();
-  if (!trimmed) return [];
-
-  const keys: Buffer[] = [];
-  const seen = new Set<string>();
-  const addKey = (buf: Buffer) => {
-    if (!buf.length) return;
-    const fp = buf.toString('hex');
-    if (seen.has(fp)) return;
-    seen.add(fp);
-    keys.push(buf);
-  };
-
-  // Raw UTF-8 secret (including any ws_ / whsec_ prefix)
-  addKey(Buffer.from(trimmed, 'utf8'));
-
-  // Standard Webhooks / Whop prefixed secrets: strip ws_ or whsec_
-  const stripped = trimmed.replace(/^(ws_|whsec_)/i, '');
-  if (stripped && stripped !== trimmed) {
-    addKey(Buffer.from(stripped, 'utf8'));
-    if (/^[A-Za-z0-9+/=_-]+$/.test(stripped) && stripped.length >= 8) {
-      const normalized = stripped.replace(/-/g, '+').replace(/_/g, '/');
-      addKey(Buffer.from(normalized, 'base64'));
-    }
-  }
-
-  // Raw base64-encoded secret without prefix
-  if (/^[A-Za-z0-9+/=_-]+$/.test(trimmed) && trimmed.length >= 16) {
-    const normalized = trimmed.replace(/-/g, '+').replace(/_/g, '/');
-    addKey(Buffer.from(normalized, 'base64'));
-  }
-
-  return keys;
-}
-
-function isTimestampFresh(timestamp: string, maxSkewMs = 5 * 60 * 1000): boolean {
-  if (!/^\d+$/.test(timestamp)) return false;
-  const tsMs = timestamp.length >= 13 ? Number(timestamp) : Number(timestamp) * 1000;
-  const skewMs = Math.abs(Date.now() - tsMs);
-  return Number.isFinite(skewMs) && skewMs <= maxSkewMs;
-}
-
-function extractSignatureCandidates(headerVal: string): {
-  timestamp: string;
-  signatures: string[];
-} {
-  const trimmed = headerVal.trim();
-  let timestamp = '';
-  const signatures: string[] = [];
-
-  // Format 1: Standard Webhooks space-separated "v1,<base64sig> v1,<base64sig2>"
-  for (const token of trimmed.split(/\s+/)) {
-    const t = token.trim();
-    if (!t) continue;
-    if (t.startsWith('v1,')) {
-      const sig = t.slice(3).trim();
-      if (sig) signatures.push(sig);
-    }
-  }
-
-  // Format 2: Legacy comma-separated "t=123456,v1=<hex_or_b64>"
-  if (trimmed.includes('v1=') || trimmed.includes('t=')) {
-    for (const part of trimmed.split(',').map((s) => s.trim())) {
-      if (part.startsWith('t=')) {
-        timestamp = part.slice(2).trim();
-      } else if (part.startsWith('v1=')) {
-        const sig = part.slice(3).trim();
-        if (sig) signatures.push(sig);
-      }
-    }
-  }
-
-  // Format 3: Raw hex or base64 digest
-  if (signatures.length === 0 && trimmed) {
-    signatures.push(trimmed);
-  }
-
-  return { timestamp, signatures };
-}
-
-function verifySignature(
+function verifyWebhookSignature(
   rawBody: Buffer,
   headers: Record<string, any> | undefined,
   secret: string
 ): boolean {
   if (!secret || !headers) return false;
-  const secretKeys = getCandidateSecretKeys(secret);
-  if (secretKeys.length === 0) return false;
+  const trimmed = secret.trim();
+  const keys: Buffer[] = [Buffer.from(trimmed, 'utf8')];
+  const stripped = trimmed.replace(/^(ws_|whsec_)/i, '');
+  if (stripped && stripped !== trimmed) {
+    keys.push(Buffer.from(stripped, 'utf8'));
+    if (/^[A-Za-z0-9+/=_-]+$/.test(stripped) && stripped.length >= 8) {
+      keys.push(Buffer.from(stripped.replace(/-/g, '+').replace(/_/g, '/'), 'base64'));
+    }
+  }
 
   const bodyStr = rawBody.toString('utf8');
-  const webhookId = (getHeader(headers, 'webhook-id') || '').trim();
-  const webhookTimestamp = (getHeader(headers, 'webhook-timestamp') || '').trim();
-  const stdSigHeader = getHeader(headers, 'webhook-signature');
-  const legacyHeaders = [
+  const whId = getHeader(headers, 'webhook-id').trim();
+  const whTs = getHeader(headers, 'webhook-timestamp').trim();
+  const sigHeaders = [
+    getHeader(headers, 'webhook-signature'),
     getHeader(headers, 'x-whop-signature'),
     getHeader(headers, 'whop-signature'),
-    stdSigHeader,
-  ].filter((h): h is string => Boolean(h && h.trim()));
+  ].filter(Boolean);
+  if (sigHeaders.length === 0) return false;
 
-  if (legacyHeaders.length === 0) return false;
-
-  const checkMatches = (payloads: string[], signatures: string[]): boolean => {
-    for (const key of secretKeys) {
-      for (const data of payloads) {
-        const expectedHex = crypto.createHmac('sha256', key).update(data).digest('hex');
-        const expectedB64 = crypto.createHmac('sha256', key).update(data).digest('base64');
-        for (const sig of signatures) {
-          if (timingSafeEq(sig, expectedB64) || timingSafeEq(sig, expectedHex)) {
-            return true;
-          }
-        }
-      }
-    }
-    return false;
+  const isFresh = (ts: string) => {
+    if (!/^\d+$/.test(ts)) return false;
+    const ms = ts.length >= 13 ? Number(ts) : Number(ts) * 1000;
+    return Number.isFinite(ms) && Math.abs(Date.now() - ms) <= 5 * 60 * 1000;
   };
 
-  // 1. Standard Webhooks verification (webhook-id + webhook-timestamp + webhook-signature)
-  if (webhookId && webhookTimestamp && stdSigHeader) {
-    if (isTimestampFresh(webhookTimestamp)) {
-      const { signatures } = extractSignatureCandidates(stdSigHeader);
-      const stdPayload = `${webhookId}.${webhookTimestamp}.${bodyStr}`;
-      if (signatures.length > 0 && checkMatches([stdPayload], signatures)) {
-        return true;
+  for (const hdr of sigHeaders) {
+    let t = '';
+    const sigs: string[] = [];
+    for (const tok of hdr.trim().split(/\s+/)) {
+      if (tok.startsWith('v1,')) sigs.push(tok.slice(3).trim());
+    }
+    if (hdr.includes('v1=') || hdr.includes('t=')) {
+      for (const p of hdr.split(',').map((s) => s.trim())) {
+        if (p.startsWith('t=')) t = p.slice(2);
+        else if (p.startsWith('v1=')) sigs.push(p.slice(3));
+      }
+    }
+    if (sigs.length === 0) sigs.push(hdr.trim());
+    if (t && !isFresh(t)) continue;
+
+    const payloads = [bodyStr];
+    if (t) payloads.unshift(`${t}.${bodyStr}`);
+    if (whTs && isFresh(whTs)) payloads.unshift(`${whTs}.${bodyStr}`);
+    if (whId && whTs && isFresh(whTs)) payloads.unshift(`${whId}.${whTs}.${bodyStr}`);
+
+    for (const key of keys) {
+      for (const data of payloads) {
+        const b64 = crypto.createHmac('sha256', key).update(data).digest('base64');
+        const hex = crypto.createHmac('sha256', key).update(data).digest('hex');
+        if (sigs.some((s) => safeEq(s, b64) || safeEq(s, hex))) return true;
       }
     }
   }
-
-  // 2. Legacy Whop header verification (x-whop-signature / whop-signature / raw)
-  for (const headerVal of legacyHeaders) {
-    const { timestamp, signatures } = extractSignatureCandidates(headerVal);
-    if (signatures.length === 0) continue;
-    if (timestamp && !isTimestampFresh(timestamp)) continue;
-
-    const payloads: string[] = [];
-    if (timestamp) payloads.push(`${timestamp}.${bodyStr}`);
-    if (webhookId && webhookTimestamp && isTimestampFresh(webhookTimestamp)) {
-      payloads.push(`${webhookId}.${webhookTimestamp}.${bodyStr}`);
-    }
-    if (webhookTimestamp && isTimestampFresh(webhookTimestamp)) {
-      payloads.push(`${webhookTimestamp}.${bodyStr}`);
-    }
-    payloads.push(bodyStr);
-
-    if (checkMatches(payloads, signatures)) {
-      return true;
-    }
-  }
-
   return false;
 }
 
-function parseNumericAmount(val: unknown): number | undefined {
-  if (typeof val === 'number' && Number.isFinite(val)) return val;
-  if (typeof val === 'string') {
-    const cleaned = val.trim().replace(/,/g, '');
-    if (/^\d+(\.\d+)?$/.test(cleaned)) {
-      const n = Number(cleaned);
-      if (Number.isFinite(n)) return n;
-    }
-  }
-  return undefined;
-}
-
-function extractAmount(obj: Record<string, any> | null | undefined): number | undefined {
-  if (!obj) return undefined;
-  for (const key of ['final_amount', 'amount', 'subtotal', 'total', 'amount_after_fees', 'usd_total']) {
-    const parsed = parseNumericAmount(obj[key]);
-    if (parsed !== undefined) {
-      return parsed;
-    }
-  }
-  return undefined;
-}
-
-function extractUserId(
-  obj: Record<string, any> | null | undefined,
-  fallback?: Record<string, any> | null
-): string {
-  const fromObj = String(
-    obj?.metadata?.userId ||
-      obj?.metadata?.user_id ||
-      obj?.metadata?.uid ||
-      obj?.custom_fields?.userId ||
-      obj?.custom_fields?.user_id ||
-      ''
-  ).trim();
-  if (fromObj) return fromObj;
-  if (!fallback) return '';
-  return String(
-    fallback?.metadata?.userId ||
-      fallback?.metadata?.user_id ||
-      fallback?.metadata?.uid ||
-      ''
-  ).trim();
-}
-
-function extractBuyerEmail(obj: Record<string, any> | null | undefined): string | null {
-  if (!obj) return null;
-  const raw = String(
-    obj?.user?.email ||
-      obj?.member?.email ||
-      obj?.email ||
-      obj?.billing_details?.email ||
-      obj?.customer?.email ||
-      obj?.buyer?.email ||
-      obj?.customer_email ||
-      obj?.user_email ||
-      obj?.payment_method?.billing_details?.email ||
-      obj?.receipt_email ||
-      ''
-  )
-    .trim()
-    .toLowerCase();
-  return raw || null;
-}
-
-function isSettledPayment(obj: Record<string, any> | null | undefined): boolean {
-  if (!obj) return false;
-  const status = String(obj.status || '').toLowerCase();
-  const substatus = String(obj.substatus || '').toLowerCase();
-  return (
-    status === 'paid' ||
-    status === 'succeeded' ||
-    status === 'completed' ||
-    substatus === 'succeeded' ||
-    obj.paid === true
-  );
-}
-
-function isValidMembership(obj: Record<string, any> | null | undefined): boolean {
-  if (!obj) return false;
-  const status = String(obj.status || '').toLowerCase();
-  return obj.valid === true || status === 'active' || status === 'completed';
-}
-
-async function fetchWhopResource(
+async function verifyPaymentWithWhopApi(
   paymentId: string,
   eventType: string,
-  whopApiKey: string
-): Promise<{ ok: boolean; data?: Record<string, any>; kind?: 'payment' | 'membership' }> {
-  if (!whopApiKey || !paymentId || !/^[a-zA-Z0-9_-]{4,120}$/.test(paymentId)) {
-    return { ok: false };
-  }
-
-  const isMembershipId = paymentId.startsWith('mem_') || (eventType.includes('membership') && !paymentId.startsWith('pay_'));
-  const endpoints: Array<{ url: string; kind: 'payment' | 'membership' }> = isMembershipId
+  apiKey: string,
+  timeoutMs: number
+): Promise<Record<string, any> | null> {
+  if (!apiKey || !paymentId || !/^[a-zA-Z0-9_-]{4,120}$/.test(paymentId)) return null;
+  const isMem = paymentId.startsWith('mem_') || (eventType.includes('membership') && !paymentId.startsWith('pay_'));
+  const urls = isMem
     ? [
-        { url: `https://api.whop.com/api/v5/memberships/${encodeURIComponent(paymentId)}`, kind: 'membership' },
-        { url: `https://api.whop.com/api/v1/memberships/${encodeURIComponent(paymentId)}`, kind: 'membership' },
-        { url: `https://api.whop.com/api/v5/payments/${encodeURIComponent(paymentId)}`, kind: 'payment' },
-        { url: `https://api.whop.com/api/v1/payments/${encodeURIComponent(paymentId)}`, kind: 'payment' },
+        `https://api.whop.com/api/v5/memberships/${encodeURIComponent(paymentId)}`,
+        `https://api.whop.com/api/v1/memberships/${encodeURIComponent(paymentId)}`,
       ]
     : [
-        { url: `https://api.whop.com/api/v5/payments/${encodeURIComponent(paymentId)}`, kind: 'payment' },
-        { url: `https://api.whop.com/api/v1/payments/${encodeURIComponent(paymentId)}`, kind: 'payment' },
+        `https://api.whop.com/api/v5/payments/${encodeURIComponent(paymentId)}`,
+        `https://api.whop.com/api/v1/payments/${encodeURIComponent(paymentId)}`,
       ];
 
-  for (const ep of endpoints) {
-    try {
-      const apiRes = await fetch(ep.url, {
-        method: 'GET',
-        headers: { Authorization: `Bearer ${whopApiKey}` },
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!apiRes.ok) continue;
-      const json = (await apiRes.json().catch(() => ({}))) as Record<string, any>;
-      const valid = ep.kind === 'membership' ? isValidMembership(json) : isSettledPayment(json);
-      if (valid) {
-        return { ok: true, data: json, kind: ep.kind };
-      }
-      console.warn('[whop-webhook] Whop API returned non-settled status', {
-        paymentId,
-        kind: ep.kind,
-        status: json?.status,
-        substatus: json?.substatus,
-        valid: json?.valid,
-      });
-      return { ok: false };
-    } catch (err) {
-      console.warn('[whop-webhook] Whop API verification request failed', {
-        paymentId,
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }
-
-  return { ok: false };
-}
-
-function matchTier(params: {
-  productText: string;
-  amount?: number;
-}): WhopTier | null {
-  const hay = params.productText.trim().toLowerCase();
-
-  // 1. Match product/plan name FIRST so promo & discount codes still award full credits
-  if (hay) {
-    if (hay.includes('creator') || /\b600\b/.test(hay)) return WHOP_TIERS.find((t) => t.key === 'creator')!;
-    if (hay.includes('basic') || /\b220\b/.test(hay)) return WHOP_TIERS.find((t) => t.key === 'basic')!;
-    if (hay.includes('rider') || /\b100\b/.test(hay)) return WHOP_TIERS.find((t) => t.key === 'rider')!;
-    if (/\b230\b/.test(hay)) return WHOP_TIERS.find((t) => t.key === 'pack-230')!;
-    if (/\b130\b/.test(hay)) return WHOP_TIERS.find((t) => t.key === 'pack-130')!;
-    if (/\b60\b/.test(hay)) return WHOP_TIERS.find((t) => t.key === 'pack-60')!;
-  }
-
-  // 2. Fallback: exact INR paise or whole Rupee amount match (±₹15 tolerance)
-  const raw =
-    typeof params.amount === 'number' && Number.isFinite(params.amount)
-      ? Math.round(params.amount)
-      : undefined;
-
-  if (raw !== undefined && raw > 0) {
-    const exactPaise = WHOP_TIERS.find((t) => t.pricePaise === raw);
-    if (exactPaise) return exactPaise;
-
-    const exactRupee = WHOP_TIERS.find((t) => t.priceInr === raw);
-    if (exactRupee) return exactRupee;
-
-    const nearPaise = WHOP_TIERS.find((t) => Math.abs(t.pricePaise - raw) <= 1500);
-    if (nearPaise) return nearPaise;
-
-    const nearRupee = WHOP_TIERS.find((t) => Math.abs(t.priceInr - raw) <= 15);
-    if (nearRupee) return nearRupee;
-  }
-
-  return null;
-}
-
-async function readRawBody(req: any): Promise<Buffer> {
-  if (Buffer.isBuffer(req.rawBody)) return req.rawBody;
-  if (Buffer.isBuffer(req.body)) return req.body;
-  if (typeof req.body === 'string') return Buffer.from(req.body, 'utf8');
-
-  const chunks: Buffer[] = [];
-  await new Promise<void>((resolve, reject) => {
-    req.on('data', (chunk: Buffer | string) => {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-    });
-    req.on('end', () => resolve());
-    req.on('error', (err: unknown) => reject(err));
-  });
-  return Buffer.concat(chunks);
-}
-
-export default async function handler(req: any, res: any) {
-  if (req.method !== 'POST') {
-    res.setHeader?.('Allow', 'POST');
-    return res.status(405).json({ error: 'Method not allowed. Use POST.' });
-  }
-
-  const webhookSecret = (process.env.WHOP_WEBHOOK_SECRET || '').trim();
-  const whopApiKey = (process.env.WHOP_API_KEY || '').trim();
-  const rawBody = await readRawBody(req);
-
-  let payload: Record<string, any> = {};
   try {
-    const rawStr = rawBody.toString('utf8').trim();
-    payload = rawStr ? JSON.parse(rawStr) : req.body && typeof req.body === 'object' ? req.body : {};
+    return await Promise.any(
+      urls.map(async (url) => {
+        const r = await fetch(url, {
+          headers: { Authorization: `Bearer ${apiKey}` },
+          signal: AbortSignal.timeout(Math.max(250, Math.min(timeoutMs, 900))),
+        });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const json = (await r.json().catch(() => ({}))) as Record<string, any>;
+        const status = String(json.status || '').toLowerCase();
+        const sub = String(json.substatus || '').toLowerCase();
+        const settled = isMem
+          ? json.valid === true || status === 'active' || status === 'completed'
+          : status === 'paid' || status === 'succeeded' || status === 'completed' || sub === 'succeeded' || json.paid === true;
+        if (!settled) throw new Error('unsettled');
+        return json;
+      })
+    );
   } catch {
-    return res.status(400).json({ error: 'Invalid JSON payload.' });
+    return null;
   }
+}
 
-  console.log('Whop Webhook Payload:', JSON.stringify(payload));
-
-  const eventType = String(payload.type || payload.event || payload.action || '').toLowerCase();
-  const signatureValid = webhookSecret
-    ? verifySignature(rawBody, req.headers || {}, webhookSecret)
-    : false;
-
-  if (
-    ![
-      'payment.succeeded',
-      'payment_succeeded',
-      'membership.went_valid',
-      'membership_went_valid',
-    ].includes(eventType)
-  ) {
-    if (!signatureValid) {
-      return res.status(401).json({ error: 'Invalid webhook signature.' });
-    }
-    return res.status(200).json({ ignored: true, eventType });
-  }
-
-  let data: Record<string, any> = payload.data || payload;
-  const paymentId = String(data?.payment_id || data?.id || payload?.id || '').trim();
-
-  let verifiedViaApi = false;
-  if (!signatureValid) {
-    console.warn('[whop-webhook] Signature missing or mismatch; attempting authoritative Whop API verification', {
-      eventType,
-      paymentId,
-      hasWebhookSecret: Boolean(webhookSecret),
-      hasWhopApiKey: Boolean(whopApiKey),
-    });
-
-    if (!whopApiKey || !paymentId) {
-      return res.status(401).json({
-        error: 'Invalid webhook signature and unable to verify payment via Whop API.',
-      });
-    }
-
-    const apiCheck = await fetchWhopResource(paymentId, eventType, whopApiKey);
-    if (!apiCheck.ok || !apiCheck.data) {
-      return res.status(401).json({
-        error: 'Invalid webhook signature and Whop API could not verify settled payment.',
-      });
-    }
-
-    // Security: strictly replace untrusted payload fields with authoritative Whop API data
-    data = apiCheck.data;
-    verifiedViaApi = true;
-  }
-
-  let amount = extractAmount(data);
-  let userId = extractUserId(data, verifiedViaApi ? undefined : payload);
-  let buyerEmail = extractBuyerEmail(data);
-
-  // Optional Whop API v5 enrichment when signature was valid and fields are missing
-  if (
-    signatureValid &&
-    !verifiedViaApi &&
-    whopApiKey &&
-    paymentId &&
-    /^[a-zA-Z0-9_-]{4,120}$/.test(paymentId) &&
-    (!userId || !buyerEmail || amount === undefined)
-  ) {
-    try {
-      const apiRes = await fetch(
-        `https://api.whop.com/api/v5/payments/${encodeURIComponent(paymentId)}`,
-        {
-          method: 'GET',
-          headers: { Authorization: `Bearer ${whopApiKey}` },
-          signal: AbortSignal.timeout(8000),
-        }
-      );
-      if (apiRes.ok) {
-        const enriched = (await apiRes.json().catch(() => ({}))) as Record<string, any>;
-        data = { ...data, ...enriched };
-        if (amount === undefined) amount = extractAmount(enriched);
-        if (!userId) userId = extractUserId(enriched);
-        if (!buyerEmail) buyerEmail = extractBuyerEmail(enriched);
-      }
-    } catch {
-      // Keep original webhook fields if enrichment fails transiently
-    }
-  }
-
-  const productText = [
+function getCreditsFromData(data: Record<string, any>): number {
+  const hay = JSON.stringify(data || {}).toLowerCase();
+  const labelText = [
     data?.product?.title,
     data?.product?.name,
     data?.plan?.name,
     data?.plan?.title,
     data?.product_name,
     data?.plan_name,
-    data?.plan?.internal_notes,
-    data?.product?.description,
-    data?.product_id,
-    data?.plan_id,
-    data?.plan?.id,
-    data?.membership?.plan_id,
-    data?.checkout_url,
-    data?.plan?.url,
-    Array.isArray(data?.line_items)
-      ? data.line_items.map((li: any) => `${li?.title || ''} ${li?.name || ''}`).join(' ')
-      : '',
   ]
     .filter(Boolean)
-    .join(' ');
+    .join(' ')
+    .toLowerCase();
 
-  if (!userId && !buyerEmail) {
-    console.warn('[whop-webhook] Skipping event with no user identifier (test/dummy payload?)', {
-      eventType,
-      paymentId,
-    });
-    return res.status(200).json({ received: true, skipped: 'no user identifier' });
-  }
+  // Check product/plan name first
+  if (labelText.includes('creator')) return 600;
+  if (labelText.includes('basic')) return 220;
+  if (labelText.includes('rider')) return 100;
 
-  let matched = matchTier({ productText, amount });
-  if (!matched) {
-    console.warn('[whop-webhook] Unmatched product/amount; defaulting to Rider (+100 credits)', {
-      paymentId,
-      productText,
-      amount,
-    });
-    matched = WHOP_TIERS.find((t) => t.key === 'rider')!;
-  }
+  // Then check stringified data (exact boundaries to avoid matching random timestamps/IDs)
+  if (/\b(5899|589900|creator)\b/.test(hay)) return 600;
+  if (/\b(2899|289900|basic)\b/.test(hay)) return 220;
+  if (/\b(2999|299900|230)\b/.test(hay)) return 230;
+  if (/\b(1699|169900|130)\b/.test(hay)) return 130;
+  if (/\b(849|84900|60)\b/.test(hay)) return 60;
+  if (/\b(999|99900|rider)\b/.test(hay)) return 100;
 
-  const safePaymentId = (paymentId || `whop_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`)
-    .replace(/[^a-zA-Z0-9._:-]/g, '_')
-    .slice(0, 128);
+  return 100;
+}
 
-  let db: Firestore;
+function extractEmail(data: Record<string, any>): string | null {
+  const direct = String(
+    data?.user?.email ||
+      data?.email ||
+      data?.member?.email ||
+      data?.billing_details?.email ||
+      data?.customer?.email ||
+      data?.buyer?.email ||
+      ''
+  )
+    .trim()
+    .toLowerCase();
+  if (direct && EMAIL_REGEX.test(direct)) return direct;
+
+  const match = JSON.stringify(data || {}).match(EMAIL_REGEX);
+  return match ? match[0].toLowerCase() : null;
+}
+
+async function readRawBody(req: any): Promise<Buffer> {
+  if (Buffer.isBuffer(req.rawBody)) return req.rawBody;
+  if (Buffer.isBuffer(req.body)) return req.body;
+  if (typeof req.body === 'string') return Buffer.from(req.body, 'utf8');
+  if (req.body && typeof req.body === 'object') return Buffer.from(JSON.stringify(req.body), 'utf8');
+  if (req.readableEnded || req.complete) return Buffer.alloc(0);
+
+  const chunks: Buffer[] = [];
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, 400);
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    req.on('data', (c: Buffer | string) => chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
+    req.on('end', done);
+    req.on('error', done);
+  });
+  return Buffer.concat(chunks);
+}
+
+export default async function handler(req: any, res: any) {
+  const deadline = Date.now() + REQUEST_DEADLINE_MS;
+  const timeLeft = () => Math.max(250, deadline - Date.now());
+
   try {
-    db = getAdminDb();
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Firebase Admin initialization failed.';
-    return res.status(503).json({ error: msg });
-  }
+    if (req.method !== 'POST') {
+      return res.status(200).json({ received: true });
+    }
 
-  try {
-    let targetUserId = userId;
-    if (!targetUserId && buyerEmail) {
-      const snap = await db
-        .collection('users')
-        .where('email', '==', buyerEmail)
-        .limit(1)
-        .get();
-      if (!snap.empty) {
-        targetUserId = snap.docs[0].id;
+    const rawBody = await readRawBody(req);
+    let payload: Record<string, any> = {};
+    try {
+      const text = rawBody.toString('utf8').trim();
+      payload = text ? JSON.parse(text) : req.body && typeof req.body === 'object' ? req.body : {};
+    } catch {
+      payload = req.body && typeof req.body === 'object' ? req.body : {};
+    }
+
+    console.log('WHOP_PAYLOAD:', JSON.stringify(payload));
+
+    const eventType = String(payload?.type || payload?.event || payload?.action || '').toLowerCase();
+    let data: Record<string, any> = payload?.data || payload || {};
+    const paymentId = String(data?.payment_id || data?.id || payload?.id || '').trim();
+
+    // Only credit on valid payment/membership events (or events without a conflicting type)
+    if (
+      eventType &&
+      !['payment.succeeded', 'payment_succeeded', 'membership.went_valid', 'membership_went_valid'].includes(eventType)
+    ) {
+      return res.status(200).json({ received: true });
+    }
+
+    // Security check: verify webhook signature OR confirm settled payment via Whop API before crediting
+    const webhookSecret = (process.env.WHOP_WEBHOOK_SECRET || '').trim();
+    const whopApiKey = (process.env.WHOP_API_KEY || '').trim();
+    const sigOk = webhookSecret ? verifyWebhookSignature(rawBody, req.headers || {}, webhookSecret) : false;
+    let verifiedData: Record<string, any> | null = null;
+
+    if (!sigOk) {
+      verifiedData = await verifyPaymentWithWhopApi(paymentId, eventType, whopApiKey, timeLeft());
+      if (!verifiedData) {
+        console.warn('[whop-webhook] Unverified payload ignored (no credits added).', { paymentId, eventType });
+        return res.status(200).json({ received: true });
       }
+      data = verifiedData;
     }
 
-    if (!targetUserId) {
-      return res.status(404).json({
-        error: 'Could not find a matching user in Firestore for this payment email.',
-      });
+    const buyerEmail = extractEmail(data);
+    const directUserId = String(
+      data?.metadata?.userId || data?.metadata?.user_id || data?.metadata?.uid || ''
+    ).trim();
+
+    if (!directUserId && !buyerEmail) {
+      return res.status(200).json({ received: true });
     }
 
-    const paymentRef = db.collection('processed_payments').doc(safePaymentId);
-    const userRef = db.collection('users').doc(targetUserId);
+    const creditsToAdd = getCreditsFromData(data);
+    const auth = await getAdminToken(timeLeft());
+    const projectId = (
+      auth?.projectId ||
+      process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID ||
+      process.env.FIREBASE_PROJECT_ID ||
+      ''
+    ).trim();
+    const apiKey = (process.env.NEXT_PUBLIC_FIREBASE_API_KEY || '').trim();
+
+    if (!projectId) {
+      console.error('[whop-webhook] Missing NEXT_PUBLIC_FIREBASE_PROJECT_ID');
+      return res.status(200).json({ received: true });
+    }
+
+    const authHeaders: Record<string, string> = auth?.token
+      ? { Authorization: `Bearer ${auth.token}` }
+      : {};
+    const keyQuery = !auth?.token && apiKey ? `?key=${encodeURIComponent(apiKey)}` : '';
+
+    let userId = directUserId;
+    if (!userId && buyerEmail) {
+      const qRes = await fetch(
+        `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents:runQuery${keyQuery}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          body: JSON.stringify({
+            structuredQuery: {
+              from: [{ collectionId: 'users' }],
+              where: {
+                fieldFilter: {
+                  field: { fieldPath: 'email' },
+                  op: 'EQUAL',
+                  value: { stringValue: buyerEmail },
+                },
+              },
+              limit: 1,
+            },
+          }),
+          signal: AbortSignal.timeout(Math.max(250, Math.min(timeLeft(), 900))),
+        }
+      );
+
+      if (!qRes.ok) {
+        console.error('[whop-webhook] Firestore runQuery failed:', qRes.status, await qRes.text().catch(() => ''));
+        return res.status(200).json({ received: true });
+      }
+
+      const rows = (await qRes.json().catch(() => [])) as Array<{ document?: { name?: string } }>;
+      const docName = Array.isArray(rows) ? rows.find((r) => r?.document?.name)?.document?.name : '';
+      if (docName) userId = docName.split('/').pop() || '';
+    }
+
+    if (!userId) {
+      console.warn('[whop-webhook] No matching Firestore user for:', buyerEmail);
+      return res.status(200).json({ received: true });
+    }
+
+    const base = `projects/${projectId}/databases/(default)/documents`;
     const nowIso = new Date().toISOString();
+    const writes: any[] = [
+      {
+        update: {
+          name: `${base}/users/${userId}`,
+          fields: { updatedAt: { stringValue: nowIso } },
+        },
+        updateMask: { fieldPaths: ['updatedAt'] },
+        updateTransforms: [
+          { fieldPath: 'credits', increment: { integerValue: String(creditsToAdd) } },
+        ],
+      },
+    ];
 
-    const result = await db.runTransaction(async (tx) => {
-      const existingPayment = await tx.get(paymentRef);
-      const userSnap = await tx.get(userRef);
-      const currentCredits =
-        userSnap.exists && typeof userSnap.data()?.credits === 'number'
-          ? (userSnap.data()!.credits as number)
-          : 0;
-
-      if (existingPayment.exists) {
-        return { deduplicated: true, credits: currentCredits };
-      }
-
-      if (userSnap.exists) {
-        tx.set(
-          userRef,
-          {
-            credits: FieldValue.increment(matched.credits),
-            updatedAt: nowIso,
+    if (auth?.token && paymentId) {
+      const safeId = paymentId.replace(/[^a-zA-Z0-9._:-]/g, '_').slice(0, 128);
+      writes.unshift({
+        update: {
+          name: `${base}/processed_payments/${safeId}`,
+          fields: {
+            paymentId: { stringValue: safeId },
+            userId: { stringValue: userId },
+            email: { stringValue: buyerEmail || '' },
+            creditsAdded: { integerValue: String(creditsToAdd) },
+            processedAt: { stringValue: nowIso },
           },
-          { merge: true }
-        );
-      } else {
-        tx.set(
-          userRef,
-          {
-            uid: targetUserId,
-            name: buyerEmail ? buyerEmail.split('@')[0].slice(0, 40) : 'Rider',
-            email: buyerEmail || '',
-            avatarId: '8-ball',
-            credits: FieldValue.increment(matched.credits),
-            videoHistory: [],
-            createdAt: nowIso,
-            updatedAt: nowIso,
-            lastLoginAt: nowIso,
-          },
-          { merge: true }
-        );
-      }
-
-      tx.set(paymentRef, {
-        paymentId: safePaymentId,
-        userId: targetUserId,
-        email: buyerEmail || String(userSnap.data()?.email || ''),
-        productKey: matched.key,
-        productLabel: matched.label,
-        creditsAdded: matched.credits,
-        amount: amount ?? null,
-        eventType,
-        processedAt: nowIso,
+        },
+        currentDocument: { exists: false },
       });
+    }
 
-      return { deduplicated: false, credits: currentCredits + matched.credits };
-    });
+    const cRes = await fetch(
+      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents:commit${keyQuery}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({ writes }),
+        signal: AbortSignal.timeout(Math.max(250, Math.min(timeLeft(), 900))),
+      }
+    );
 
-    return res.status(200).json({
-      success: true,
-      received: true,
-      paymentId: safePaymentId,
-      product: matched.key,
-      creditsAdded: result.deduplicated ? 0 : matched.credits,
-      deduplicated: result.deduplicated,
-      userId: targetUserId,
-      credits: result.credits,
-    });
+    if (!cRes.ok) {
+      const errTxt = await cRes.text().catch(() => '');
+      if (cRes.status !== 409 && !errTxt.includes('ALREADY_EXISTS')) {
+        console.error('[whop-webhook] Firestore commit failed:', cRes.status, errTxt.slice(0, 200));
+      }
+    } else {
+      console.log('[whop-webhook] Credits added:', { userId, creditsToAdd, paymentId });
+    }
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Firestore transaction failed.';
-    return res.status(503).json({ error: `Webhook processing failed: ${msg}` });
+    console.error('[whop-webhook] Error:', err instanceof Error ? err.message : String(err));
   }
+
+  return res.status(200).json({ received: true });
 }
