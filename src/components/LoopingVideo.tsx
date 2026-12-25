@@ -148,10 +148,38 @@ type VideoWithRVFC = HTMLVideoElement & {
  * and first-gesture unlock keep every visible video smoothly playing with zero listener leaks.
  */
 const activeVideoRegistry = new Set<HTMLVideoElement>();
+const modalExemptSet = new WeakSet<HTMLVideoElement>();
 const inflightPlaySet = new WeakSet<HTMLVideoElement>();
+let modalPauseCount = 0;
 let globalListenersAttached = false;
 let watchdogTimerId: number | null = null;
 let detachGlobalListeners: (() => void) | null = null;
+
+function isBlockedByModal(el: HTMLVideoElement): boolean {
+  return modalPauseCount > 0 && !modalExemptSet.has(el);
+}
+
+/**
+ * Pauses all non-exempt background looping videos while a heavy modal (e.g. Upload Editor)
+ * is open so GPU/CPU decoders never hang the browser. Returns a cleanup function that resumes them.
+ */
+export function acquireModalPause(): () => void {
+  modalPauseCount += 1;
+  activeVideoRegistry.forEach((el) => {
+    if (isBlockedByModal(el) && !el.paused) {
+      el.pause();
+    }
+  });
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    modalPauseCount = Math.max(0, modalPauseCount - 1);
+    if (modalPauseCount === 0) {
+      resumeAllActiveVideos();
+    }
+  };
+}
 
 function isElementRendered(el: HTMLVideoElement): boolean {
   if (!el.isConnected) return false;
@@ -171,6 +199,7 @@ function enforceMutedInline(el: HTMLVideoElement) {
 
 function safePlay(el: HTMLVideoElement) {
   if (typeof document !== 'undefined' && document.hidden) return;
+  if (isBlockedByModal(el)) return;
   if (!isElementRendered(el)) return;
   enforceMutedInline(el);
 
@@ -286,6 +315,8 @@ interface LoopingVideoProps {
   active?: boolean;
   /** Called once a real pixel frame has been painted to the compositor */
   onFirstFrame?: () => void;
+  /** Keep playing even while a modal has paused background page videos */
+  allowWhileModalOpen?: boolean;
 }
 
 /**
@@ -305,6 +336,7 @@ export function LoopingVideo({
   priority = false,
   active = true,
   onFirstFrame,
+  allowWhileModalOpen = false,
 }: LoopingVideoProps) {
   const videoRef = useRef<VideoWithRVFC | null>(null);
   const retryTimerRef = useRef<number | null>(null);
@@ -398,6 +430,12 @@ export function LoopingVideo({
     const el = videoRef.current;
     if (!el) return;
 
+    if (allowWhileModalOpen) {
+      modalExemptSet.add(el);
+    } else {
+      modalExemptSet.delete(el);
+    }
+
     enforceMutedInline(el);
 
     if (el.readyState >= 2) {
@@ -406,8 +444,12 @@ export function LoopingVideo({
 
     if (active) {
       registerActiveVideo(el);
-      safePlay(el);
-      scheduleRetry(el, 320);
+      if (!isBlockedByModal(el)) {
+        safePlay(el);
+        scheduleRetry(el, 320);
+      } else if (!el.paused) {
+        el.pause();
+      }
     } else {
       unregisterActiveVideo(el);
       if (retryTimerRef.current !== null) {
@@ -420,10 +462,11 @@ export function LoopingVideo({
     }
 
     return () => {
+      modalExemptSet.delete(el);
       unregisterActiveVideo(el);
       clearTimers();
     };
-  }, [playbackSrc, active]);
+  }, [playbackSrc, active, allowWhileModalOpen]);
 
   // Handle responsive breakpoint switches (mobile <-> desktop display:none duplicates)
   useEffect(() => {

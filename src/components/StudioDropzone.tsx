@@ -68,22 +68,28 @@ export function StudioDropzone({
         id="clip-upload-input"
         type="file"
         accept="video/*"
+        onClick={(e) => {
+          e.currentTarget.value = '';
+        }}
         onChange={(e) => {
-          handleFile(e.target.files?.[0]);
+          const file = e.target.files?.[0];
           e.target.value = '';
+          handleFile(file);
         }}
         className="sr-only"
       />
 
       {!clip ? (
-        <div
-          role="button"
+        <label
+          htmlFor="clip-upload-input"
           tabIndex={0}
-          onClick={() => inputRef.current?.click()}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              inputRef.current?.click();
+              if (inputRef.current) {
+                inputRef.current.value = '';
+                inputRef.current.click();
+              }
             }
           }}
           onDragOver={(e) => {
@@ -102,16 +108,16 @@ export function StudioDropzone({
               : 'border-[#333338] bg-[#0b0b0d] hover:border-[#C8FF00]/65'
           }`}
         >
-          <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#2a2a2e] bg-[#141417] text-[#C8FF00]">
+          <div className="pointer-events-none flex h-11 w-11 items-center justify-center rounded-full border border-[#2a2a2e] bg-[#141417] text-[#C8FF00]">
             <Upload className="h-5 w-5" aria-hidden="true" />
           </div>
-          <p className="mt-3 text-sm font-semibold text-zinc-100">
+          <p className="pointer-events-none mt-3 text-sm font-semibold text-zinc-100">
             Drop a phone video of your bike or vehicle
           </p>
-          <p className="mt-1 text-xs text-zinc-400">
+          <p className="pointer-events-none mt-1 text-xs text-zinc-400">
             Click to browse or drag .mp4 / .mov / .webm (auto-trims first 10s, max 50MB)
           </p>
-        </div>
+        </label>
       ) : (
         <div className="relative overflow-hidden rounded-xl border border-[#2c2c30] bg-black">
           <div className="relative aspect-video w-full overflow-hidden bg-black">
@@ -138,7 +144,11 @@ export function StudioDropzone({
             {scanState === 'scanning' && (
               <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-4 pb-3 pt-6">
                 <div className="flex items-center justify-between text-[11px] font-mono text-[#C8FF00]">
-                  <span>Uploading clip...</span>
+                  <span>
+                    {typeof uploadProgress === 'number' && uploadProgress >= 99
+                      ? 'Processing clip...'
+                      : 'Uploading clip...'}
+                  </span>
                   <span className="tabular-nums">
                     {typeof uploadProgress === 'number' ? `${uploadProgress}%` : '...'}
                   </span>
@@ -188,13 +198,12 @@ export function StudioDropzone({
                 </span>
               ) : null}
             </div>
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
+            <label
+              htmlFor="clip-upload-input"
               className="shrink-0 font-medium text-[#C8FF00] hover:underline cursor-pointer"
             >
               Swap clip
-            </button>
+            </label>
           </div>
         </div>
       )}

@@ -36,7 +36,7 @@ import {
 import { ChromeText } from './components/ChromeText';
 import { HeroDualPhone } from './components/HeroDualPhone';
 import { KineticBackground } from './components/KineticBackground';
-import { LoopingVideo } from './components/LoopingVideo';
+import { LoopingVideo, acquireModalPause } from './components/LoopingVideo';
 import { MadeWithShowcase } from './components/MadeWithShowcase';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { MobileToolsPage } from './components/MobileToolsPage';
@@ -216,11 +216,18 @@ export default function App() {
 
   useEffect(() => {
     if (!editorOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const releaseVideos = acquireModalPause();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setEditorOpen(false);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+      releaseVideos();
+    };
   }, [editorOpen]);
 
   const fetchMyOrders = useCallback(async (sessionId: string) => {
@@ -523,6 +530,7 @@ export default function App() {
       formData.append('clip', file);
       const xhr = new XMLHttpRequest();
       xhr.open('POST', '/api/upload', true);
+      xhr.timeout = 60_000;
       xhr.setRequestHeader('X-Requested-With', 'NextWallStreet');
 
       const onAbort = () => {
@@ -574,6 +582,10 @@ export default function App() {
         reject(new Error(`Could not upload video clip (HTTP ${xhr.status}).`));
       };
 
+      xhr.ontimeout = () => {
+        cleanup();
+        reject(new Error('Upload timed out — try a shorter or smaller MP4 clip.'));
+      };
       xhr.onerror = () => {
         cleanup();
         reject(new Error('Network error uploading video clip.'));
@@ -1379,35 +1391,25 @@ export default function App() {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
+                transition={{ duration: 0.14 }}
                 onClick={() => setEditorOpen(false)}
-                className="absolute inset-0 bg-black/85 backdrop-blur-sm"
+                className="absolute inset-0 bg-black/92"
               />
 
               <motion.div
-                initial={{ opacity: 0, scale: 0.96, y: 12 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.96, y: 12 }}
-                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 8 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
                 className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#222224] bg-[#0b0b0d] shadow-2xl"
               >
                 <div className="flex items-start justify-between gap-4 border-b border-[#1f1f22] px-6 py-4">
                   <div className="min-w-0 flex-1">
                     <h2
                       id="ridefx-editor-title"
-                      className="text-[28px] leading-none sm:text-[42px]"
+                      className="font-display text-2xl font-extrabold uppercase leading-none tracking-[0.06em] text-white sm:text-3xl"
                     >
-                      <ChromeText
-                        text="UPLOAD YOUR CLIP"
-                        chromeWeight="hero"
-                        withGlint={false}
-                        stretchX={1.28}
-                        stretchY={1.02}
-                        letterSpacing={4}
-                        wordSpacing={16}
-                        fontSize={52}
-                        viewBoxWidth={1080}
-                        viewBoxHeight={78}
-                      />
+                      UPLOAD YOUR CLIP
                     </h2>
                     <p className="mt-1 text-xs text-zinc-400">
                       {selectedOptionLabel}
@@ -1834,6 +1836,8 @@ export default function App() {
                               key={selectedRecipe.id}
                               src={selectedRecipe.previewVideoUrl}
                               fallbackSrc={selectedRecipe.previewFallbackUrl}
+                              priority
+                              allowWhileModalOpen
                               ariaLabel={`${selectedRecipe.title} preview`}
                               className="h-full w-full object-cover"
                             />
