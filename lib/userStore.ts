@@ -256,3 +256,22 @@ export async function appendVideoHistoryEntry(
 
   return nextList;
 }
+
+/**
+ * Fetches the latest credit quota directly from `users/{uid}` in Firestore
+ * (e.g. after returning from Whop checkout with `?payment=success`).
+ */
+export async function fetchUserCredits(uid: string): Promise<number | null> {
+  if (!db || !uid) return null;
+  const userPath = `users/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (!snap.exists()) return null;
+    const rawCredits = snap.data()?.credits;
+    return typeof rawCredits === 'number' && Number.isFinite(rawCredits) && rawCredits >= 0
+      ? Math.floor(rawCredits)
+      : 0;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, userPath);
+  }
+}

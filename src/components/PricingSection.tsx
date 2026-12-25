@@ -5,9 +5,11 @@ import type { PlanId } from '../types';
 import { ChromeText } from './ChromeText';
 import { LoopingVideo } from './LoopingVideo';
 import desertTwilightCta from '../assets/images/desert_twilight_cta_1798001323389.jpg';
+import { PLAN_ID_TO_WHOP_KEY, type WhopProductKey } from '../../lib/whop';
 
 interface PricingSectionProps {
   onSelectPlan: (planId: PlanId) => void;
+  onSelectProduct?: (productKey: WhopProductKey) => void;
   onStartCreating: () => void;
   /** When true, renders the dedicated /pricing view matching the mobile recording (00:47–00:54) */
   standalonePricing?: boolean;
@@ -61,36 +63,36 @@ const RIDEFX_PLAN_CARDS: RideFxPlanCard[] = [
     id: 'enthusiast',
     tierLabel: 'RIDER',
     popular: true,
-    oldPrice: 15,
-    price: 12,
-    badge: 'HOLIDAY SPECIAL · 20% OFF',
-    priceNote: 'Was $15 a month',
+    oldPrice: 1299,
+    price: 999,
+    badge: 'HOLIDAY SPECIAL · 23% OFF',
+    priceNote: 'Was ₹1,299 for 30 days',
     audience: 'For riders testing the waters.',
     hdVideos: 5,
     carChaseMax: 3,
     lightWeatherMax: 3,
-    monthlyCredits: 120,
+    monthlyCredits: 100,
   },
   {
     id: 'basic',
     tierLabel: 'BASIC',
-    oldPrice: 41,
-    price: 34,
+    oldPrice: 3499,
+    price: 2899,
     badge: 'SAVE 17%',
-    priceNote: 'The same credits cost $41 in credit packs',
+    priceNote: 'The same credits cost ₹3,499 in credit packs',
     audience: 'For riders posting every week.',
     hdVideos: 11,
     carChaseMax: 8,
     lightWeatherMax: 8,
-    monthlyCredits: 270,
+    monthlyCredits: 220,
   },
   {
     id: 'pro',
     tierLabel: 'CREATOR',
-    oldPrice: 91,
-    price: 69,
-    badge: 'SAVE 24%',
-    priceNote: 'The same credits cost $91 in credit packs',
+    oldPrice: 7699,
+    price: 5899,
+    badge: 'SAVE 23%',
+    priceNote: 'The same credits cost ₹7,699 in credit packs',
     audience: 'For creators and business owners.',
     hdVideos: 25,
     carChaseMax: 18,
@@ -104,7 +106,7 @@ const CREDIT_PACKS = [
   {
     id: 'pack-60',
     credits: 60,
-    price: 10,
+    price: 849,
     hdRange: '2–3 videos',
     fullHdRange: '1 video',
     bestValue: false,
@@ -113,7 +115,7 @@ const CREDIT_PACKS = [
   {
     id: 'pack-130',
     credits: 130,
-    price: 20,
+    price: 1699,
     hdRange: '4–5 videos',
     fullHdRange: '2–3 videos',
     bestValue: false,
@@ -122,7 +124,7 @@ const CREDIT_PACKS = [
   {
     id: 'pack-230',
     credits: 230,
-    price: 35,
+    price: 2999,
     hdRange: '7–10 videos',
     fullHdRange: '3–5 videos',
     bestValue: true,
@@ -149,7 +151,7 @@ const RIDEFX_FAQS = [
   },
   {
     q: 'Can I get a refund?',
-    a: 'Failed renders are refunded automatically back to your credit balance. You can cancel your subscription anytime.',
+    a: 'Failed renders are refunded automatically back to your credit balance. All passes and credit packs are one-time payments with no auto-renewal.',
   },
   {
     q: 'Can I post my videos commercially?',
@@ -159,6 +161,7 @@ const RIDEFX_FAQS = [
 
 export function PricingSection({
   onSelectPlan,
+  onSelectProduct,
   onStartCreating,
   standalonePricing = false,
 }: PricingSectionProps) {
@@ -572,7 +575,7 @@ export function PricingSection({
               />
             </h2>
             <p className="mt-2.5 text-sm text-zinc-400">
-              Plans from $12/month. Cancel any time.
+              One-time passes from ₹999. Supports UPI &amp; Cards. No auto-renewal.
             </p>
           </div>
         )}
@@ -583,8 +586,8 @@ export function PricingSection({
             Holiday Special
           </span>
           <p className="text-zinc-300">
-            <strong className="font-semibold text-white">Rider is now $12 a month,</strong>{' '}
-            down from $15. Every tool included.
+            <strong className="font-semibold text-white">Rider is now ₹999 for 30 days,</strong>{' '}
+            down from ₹1,299. One-time pass, every tool included.
           </p>
         </div>
 
@@ -616,12 +619,12 @@ export function PricingSection({
                   {/* Price row */}
                   <div className="mt-4 flex items-baseline gap-2.5">
                     <span className="font-display text-2xl font-bold text-[#95a846] line-through tabular-nums sm:text-[26px]">
-                      ${plan.oldPrice}
+                      ₹{plan.oldPrice.toLocaleString('en-IN')}
                     </span>
                     <span className="font-display text-4xl font-extrabold text-white tabular-nums sm:text-[42px]">
-                      ${plan.price}
+                      ₹{plan.price.toLocaleString('en-IN')}
                     </span>
-                    <span className="text-xs text-zinc-400">/ month</span>
+                    <span className="text-xs text-zinc-400">/ 30 days</span>
                   </div>
 
                   <div className="mt-3">
@@ -641,7 +644,7 @@ export function PricingSection({
                         {plan.hdVideos}
                       </span>
                       <span className="text-sm font-bold text-white">
-                        HD videos a month
+                        HD videos / 30 days
                       </span>
                     </p>
                     <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-400">
@@ -723,7 +726,11 @@ export function PricingSection({
                 <div className="mt-7">
                   <button
                     type="button"
-                    onClick={() => onSelectPlan(plan.id)}
+                    onClick={() =>
+                      onSelectProduct
+                        ? onSelectProduct(PLAN_ID_TO_WHOP_KEY[plan.id])
+                        : onSelectPlan(plan.id)
+                    }
                     className={`w-full rounded-lg px-5 py-3 text-xs font-extrabold uppercase tracking-[0.08em] transition-all cursor-pointer ${
                       isPopular
                         ? 'btn-lime-glow text-[#050505]'
@@ -733,10 +740,10 @@ export function PricingSection({
                     Get Started
                   </button>
                   <p className="mt-3 text-center text-[10.5px] text-zinc-500">
-                    Renews monthly. Cancel anytime.
+                    One-time payment (Supports UPI &amp; Cards). No auto-renewal.
                   </p>
                   <p className="mt-0.5 text-center text-[10px] text-zinc-600">
-                    {plan.monthlyCredits} credits every month · longer videos use more
+                    {plan.monthlyCredits} credits · valid 30 days · longer videos use more
                   </p>
                 </div>
               </div>
@@ -851,10 +858,10 @@ export function PricingSection({
               />
             </h2>
             <p className="mt-2 text-xs text-zinc-400 sm:text-sm">
-              Members can top up any time. Top-up credits last 90 days.
+              Top up anytime with a one-time payment. Top-up credits last 90 days.
             </p>
             <p className="mx-auto mt-4 inline-block rounded-full border border-[#222224] bg-[#0b0b0d] px-4 py-1.5 text-[11px] text-zinc-400">
-              Credit packs are for members. Pick a plan first, then top up any time.
+              Open to all signed-in users. No monthly subscription required.
             </p>
           </div>
 
@@ -863,7 +870,11 @@ export function PricingSection({
               <button
                 key={pack.id}
                 type="button"
-                onClick={() => onSelectPlan(pack.targetPlan)}
+                onClick={() =>
+                  onSelectProduct
+                    ? onSelectProduct(pack.id as WhopProductKey)
+                    : onSelectPlan(pack.targetPlan)
+                }
                 className={`relative flex flex-col justify-between rounded-2xl border p-6 text-left transition-colors cursor-pointer ${
                   pack.bestValue
                     ? 'border-[#C8FF00]/65 bg-[#0c0e07] hover:border-[#C8FF00]'
@@ -885,7 +896,7 @@ export function PricingSection({
                       <p className="text-[11px] text-zinc-500">credits</p>
                     </div>
                     <p className="font-display text-2xl font-extrabold text-white tabular-nums">
-                      ${pack.price}
+                      ₹{pack.price.toLocaleString('en-IN')}
                     </p>
                   </div>
 
@@ -903,13 +914,13 @@ export function PricingSection({
                       </span>
                     </div>
                     <p className="pt-1 text-[10.5px] text-zinc-500">
-                      Use within 90 days, while you have a plan
+                      Use within 90 days · No subscription required
                     </p>
                   </div>
                 </div>
 
                 <p className="mt-4 text-center text-[10.5px] font-medium text-zinc-500">
-                  Members only
+                  Instant top-up · Valid 90 days · One-time payment
                 </p>
               </button>
             ))}
@@ -1280,7 +1291,7 @@ export function PricingSection({
               </div>
 
               <p className="mt-4 max-w-xl text-[15px] font-medium text-white/95 drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] sm:mt-5 sm:text-[17px]">
-                Plans from $12/month. Upload your first clip in under a minute.
+                One-time passes from ₹999. Upload your first clip in under a minute.
               </p>
 
               <div className="rotating-beam-btn-ring mt-8 inline-flex rounded-[12px] p-[2px] shadow-[0_0_28px_rgba(200,255,0,0.42),0_0_54px_rgba(200,255,0,0.22)] sm:mt-9">

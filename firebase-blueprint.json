@@ -54,12 +54,52 @@
         }
       },
       "required": ["uid", "name", "email", "avatarId", "credits", "videoHistory", "createdAt", "updatedAt", "lastLoginAt"]
+    },
+    "WhopPayment": {
+      "title": "WhopPayment",
+      "description": "Server-only idempotency ledger record written exclusively by the backend Whop webhook using Firebase Admin SDK.",
+      "type": "object",
+      "properties": {
+        "paymentId": {
+          "type": "string",
+          "description": "Unique Whop payment or membership ID matching the document ID."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Recipient Firebase Authentication UID."
+        },
+        "email": {
+          "type": "string",
+          "description": "Buyer email address reported by Whop."
+        },
+        "productKey": {
+          "type": "string",
+          "description": "Matched NextWallStreet Whop product key (rider, basic, creator, pack-60, pack-130, pack-230)."
+        },
+        "creditsAdded": {
+          "type": "number",
+          "description": "Exact credit count atomically incremented on users/{userId}.credits."
+        },
+        "amountCents": {
+          "type": "number",
+          "description": "Reported Whop payment amount in USD cents."
+        },
+        "processedAt": {
+          "type": "string",
+          "description": "ISO timestamp when the webhook transaction committed."
+        }
+      },
+      "required": ["paymentId", "userId", "productKey", "creditsAdded", "processedAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Private per-user profile, credit quota, and generated video history URLs accessible only to the authenticated owner."
+    },
+    "/whop_payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/WhopPayment" },
+      "description": "Server-only idempotency records for processed Whop webhooks (denied to all client reads/writes in firestore.rules)."
     }
   }
 }

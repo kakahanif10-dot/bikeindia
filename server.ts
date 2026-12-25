@@ -15,6 +15,11 @@ import {
   sanitizeStrength,
 } from './src/data/ridefxRecipes';
 import type { AspectRatioOption, VehicleType, VideoOrder } from './src/types';
+import { matchWhopPaymentToCredits } from './lib/whop';
+import {
+  applyWhopCreditsAtomically,
+  isFirebaseAdminConfigured,
+} from './server/firebaseAdmin';
 import {
   resolvePlanFromWhopEvent,
   sanitizeAllowedExtension,
@@ -405,7 +410,10 @@ async function startServer() {
     express.json({
       limit: '2mb',
       verify: (req: any, _res, buf) => {
-        if (req.originalUrl?.startsWith('/api/webhooks/whop')) {
+        if (
+          req.originalUrl?.startsWith('/api/webhooks/whop') ||
+          req.originalUrl?.startsWith('/api/whop/webhook')
+        ) {
           req.rawBody = buf;
         }
       },
@@ -681,8 +689,10 @@ async function startServer() {
     }
   );
 
-  // Whop Webhook Listener — credits exact buyer by userSessionId + email
-  app.post('/api/webhooks/whop', (req: Request & { rawBody?: Buffer }, res: Response) => {
+  // Shared Whop Webhook Listener (/api/whop/webhook & /api/webhooks/whop)
+  // Verifies WHOP_WEBHOOK_SECRET HMAC signature, matches exact 6-tier credit packages,
+  // and atomically increments Firestore users/{userId}.credits with payment_id idempotency.
+  const handleWhopWebhook = async (req: Request & { rawBody?: Buffer }, res: Response) => {
     const { webhookSecret, enthusiast, pro } = getWhopConfig();
     if (!webhookSecret) {
       res.status(503).json({
@@ -715,10 +725,10 @@ async function startServer() {
       return;
     }
 
-    const data = payload.data ?? payload;
-    const planId =
-      data?.plan_id || data?.plan?.id || data?.membership?.plan_id || undefined;
-    const amountCents =
+    let data: Record<string, any> = payload.data ?? payload;
+    const paymentId = String(data?.payment_id || data?.id || payload?.id || '').trim();
+
+    let amountCents =
       typeof data?.final_amount === 'number'
         ? data.final_amount
         : typeof data?.subtotal === 'number'
@@ -727,9 +737,89 @@ async function startServer() {
         ? data.amount
         : undefined;
 
-    const resolvedPlan = resolvePlanFromWhopEvent(planId, amountCents, { enthusiast, pro });
-    if (!resolvedPlan) {
-      res.status(400).json({ error: 'Unable to match webhook event to a credit plan.' });
+    let firebaseUserId = String(
+      data?.metadata?.userId ||
+        data?.metadata?.user_id ||
+        data?.metadata?.uid ||
+        data?.custom_fields?.userId ||
+        data?.custom_fields?.user_id ||
+        ''
+    ).trim();
+
+    let customerEmail =
+      String(data?.email || data?.customer_email || data?.user?.email || '').trim().toLowerCase() ||
+      null;
+
+    // Optional enrichment from Whop REST API when WHOP_API_KEY is configured and fields are missing
+    const whopApiKey = (process.env.WHOP_API_KEY || '').trim();
+    if (
+      whopApiKey &&
+      paymentId &&
+      /^[a-zA-Z0-9_-]{4,120}$/.test(paymentId) &&
+      (!firebaseUserId || amountCents === undefined || !customerEmail)
+    ) {
+      const apiUrl = `https://api.whop.com/api/v5/payments/${encodeURIComponent(paymentId)}`;
+      const urlCheck = validateExternalHttpsUrl(apiUrl, {
+        allowedHosts: ['api.whop.com'],
+        allowHttp: false,
+      });
+      if (urlCheck.valid) {
+        try {
+          const whopRes = await fetch(urlCheck.url, {
+            method: 'GET',
+            headers: { Authorization: `Bearer ${whopApiKey}` },
+            signal: AbortSignal.timeout(10000),
+          });
+          if (whopRes.ok) {
+            const enriched = (await whopRes.json().catch(() => ({}))) as Record<string, any>;
+            data = { ...data, ...enriched };
+            if (amountCents === undefined) {
+              if (typeof enriched?.final_amount === 'number') amountCents = enriched.final_amount;
+              else if (typeof enriched?.subtotal === 'number') amountCents = enriched.subtotal;
+              else if (typeof enriched?.amount === 'number') amountCents = enriched.amount;
+            }
+            if (!firebaseUserId) {
+              firebaseUserId = String(
+                enriched?.metadata?.userId || enriched?.metadata?.user_id || ''
+              ).trim();
+            }
+            if (!customerEmail) {
+              customerEmail =
+                String(enriched?.email || enriched?.user?.email || '').trim().toLowerCase() || null;
+            }
+          }
+        } catch {
+          // Continue with webhook payload values on transient Whop API fetch failure
+        }
+      }
+    }
+
+    const planIdRaw =
+      data?.plan_id || data?.plan?.id || data?.membership?.plan_id || undefined;
+    const productName = String(
+      data?.product?.title || data?.product?.name || data?.plan?.name || ''
+    ).trim();
+    const productUrl = String(data?.checkout_url || data?.plan?.url || '').trim();
+
+    const currency = String(data?.currency || 'inr').trim().toLowerCase();
+
+    const matchedProduct = matchWhopPaymentToCredits({
+      amountCents,
+      currency,
+      planId: planIdRaw,
+      productName,
+      productUrl,
+    });
+    const fallbackPlan = !matchedProduct
+      ? resolvePlanFromWhopEvent(planIdRaw, amountCents, { enthusiast, pro })
+      : null;
+
+    const creditsToAdd = matchedProduct?.credits ?? fallbackPlan?.credits ?? 0;
+    const resolvedPlanId = matchedProduct?.planId ?? fallbackPlan?.plan ?? null;
+    const productKey = matchedProduct?.key ?? resolvedPlanId ?? 'custom';
+
+    if (!creditsToAdd || !resolvedPlanId) {
+      res.status(400).json({ error: 'Unable to match webhook event to a credit package.' });
       return;
     }
 
@@ -743,32 +833,75 @@ async function startServer() {
         ''
     ).trim();
 
-    const customerEmail = String(
-      data?.email || data?.customer_email || data?.user?.email || ''
-    ).trim() || null;
-
-    if (!userSessionId && !customerEmail) {
-      res.status(400).json({ error: 'Missing userSessionId or customer email in webhook.' });
+    if (!firebaseUserId && !userSessionId && !customerEmail) {
+      res.status(400).json({ error: 'Missing userId, userSessionId, or customer email in webhook.' });
       return;
     }
 
-    const eventId = String(payload?.id || data?.id || '').trim() || undefined;
-    const result = addCreditsToSession(
-      userSessionId,
-      resolvedPlan.credits,
-      resolvedPlan.plan,
-      eventId,
+    const effectivePaymentId = paymentId || `whop_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    // 1. Atomic idempotent Firestore update on users/{userId}
+    let firestoreResult: {
+      ok: boolean;
+      deduplicated: boolean;
+      userId: string;
+      credits?: number;
+      error?: string;
+    } | null = null;
+
+    if (isFirebaseAdminConfigured() && (firebaseUserId || customerEmail)) {
+      try {
+        firestoreResult = await applyWhopCreditsAtomically({
+          paymentId: effectivePaymentId,
+          userId: firebaseUserId || null,
+          email: customerEmail,
+          credits: creditsToAdd,
+          productKey,
+          planId: resolvedPlanId,
+          amountCents,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Firestore transaction failed.';
+        res.status(503).json({
+          error: `Could not credit Firestore user balance: ${msg}`,
+        });
+        return;
+      }
+    }
+
+    // 2. Mirror into server session store for seamless compatibility with /api/session
+    const sessionResult = addCreditsToSession(
+      userSessionId || firebaseUserId,
+      creditsToAdd,
+      resolvedPlanId,
+      effectivePaymentId,
       customerEmail
     );
 
     res.status(200).json({
       received: true,
-      deduplicated: result.deduplicated,
-      userSessionId: result.session.sessionId,
-      customerEmail: result.session.customerEmail,
-      credits: result.session.credits,
-      plan: resolvedPlan.plan,
+      paymentId: effectivePaymentId,
+      product: productKey,
+      creditsAdded: firestoreResult?.deduplicated || sessionResult.deduplicated ? 0 : creditsToAdd,
+      deduplicated: Boolean(firestoreResult?.deduplicated || sessionResult.deduplicated),
+      userId: firestoreResult?.userId || firebaseUserId || null,
+      userSessionId: sessionResult.session.sessionId,
+      customerEmail: customerEmail || sessionResult.session.customerEmail,
+      credits:
+        typeof firestoreResult?.credits === 'number'
+          ? firestoreResult.credits
+          : sessionResult.session.credits,
+      plan: resolvedPlanId,
+      firestoreUpdated: Boolean(firestoreResult?.ok),
     });
+  };
+
+  app.post('/api/whop/webhook', (req: Request & { rawBody?: Buffer }, res: Response) => {
+    void handleWhopWebhook(req, res);
+  });
+
+  app.post('/api/webhooks/whop', (req: Request & { rawBody?: Buffer }, res: Response) => {
+    void handleWhopWebhook(req, res);
   });
 
   // Server-side WaveSpeedAI generation with strict paywall, Base64 conversion,

@@ -1,21 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { ArrowRight, Bike, Car, Download, Film, ImagePlus, Loader2, Lock, X } from 'lucide-react';
+import { ArrowRight, Bike, Car, CheckCircle2, Download, Film, ImagePlus, Loader2, Lock, X } from 'lucide-react';
 import { onAuthStateChanged } from 'firebase/auth';
+import { doc, onSnapshot } from 'firebase/firestore';
 import {
   isCloudinaryConfigured,
   uploadVideoToCloudinary,
 } from '../lib/cloudinary';
 import {
   auth,
+  db,
   isFirebaseConfigured,
   testFirestoreConnection,
 } from '../lib/firebase';
 import {
   appendVideoHistoryEntry,
   ensureUserProfile,
+  fetchUserCredits,
   type VideoHistoryEntry,
 } from '../lib/userStore';
+import {
+  PLAN_ID_TO_WHOP_KEY,
+  WHOP_PRODUCTS,
+  type WhopProductKey,
+} from '../lib/whop';
 import { AdminStudio } from './components/AdminStudio';
 import {
   AuthModal,
@@ -98,8 +106,10 @@ export default function App() {
   const [localAccount, setLocalAccount] = useState<LocalUserProfile | null>(() => readLocalAccount());
   const [videoHistory, setVideoHistory] = useState<VideoHistoryEntry[]>([]);
   const [firestoreCredits, setFirestoreCredits] = useState<number | null>(null);
+  const [paymentToast, setPaymentToast] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('enthusiast');
+  const [selectedProductKey, setSelectedProductKey] = useState<WhopProductKey>('rider');
 
   // Editor modal state — strictly driven by the 7 Made with RideFX recipes
   const [selectedRecipeId, setSelectedRecipeId] = useState<string>('sunset-beach-wheelie');
@@ -128,6 +138,33 @@ export default function App() {
   const idempotencyKeyRef = useRef<string | null>(null);
   const pollIntervalRef = useRef<number | null>(null);
   const elapsedIntervalRef = useRef<number | null>(null);
+  const pendingPaymentRefreshRef = useRef(false);
+  const previousCreditsRef = useRef<number | null>(null);
+  const checkoutOpenRef = useRef(false);
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    checkoutOpenRef.current = checkoutOpen;
+  }, [checkoutOpen]);
+
+  const showPaymentToast = useCallback((message: string, durationMs = 7000) => {
+    setPaymentToast(message);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setPaymentToast(null);
+      toastTimerRef.current = null;
+    }, durationMs);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   const stopRenderPolling = useCallback(() => {
     if (pollIntervalRef.current !== null) {
@@ -267,6 +304,42 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Detect ?payment=success after returning from Whop checkout
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('payment') !== 'success') return;
+
+    pendingPaymentRefreshRef.current = true;
+    setPaymentToast('Payment successful! Your credits are being refreshed from your account.');
+
+    params.delete('payment');
+    const nextSearch = params.toString();
+    const cleanUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', cleanUrl);
+
+    void refreshSession();
+
+    const activeUid = isFirebaseConfigured ? auth?.currentUser?.uid : null;
+    if (activeUid) {
+      pendingPaymentRefreshRef.current = false;
+      void fetchUserCredits(activeUid)
+        .then((latest) => {
+          if (latest !== null) {
+            setFirestoreCredits(latest);
+          }
+        })
+        .catch(() => {
+          // Non-blocking credit refresh
+        });
+    }
+
+    const timer = window.setTimeout(() => {
+      setPaymentToast(null);
+    }, 7000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Sync Firebase Auth session & Firestore users/{uid} profile when configured
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) return;
@@ -294,6 +367,13 @@ export default function App() {
         setLocalAccount(synced);
         setVideoHistory(fsProfile.videoHistory);
         setFirestoreCredits(fsProfile.credits);
+        if (pendingPaymentRefreshRef.current) {
+          pendingPaymentRefreshRef.current = false;
+          const latest = await fetchUserCredits(fbUser.uid).catch(() => null);
+          if (latest !== null) {
+            setFirestoreCredits(latest);
+          }
+        }
         if (fsProfile.email && fsProfile.email.includes('@')) {
           void handleBindEmail(fsProfile.email);
         }
@@ -305,6 +385,49 @@ export default function App() {
     return () => unsubscribe();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Real-time Firestore listener: auto-closes Whop popup modal & updates credits immediately on payment success
+  useEffect(() => {
+    const uid = localAccount?.uid;
+    if (!isFirebaseConfigured || !db || !uid || !auth?.currentUser || auth.currentUser.uid !== uid) {
+      previousCreditsRef.current = null;
+      return;
+    }
+
+    const userRef = doc(db, 'users', uid);
+    const unsubscribe = onSnapshot(
+      userRef,
+      (snap) => {
+        if (!snap.exists()) return;
+        const data = snap.data();
+        const rawCredits = data?.credits;
+        const nextCredits =
+          typeof rawCredits === 'number' && Number.isFinite(rawCredits) && rawCredits >= 0
+            ? Math.floor(rawCredits)
+            : 0;
+
+        const prevCredits = previousCreditsRef.current;
+        previousCreditsRef.current = nextCredits;
+        setFirestoreCredits(nextCredits);
+
+        if (prevCredits !== null && nextCredits > prevCredits) {
+          const added = nextCredits - prevCredits;
+          if (checkoutOpenRef.current) {
+            setCheckoutOpen(false);
+          }
+          showPaymentToast(
+            `Payment successful! +${added} credits added to your account (Balance: ${nextCredits}).`
+          );
+          void refreshSession();
+        }
+      },
+      (err) => {
+        console.warn('Firestore real-time credits listener notice:', err?.message || err);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [localAccount?.uid, refreshSession, showPaymentToast]);
 
   const recordVideoHistory = useCallback(
     (orderId: string, videoUrl: string) => {
@@ -692,8 +815,47 @@ export default function App() {
 
   const handleOpenPlan = (planId: PlanId) => {
     setSelectedPlan(planId);
+    setSelectedProductKey(PLAN_ID_TO_WHOP_KEY[planId]);
     setCheckoutOpen(true);
   };
+
+  const handleWhopCheckout = useCallback((productKey: WhopProductKey) => {
+    const currentUser = isFirebaseConfigured ? auth?.currentUser : null;
+    if (!currentUser) {
+      setAuthMode('login');
+      setAuthOpen(true);
+      return;
+    }
+
+    // Open Whop Embedded Checkout popup modal without leaving nextwallstreet.com
+    setSelectedProductKey(productKey);
+    setSelectedPlan(WHOP_PRODUCTS[productKey].planId);
+    setCheckoutOpen(true);
+  }, []);
+
+  const handleWhopPaymentComplete = useCallback(
+    (info?: { productKey: WhopProductKey; creditsAdded?: number }) => {
+      setCheckoutOpen(false);
+      const label = info?.productKey ? WHOP_PRODUCTS[info.productKey]?.label : 'Credits';
+      showPaymentToast(
+        `Payment received for ${label}! Updating your latest credit balance automatically…`
+      );
+      void refreshSession();
+      const uid = isFirebaseConfigured ? auth?.currentUser?.uid : null;
+      if (uid) {
+        void fetchUserCredits(uid)
+          .then((latest) => {
+            if (latest !== null) {
+              setFirestoreCredits(latest);
+            }
+          })
+          .catch(() => {
+            // onSnapshot listener will also deliver the latest balance
+          });
+      }
+    },
+    [refreshSession, showPaymentToast]
+  );
 
   const selectRecipe = (
     nextRecipeId: string,
@@ -747,6 +909,10 @@ export default function App() {
   const isLooksRecipe = selectedRecipe.id === 'one-overlook-four-looks';
   const activeLookMeta = OVERLOOK_LOOK_PROMPTS[selectedLookId] || OVERLOOK_LOOK_PROMPTS.sunset;
   const hasCredits = !paywallEnabled || Boolean(session && session.credits >= 1);
+  const displayedCredits =
+    localAccount && firestoreCredits !== null
+      ? firestoreCredits
+      : (session?.credits ?? firestoreCredits ?? 0);
 
   const selectedOptionLabel = `${selectedRecipe.toolLabel} — ${selectedRecipe.title}${
     isLooksRecipe
@@ -767,7 +933,7 @@ export default function App() {
         <KineticBackground />
 
         <TopNav
-          credits={session?.credits ?? firestoreCredits ?? 0}
+          credits={displayedCredits}
           activePath={path}
           account={localAccount}
           onNavigate={navigate}
@@ -804,6 +970,7 @@ export default function App() {
             <PricingSection
               standalonePricing
               onSelectPlan={handleOpenPlan}
+              onSelectProduct={handleWhopCheckout}
               onStartCreating={() => setEditorOpen(true)}
             />
           </main>
@@ -828,6 +995,7 @@ export default function App() {
             {/* 5. HOW IT WORKS, PRICING, HOW CREDITS WORK, NEED MORE CREDITS, FAQ & BOTTOM CTA */}
             <PricingSection
               onSelectPlan={handleOpenPlan}
+              onSelectProduct={handleWhopCheckout}
               onStartCreating={() => setEditorOpen(true)}
             />
           </main>
@@ -1607,11 +1775,36 @@ export default function App() {
           )}
         </AnimatePresence>
 
+        <AnimatePresence>
+          {paymentToast && (
+            <motion.div
+              role="status"
+              aria-live="polite"
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.2 }}
+              className="fixed right-4 top-20 z-50 flex max-w-sm items-start gap-2.5 rounded-xl border border-[#C8FF00]/50 bg-[#0d1206]/95 px-4 py-3 text-xs text-zinc-100 shadow-[0_12px_40px_rgba(0,0,0,0.65)] backdrop-blur-md"
+            >
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#C8FF00]" aria-hidden="true" />
+              <p className="flex-1 leading-relaxed">{paymentToast}</p>
+              <button
+                type="button"
+                onClick={() => setPaymentToast(null)}
+                aria-label="Close payment notification"
+                className="rounded p-0.5 text-zinc-400 hover:text-white cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <AuthModal
           isOpen={authOpen}
           initialMode={authMode}
           account={localAccount}
-          credits={session?.credits ?? firestoreCredits ?? 0}
+          credits={displayedCredits}
           onClose={() => setAuthOpen(false)}
           onSaveAccount={(profile, fsProfile) => {
             setLocalAccount(profile);
@@ -1633,10 +1826,28 @@ export default function App() {
 
         <WhopCheckoutModal
           isOpen={checkoutOpen}
+          productKey={selectedProductKey}
           selectedPlan={selectedPlan}
+          onSelectProduct={setSelectedProductKey}
           onSelectPlan={setSelectedPlan}
+          user={
+            localAccount?.uid
+              ? {
+                  uid: localAccount.uid,
+                  email: localAccount.email,
+                  name: localAccount.name,
+                }
+              : isFirebaseConfigured && auth?.currentUser
+              ? {
+                  uid: auth.currentUser.uid,
+                  email: auth.currentUser.email,
+                  name: auth.currentUser.displayName,
+                }
+              : null
+          }
           session={session}
           onClose={() => setCheckoutOpen(false)}
+          onPaymentComplete={handleWhopPaymentComplete}
           onSessionRefresh={refreshSession}
           onBindEmail={handleBindEmail}
         />
