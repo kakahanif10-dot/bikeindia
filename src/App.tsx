@@ -110,6 +110,7 @@ export default function App() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('enthusiast');
   const [selectedProductKey, setSelectedProductKey] = useState<WhopProductKey>('rider');
+  const [prewarmedProducts, setPrewarmedProducts] = useState<WhopProductKey[]>([]);
 
   // Editor modal state — strictly driven by the 7 Made with RideFX recipes
   const [selectedRecipeId, setSelectedRecipeId] = useState<string>('sunset-beach-wheelie');
@@ -819,15 +820,21 @@ export default function App() {
     setCheckoutOpen(true);
   };
 
+  const handlePrewarmProduct = useCallback((productKey: WhopProductKey) => {
+    setPrewarmedProducts((prev) => (prev.includes(productKey) ? prev : [...prev, productKey]));
+  }, []);
+
   const handleWhopCheckout = useCallback((productKey: WhopProductKey) => {
     const currentUser = isFirebaseConfigured ? auth?.currentUser : null;
     if (!currentUser) {
+      setPrewarmedProducts((prev) => (prev.includes(productKey) ? prev : [...prev, productKey]));
       setAuthMode('login');
       setAuthOpen(true);
       return;
     }
 
-    // Open Whop Embedded Checkout popup modal without leaving nextwallstreet.com
+    // Open pre-warmed Whop Embedded Checkout popup modal without leaving nextwallstreet.com
+    setPrewarmedProducts((prev) => (prev.includes(productKey) ? prev : [...prev, productKey]));
     setSelectedProductKey(productKey);
     setSelectedPlan(WHOP_PRODUCTS[productKey].planId);
     setCheckoutOpen(true);
@@ -971,6 +978,7 @@ export default function App() {
               standalonePricing
               onSelectPlan={handleOpenPlan}
               onSelectProduct={handleWhopCheckout}
+              onPrewarmProduct={handlePrewarmProduct}
               onStartCreating={() => setEditorOpen(true)}
             />
           </main>
@@ -996,6 +1004,7 @@ export default function App() {
             <PricingSection
               onSelectPlan={handleOpenPlan}
               onSelectProduct={handleWhopCheckout}
+              onPrewarmProduct={handlePrewarmProduct}
               onStartCreating={() => setEditorOpen(true)}
             />
           </main>
@@ -1827,6 +1836,7 @@ export default function App() {
         <WhopCheckoutModal
           isOpen={checkoutOpen}
           productKey={selectedProductKey}
+          prewarmKeys={prewarmedProducts}
           selectedPlan={selectedPlan}
           onSelectProduct={setSelectedProductKey}
           onSelectPlan={setSelectedPlan}

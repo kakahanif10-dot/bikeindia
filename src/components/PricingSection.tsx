@@ -10,6 +10,7 @@ import { PLAN_ID_TO_WHOP_KEY, type WhopProductKey } from '../../lib/whop';
 interface PricingSectionProps {
   onSelectPlan: (planId: PlanId) => void;
   onSelectProduct?: (productKey: WhopProductKey) => void;
+  onPrewarmProduct?: (productKey: WhopProductKey) => void;
   onStartCreating: () => void;
   /** When true, renders the dedicated /pricing view matching the mobile recording (00:47–00:54) */
   standalonePricing?: boolean;
@@ -162,6 +163,7 @@ const RIDEFX_FAQS = [
 export function PricingSection({
   onSelectPlan,
   onSelectProduct,
+  onPrewarmProduct,
   onStartCreating,
   standalonePricing = false,
 }: PricingSectionProps) {
@@ -726,6 +728,9 @@ export function PricingSection({
                 <div className="mt-7">
                   <button
                     type="button"
+                    onPointerEnter={() => onPrewarmProduct?.(PLAN_ID_TO_WHOP_KEY[plan.id])}
+                    onTouchStart={() => onPrewarmProduct?.(PLAN_ID_TO_WHOP_KEY[plan.id])}
+                    onFocus={() => onPrewarmProduct?.(PLAN_ID_TO_WHOP_KEY[plan.id])}
                     onClick={() =>
                       onSelectProduct
                         ? onSelectProduct(PLAN_ID_TO_WHOP_KEY[plan.id])
@@ -870,6 +875,9 @@ export function PricingSection({
               <button
                 key={pack.id}
                 type="button"
+                onPointerEnter={() => onPrewarmProduct?.(pack.id as WhopProductKey)}
+                onTouchStart={() => onPrewarmProduct?.(pack.id as WhopProductKey)}
+                onFocus={() => onPrewarmProduct?.(pack.id as WhopProductKey)}
                 onClick={() =>
                   onSelectProduct
                     ? onSelectProduct(pack.id as WhopProductKey)
