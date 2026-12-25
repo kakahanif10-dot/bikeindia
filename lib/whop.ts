@@ -169,17 +169,25 @@ export function buildWhopCheckoutUrl(
 }
 
 /**
- * Builds an inline iframe checkout URL with embed mode enabled
- * for popup checkout fallback when no `plan_` embed container is rendered.
+ * Builds an inline iframe checkout URL WITHOUT `redirect_url` so completed payments
+ * never load nextwallstreet.com nested inside the popup iframe.
  */
 export function buildWhopEmbedUrl(
   productKey: WhopProductKey,
   user: { uid: string; email?: string | null; userSessionId?: string | null }
 ): string | null {
-  const base = buildWhopCheckoutUrl(productKey, user);
-  if (!base) return null;
-  const url = new URL(base);
+  const baseUrl = getWhopProductBaseUrl(productKey);
+  if (!baseUrl) return null;
+
+  const url = new URL(baseUrl);
+  url.searchParams.delete('redirect_url');
   url.searchParams.set('embed', '1');
+  url.searchParams.set('theme', 'dark');
+  url.searchParams.set('skip_redirect', '1');
+  if (user.email && user.email.includes('@')) {
+    url.searchParams.set('email', user.email.trim().toLowerCase());
+  }
+  url.searchParams.set('metadata[userId]', user.uid);
   if (user.userSessionId) {
     url.searchParams.set('metadata[userSessionId]', user.userSessionId);
   }
@@ -208,14 +216,27 @@ export function matchWhopPaymentToCredits(params: {
       ? Math.round(params.amountCents)
       : undefined;
 
+  // 1. Match by product/plan name FIRST so promo & discount codes never downgrade the credit tier
+  const haystack = `${params.productName || ''} ${params.planId || ''} ${params.productUrl || ''}`
+    .trim()
+    .toLowerCase();
+
+  if (haystack) {
+    if (haystack.includes('creator') || /\b600\b/.test(haystack)) return WHOP_PRODUCTS.creator;
+    if (haystack.includes('basic') || /\b220\b/.test(haystack)) return WHOP_PRODUCTS.basic;
+    if (haystack.includes('rider') || /\b100\b/.test(haystack)) return WHOP_PRODUCTS.rider;
+    if (/\b230\b/.test(haystack)) return WHOP_PRODUCTS['pack-230'];
+    if (/\b130\b/.test(haystack)) return WHOP_PRODUCTS['pack-130'];
+    if (/\b60\b/.test(haystack)) return WHOP_PRODUCTS['pack-60'];
+  }
+
+  // 2. Fallback: exact INR paise / whole Rupee amount match
   if (raw !== undefined && raw > 0) {
     const products = Object.values(WHOP_PRODUCTS);
 
-    // 1. Exact INR paise match (e.g. 99900, 289900, 589900, 84900, 169900, 299900)
     const byPaise = products.find((p) => p.pricePaise === raw);
     if (byPaise) return byPaise;
 
-    // 2. Exact whole Rupee match (e.g. 999, 2899, 5899, 849, 1699, 2999)
     const byRupee = products.find((p) => p.priceInr === raw);
     if (byRupee) return byRupee;
 
@@ -225,20 +246,6 @@ export function matchWhopPaymentToCredits(params: {
 
     const nearRupee = products.find((p) => Math.abs(p.priceInr - raw) <= 15);
     if (nearRupee) return nearRupee;
-  }
-
-  // 4. Match by plan ID or product name/label hints
-  const haystack = `${params.planId || ''} ${params.productName || ''} ${params.productUrl || ''}`
-    .trim()
-    .toLowerCase();
-
-  if (haystack) {
-    if (haystack.includes('creator') || haystack.includes('600')) return WHOP_PRODUCTS.creator;
-    if (haystack.includes('basic') || haystack.includes('220')) return WHOP_PRODUCTS.basic;
-    if (haystack.includes('rider') || haystack.includes('100')) return WHOP_PRODUCTS.rider;
-    if (haystack.includes('230')) return WHOP_PRODUCTS['pack-230'];
-    if (haystack.includes('130')) return WHOP_PRODUCTS['pack-130'];
-    if (haystack.includes('60')) return WHOP_PRODUCTS['pack-60'];
   }
 
   return null;

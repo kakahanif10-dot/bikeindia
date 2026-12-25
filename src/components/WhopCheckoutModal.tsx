@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ExternalLink, Loader2, Lock, Mail, ShieldCheck, X } from 'lucide-react';
+import { ExternalLink, Loader2, Lock, ShieldCheck, X } from 'lucide-react';
 import {
   buildWhopCheckoutUrl,
   buildWhopEmbedUrl,
@@ -21,7 +21,6 @@ interface WhopCheckoutModalProps {
   onClose: () => void;
   onPaymentComplete: (info?: { productKey: WhopProductKey; creditsAdded?: number }) => void;
   onSessionRefresh: () => Promise<number>;
-  onBindEmail: (email: string) => Promise<{ ok: boolean; error?: string }>;
 }
 
 const ALL_PRODUCT_KEYS: WhopProductKey[] = [
@@ -79,6 +78,7 @@ function buildDirectFastEmbedUrl(
   if (fromEnv) {
     try {
       const url = new URL(fromEnv);
+      url.searchParams.delete('redirect_url');
       url.searchParams.set('embed', '1');
       url.searchParams.set('theme', 'dark');
       url.searchParams.set('skip_redirect', '1');
@@ -114,11 +114,7 @@ export function WhopCheckoutModal({
   onClose,
   onPaymentComplete,
   onSessionRefresh,
-  onBindEmail,
 }: WhopCheckoutModalProps) {
-  const [emailInput, setEmailInput] = useState(user?.email || session?.customerEmail || '');
-  const [emailStatus, setEmailStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
-  const [emailError, setEmailError] = useState<string | null>(null);
   const [mountedKeys, setMountedKeys] = useState<WhopProductKey[]>([]);
   const [loadedMap, setLoadedMap] = useState<Partial<Record<WhopProductKey, boolean>>>({});
   const completedRef = useRef(false);
@@ -163,11 +159,6 @@ export function WhopCheckoutModal({
       uid: userId,
       email: userEmail || null,
     }) || activeEmbedUrl;
-
-  useEffect(() => {
-    const nextEmail = user?.email || session?.customerEmail || '';
-    if (nextEmail) setEmailInput(nextEmail);
-  }, [user?.email, session?.customerEmail]);
 
   // Reset keep-alive iframe pool cleanly only if the signed-in user identity changes
   useEffect(() => {
@@ -318,20 +309,6 @@ export function WhopCheckoutModal({
     return () => window.removeEventListener('keydown', handleKey);
   }, [isOpen, onClose]);
 
-  const handleSaveEmail = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setEmailError(null);
-    setEmailStatus('saving');
-    const result = await onBindEmail(emailInput);
-    if (!result.ok) {
-      setEmailStatus('error');
-      setEmailError(result.error || 'Could not bind email.');
-      return;
-    }
-    setEmailStatus('saved');
-    window.setTimeout(() => setEmailStatus('idle'), 2500);
-  };
-
   const handleSwitchProduct = (nextKey: WhopProductKey) => {
     onSelectProduct(nextKey);
     onSelectPlan(WHOP_PRODUCTS[nextKey].planId);
@@ -431,47 +408,6 @@ export function WhopCheckoutModal({
             {isPack ? 'View Passes' : 'Credit Packs'}
           </button>
         </div>
-
-        {/* Receipt Email input only when signed-in user has no email (e.g. phone OTP) */}
-        {!userEmail && (
-          <form
-            onSubmit={handleSaveEmail}
-            className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#222224] bg-[#111113] px-4 py-2 sm:px-5"
-          >
-            <label
-              htmlFor="buyer-email-bind"
-              className="inline-flex shrink-0 items-center gap-1.5 text-[11px] font-medium text-zinc-300"
-            >
-              <Mail className="h-3.5 w-3.5 text-[#C8FF00]" aria-hidden="true" />
-              <span>Receipt email</span>
-            </label>
-            <input
-              id="buyer-email-bind"
-              type="email"
-              placeholder="you@example.com"
-              value={emailInput}
-              onChange={(e) => setEmailInput(e.target.value)}
-              required
-              className="min-w-[160px] flex-1 rounded-md border border-[#2c2c30] bg-[#050505] px-2.5 py-1 text-xs text-zinc-100 focus:border-[#C8FF00] focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={emailStatus === 'saving'}
-              className="shrink-0 rounded-md bg-[#C8FF00] px-3 py-1 text-[11px] font-bold text-[#050505] hover:bg-[#d8ff40] disabled:opacity-60 cursor-pointer"
-            >
-              {emailStatus === 'saved'
-                ? 'Saved'
-                : emailStatus === 'saving'
-                ? 'Saving...'
-                : 'Save'}
-            </button>
-          </form>
-        )}
-        {emailError && (
-          <p role="alert" className="shrink-0 bg-[#111113] px-5 pb-1.5 text-xs text-rose-400">
-            {emailError}
-          </p>
-        )}
 
         {/* Full-bleed edge-to-edge checkout viewport — zero zoom, zero double-padding, keep-alive iframe pool */}
         <div className="relative min-h-0 flex-1 w-full overflow-hidden bg-[#0e0e12]">

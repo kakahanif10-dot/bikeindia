@@ -801,9 +801,20 @@ async function startServer() {
 
     const planIdRaw =
       data?.plan_id || data?.plan?.id || data?.membership?.plan_id || undefined;
-    const productName = String(
-      data?.product?.title || data?.product?.name || data?.plan?.name || ''
-    ).trim();
+    const productName = [
+      data?.product?.title,
+      data?.product?.name,
+      data?.plan?.title,
+      data?.plan?.name,
+      data?.plan?.internal_notes,
+      data?.product?.description,
+      Array.isArray(data?.line_items)
+        ? data.line_items.map((li: any) => li?.title || li?.name || '').join(' ')
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
     const productUrl = String(data?.checkout_url || data?.plan?.url || '').trim();
 
     const currency = String(data?.currency || 'inr').trim().toLowerCase();

@@ -139,10 +139,14 @@ export async function applyWhopCreditsAtomically(params: {
 
     const userSnap = await tx.get(userRef);
     if (userSnap.exists) {
-      tx.update(userRef, {
-        credits: FieldValue.increment(params.credits),
-        updatedAt: nowIso,
-      });
+      tx.set(
+        userRef,
+        {
+          credits: FieldValue.increment(params.credits),
+          updatedAt: nowIso,
+        },
+        { merge: true }
+      );
       const prev =
         typeof userSnap.data()?.credits === 'number' ? (userSnap.data()!.credits as number) : 0;
       tx.set(paymentRef, {
@@ -150,6 +154,7 @@ export async function applyWhopCreditsAtomically(params: {
         userId: targetUserId,
         email: normalizedEmail || String(userSnap.data()?.email || ''),
         credits: params.credits,
+        creditsAdded: params.credits,
         productKey: params.productKey,
         planId: params.planId,
         amountCents: params.amountCents ?? null,
@@ -159,22 +164,27 @@ export async function applyWhopCreditsAtomically(params: {
     }
 
     // Create minimal user profile doc safely if payment arrives before first profile write
-    tx.set(userRef, {
-      uid: targetUserId,
-      name: normalizedEmail ? normalizedEmail.split('@')[0].slice(0, 40) : 'Rider',
-      email: normalizedEmail,
-      avatarId: '8-ball',
-      credits: params.credits,
-      videoHistory: [],
-      createdAt: nowIso,
-      updatedAt: nowIso,
-      lastLoginAt: nowIso,
-    });
+    tx.set(
+      userRef,
+      {
+        uid: targetUserId,
+        name: normalizedEmail ? normalizedEmail.split('@')[0].slice(0, 40) : 'Rider',
+        email: normalizedEmail,
+        avatarId: '8-ball',
+        credits: FieldValue.increment(params.credits),
+        videoHistory: [],
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        lastLoginAt: nowIso,
+      },
+      { merge: true }
+    );
     tx.set(paymentRef, {
       paymentId: safePaymentId,
       userId: targetUserId,
       email: normalizedEmail,
       credits: params.credits,
+      creditsAdded: params.credits,
       productKey: params.productKey,
       planId: params.planId,
       amountCents: params.amountCents ?? null,

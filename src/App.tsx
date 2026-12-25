@@ -856,6 +856,12 @@ export default function App() {
   };
 
   const handleOpenPlan = (planId: PlanId) => {
+    const currentUser = isFirebaseConfigured ? auth?.currentUser : null;
+    if (isFirebaseConfigured && !currentUser) {
+      setAuthMode('login');
+      setAuthOpen(true);
+      return;
+    }
     setSelectedPlan(planId);
     setSelectedProductKey(PLAN_ID_TO_WHOP_KEY[planId]);
     setCheckoutOpen(true);
@@ -1903,7 +1909,6 @@ export default function App() {
           onClose={() => setCheckoutOpen(false)}
           onPaymentComplete={handleWhopPaymentComplete}
           onSessionRefresh={refreshSession}
-          onBindEmail={handleBindEmail}
         />
       </div>
     </MotionConfig>
