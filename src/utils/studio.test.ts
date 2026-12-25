@@ -161,20 +161,24 @@ test('resolvePlanFromWhopEvent maps plan IDs and amounts to 5 or 25 credits', ()
   assert.equal(resolvePlanFromWhopEvent('unknown_plan', 500, envPlans), null);
 });
 
-test('collectWaveSpeedKeys orders keys 1..4 and strips empty or placeholder entries', () => {
+test('collectWaveSpeedKeys orders keys 1..5 and strips empty or placeholder entries', () => {
   const keys = collectWaveSpeedKeys({
     WAVESPEED_API_KEY_1: 'ws_one',
     WAVESPEED_API_KEY_2: '',
     WAVESPEED_API_KEY_3: 'YOUR_KEY',
     WAVESPEED_API_KEY_4: 'ws_four',
+    WAVESPEED_API_KEY_5: 'ws_five',
   });
-  assert.deepEqual(keys, ['ws_one', 'ws_four']);
+  assert.deepEqual(keys, ['ws_one', 'ws_four', 'ws_five']);
 });
 
-test('shouldRotateWaveSpeedKey rotates on 402, 429, and insufficient balance text', () => {
+test('shouldRotateWaveSpeedKey rotates on 401, 402, 403, 429, and insufficient balance/credit/quota text', () => {
+  assert.equal(shouldRotateWaveSpeedKey(401, ''), true);
   assert.equal(shouldRotateWaveSpeedKey(402, ''), true);
+  assert.equal(shouldRotateWaveSpeedKey(403, ''), true);
   assert.equal(shouldRotateWaveSpeedKey(429, 'rate limit exceeded'), true);
   assert.equal(shouldRotateWaveSpeedKey(400, 'Insufficient balance on account'), true);
+  assert.equal(shouldRotateWaveSpeedKey(400, 'Quota exceeded'), true);
   assert.equal(shouldRotateWaveSpeedKey(400, 'invalid image dimensions'), false);
 });
 

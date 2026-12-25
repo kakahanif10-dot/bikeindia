@@ -49,10 +49,12 @@ function isKeyCoolingDown(apiKey: string): boolean {
 function markKeyCooldown(apiKey: string, status: number, bodyText: string): void {
   const lower = bodyText.toLowerCase();
   if (
-    status === 402 ||
     status === 401 ||
+    status === 402 ||
+    status === 403 ||
     lower.includes('insufficient') ||
-    lower.includes('balance')
+    lower.includes('balance') ||
+    lower.includes('credit')
   ) {
     // Cool depleted/invalid keys for 10 minutes
     keyCooldownUntil.set(apiKey, Date.now() + 10 * 60 * 1000);
@@ -88,7 +90,7 @@ function isRetryableTransientError(status: number): boolean {
 /**
  * High-Shield WaveSpeedAI dispatcher with:
  * - SSRF-safe endpoint host allowlist (`api.wavespeed.ai` HTTPS only)
- * - 4-key rotation (`WAVESPEED_API_KEY_1..4`) with automatic circuit-breaker cooldowns
+ * - 5-key rotation (`WAVESPEED_API_KEY_1..5`) with automatic circuit-breaker cooldowns
  * - Exponential backoff + jitter retry for transient 5xx/429/network timeouts
  * - Source-matched duration (5s or 10s), clamped strength (0.3-1.0), and reference image conditioning
  */

@@ -59,7 +59,7 @@ export function resolvePlanFromWhopEvent(
 }
 
 /**
- * Collects non-empty WaveSpeed API keys in strict priority order 1 -> 4.
+ * Collects non-empty WaveSpeed API keys in strict priority order 1 -> 5.
  */
 export function collectWaveSpeedKeys(env: Record<string, string | undefined>): string[] {
   const ordered = [
@@ -67,6 +67,7 @@ export function collectWaveSpeedKeys(env: Record<string, string | undefined>): s
     env.WAVESPEED_API_KEY_2,
     env.WAVESPEED_API_KEY_3,
     env.WAVESPEED_API_KEY_4,
+    env.WAVESPEED_API_KEY_5,
   ];
   return ordered
     .map((k) => (k ?? '').trim())
@@ -77,7 +78,7 @@ export function collectWaveSpeedKeys(env: Record<string, string | undefined>): s
  * Determines whether a WaveSpeed HTTP failure should automatically rotate to the next key.
  */
 export function shouldRotateWaveSpeedKey(status: number, bodyText: string): boolean {
-  if (status === 402 || status === 401 || status === 429) {
+  if (status === 401 || status === 402 || status === 403 || status === 429) {
     return true;
   }
   const lower = bodyText.toLowerCase();
