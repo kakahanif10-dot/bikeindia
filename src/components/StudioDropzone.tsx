@@ -68,28 +68,22 @@ export function StudioDropzone({
         id="clip-upload-input"
         type="file"
         accept="video/*"
-        onClick={(e) => {
-          e.currentTarget.value = '';
-        }}
         onChange={(e) => {
-          const file = e.target.files?.[0];
+          handleFile(e.target.files?.[0]);
           e.target.value = '';
-          handleFile(file);
         }}
         className="sr-only"
       />
 
       {!clip ? (
-        <label
-          htmlFor="clip-upload-input"
+        <div
+          role="button"
           tabIndex={0}
+          onClick={() => inputRef.current?.click()}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              if (inputRef.current) {
-                inputRef.current.value = '';
-                inputRef.current.click();
-              }
+              inputRef.current?.click();
             }
           }}
           onDragOver={(e) => {
@@ -102,22 +96,22 @@ export function StudioDropzone({
             setDragging(false);
             handleFile(e.dataTransfer.files?.[0]);
           }}
-          className={`relative z-50 flex min-h-[168px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-5 py-7 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8FF00] ${
+          className={`flex min-h-[168px] cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-5 py-7 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8FF00] ${
             dragging
               ? 'border-[#C8FF00] bg-[#C8FF00]/[0.08]'
               : 'border-[#333338] bg-[#0b0b0d] hover:border-[#C8FF00]/65'
           }`}
         >
-          <div className="pointer-events-none flex h-11 w-11 items-center justify-center rounded-full border border-[#2a2a2e] bg-[#141417] text-[#C8FF00]">
+          <div className="flex h-11 w-11 items-center justify-center rounded-full border border-[#2a2a2e] bg-[#141417] text-[#C8FF00]">
             <Upload className="h-5 w-5" aria-hidden="true" />
           </div>
-          <p className="pointer-events-none mt-3 text-sm font-semibold text-zinc-100">
+          <p className="mt-3 text-sm font-semibold text-zinc-100">
             Drop a phone video of your bike or vehicle
           </p>
-          <p className="pointer-events-none mt-1 text-xs text-zinc-400">
+          <p className="mt-1 text-xs text-zinc-400">
             Click to browse or drag .mp4 / .mov / .webm (auto-trims first 10s, max 50MB)
           </p>
-        </label>
+        </div>
       ) : (
         <div className="relative overflow-hidden rounded-xl border border-[#2c2c30] bg-black">
           <div className="relative aspect-video w-full overflow-hidden bg-black">
@@ -175,7 +169,7 @@ export function StudioDropzone({
               type="button"
               onClick={onClear}
               aria-label="Remove uploaded clip"
-              className="absolute right-2.5 top-2.5 z-50 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-black/80 text-zinc-200 hover:border-rose-400 hover:text-rose-300 transition-colors cursor-pointer"
+              className="absolute right-2.5 top-2.5 z-10 inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-black/80 text-zinc-200 hover:border-rose-400 hover:text-rose-300 transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -194,12 +188,13 @@ export function StudioDropzone({
                 </span>
               ) : null}
             </div>
-            <label
-              htmlFor="clip-upload-input"
-              className="relative z-50 shrink-0 font-medium text-[#C8FF00] hover:underline cursor-pointer"
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              className="shrink-0 font-medium text-[#C8FF00] hover:underline cursor-pointer"
             >
               Swap clip
-            </label>
+            </button>
           </div>
         </div>
       )}

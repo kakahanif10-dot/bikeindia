@@ -330,7 +330,7 @@ export function WhopCheckoutModal({
 
   return (
     <div
-      className={`fixed inset-0 z-[65] flex items-center justify-center p-2 sm:p-4 transition-opacity duration-150 ${
+      className={`fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 transition-opacity duration-150 ${
         isOpen
           ? 'visible opacity-100 pointer-events-auto'
           : 'invisible opacity-0 pointer-events-none'
@@ -379,7 +379,7 @@ export function WhopCheckoutModal({
             type="button"
             onClick={onClose}
             aria-label="Close checkout"
-            className="relative z-50 shrink-0 rounded-lg border border-[#2a2a2e] p-1.5 text-zinc-400 transition-colors hover:border-white/40 hover:text-white cursor-pointer"
+            className="shrink-0 rounded-lg border border-[#2a2a2e] p-1.5 text-zinc-400 transition-colors hover:border-white/40 hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -395,7 +395,7 @@ export function WhopCheckoutModal({
                 key={key}
                 type="button"
                 onClick={() => handleSwitchProduct(key)}
-                className={`relative z-50 flex flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer sm:px-3 sm:text-xs ${
+                className={`flex flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition-colors cursor-pointer sm:px-3 sm:text-xs ${
                   isSelected
                     ? 'border-[#C8FF00] bg-[#C8FF00]/12 text-white'
                     : 'border-[#222224] bg-[#111113] text-zinc-400 hover:border-zinc-500 hover:text-zinc-200'
@@ -415,7 +415,7 @@ export function WhopCheckoutModal({
           <button
             type="button"
             onClick={() => handleSwitchProduct(isPack ? 'rider' : 'pack-60')}
-            className="relative z-50 shrink-0 whitespace-nowrap rounded-lg border border-[#26262a] bg-transparent px-2.5 py-1.5 text-[10.5px] font-medium text-zinc-400 transition-colors hover:border-zinc-500 hover:text-white cursor-pointer"
+            className="shrink-0 whitespace-nowrap rounded-lg border border-[#26262a] bg-transparent px-2.5 py-1.5 text-[10.5px] font-medium text-zinc-400 transition-colors hover:border-zinc-500 hover:text-white cursor-pointer"
           >
             {isPack ? 'View Passes' : 'Credit Packs'}
           </button>

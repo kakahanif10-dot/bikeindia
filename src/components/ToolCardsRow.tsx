@@ -41,14 +41,13 @@ export function ToolCardsRow({ onOpenTool }: ToolCardsRowProps) {
             key={tool.id}
             type="button"
             onClick={() => onOpenTool(tool)}
-            className="group relative z-10 flex flex-col overflow-hidden rounded-2xl border border-[#222224] bg-[#0d0d0f] text-left transition-all duration-200 hover:-translate-y-1 hover:border-[#C8FF00]/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8FF00] cursor-pointer"
+            className="group relative flex flex-col overflow-hidden rounded-2xl border border-[#222224] bg-[#0d0d0f] text-left transition-all duration-200 hover:-translate-y-1 hover:border-[#C8FF00]/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8FF00] cursor-pointer"
           >
             <div className="relative aspect-[9/16] w-full overflow-hidden bg-[#0b0b0d]">
               <LoopingVideo
                 src={tool.videoUrl}
                 fallbackSrc={tool.fallbackVideoUrl}
                 fallbackFilterClass={tool.fallbackFilterClass}
-                playOnHover
                 ariaLabel={`${tool.title} looping preview`}
                 className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
               />

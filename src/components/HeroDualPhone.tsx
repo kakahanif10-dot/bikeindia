@@ -121,6 +121,7 @@ export function HeroDualPhone({
   const [phase, setPhase] = useState<'typing' | 'holding' | 'deleting'>('holding');
 
   const activeSlide = HERO_SLIDES[slideIndex] || HERO_SLIDES[0];
+  const nextSlideIndex = (slideIndex + 1) % HERO_SLIDES.length;
 
   // Synchronized typewriter animation driving both the hero headline word
   // and the floating card text inside Phone 1, paired with video transitions.
@@ -174,9 +175,9 @@ export function HeroDualPhone({
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-          className="relative z-30 lg:col-span-6"
+          className="relative z-10 lg:col-span-6"
         >
-          <h1 className="pointer-events-none font-bold uppercase leading-[1.04] tracking-[0.03em] sm:tracking-[0.04em]">
+          <h1 className="font-bold uppercase leading-[1.04] tracking-[0.03em] sm:tracking-[0.04em]">
             <span className="block whitespace-nowrap text-[clamp(2.4rem,12vw,3.9rem)] sm:text-[clamp(3.3rem,6.4vw,5.4rem)]">
               <ChromeText
                 text={activeSlide.prefix}
@@ -198,7 +199,7 @@ export function HeroDualPhone({
               <span className="text-[#C8FF00]">{headlineText}</span>
               <span
                 aria-hidden="true"
-                className="lime-cursor-glow pointer-events-none ml-1.5 inline-block h-[1.06em] w-[3.5px] rounded-[1px] align-middle"
+                className="lime-cursor-glow ml-1.5 inline-block h-[1.06em] w-[3.5px] rounded-[1px] align-middle"
               />
             </span>
           </h1>
@@ -208,22 +209,22 @@ export function HeroDualPhone({
             add a car chase.
           </p>
 
-          <div className="relative z-40 mt-6 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-3.5">
-            <div className="rotating-beam-btn-ring relative z-50 inline-flex rounded-[11px] p-[2px] shadow-[0_0_24px_rgba(200,255,0,0.34),0_0_46px_rgba(200,255,0,0.18)]">
+          <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-8 sm:gap-3.5">
+            <div className="rotating-beam-btn-ring inline-flex rounded-[11px] p-[2px] shadow-[0_0_24px_rgba(200,255,0,0.34),0_0_46px_rgba(200,255,0,0.18)]">
               <button
                 type="button"
                 onClick={onUploadClick}
-                className="btn-lime-glow relative z-50 inline-flex items-center justify-center gap-2 rounded-[9px] px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-[#050505] transition-all whitespace-nowrap cursor-pointer sm:px-6 sm:py-3.5 sm:text-sm"
+                className="btn-lime-glow inline-flex items-center justify-center gap-2 rounded-[9px] px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-[#050505] transition-all whitespace-nowrap cursor-pointer sm:px-6 sm:py-3.5 sm:text-sm"
               >
                 <span>{activeSlide.ctaLabel}</span>
-                <ArrowRight className="pointer-events-none h-4 w-4 stroke-[2.6]" aria-hidden="true" />
+                <ArrowRight className="h-4 w-4 stroke-[2.6]" aria-hidden="true" />
               </button>
             </div>
 
             <button
               type="button"
               onClick={onSeeExamples}
-              className="relative z-50 inline-flex items-center justify-center rounded-md border border-[#303034] bg-[#111113] px-5 py-3 text-xs font-semibold uppercase tracking-wide text-zinc-100 hover:border-white/50 hover:text-white transition-colors whitespace-nowrap cursor-pointer sm:px-6 sm:py-3.5 sm:text-sm"
+              className="inline-flex items-center justify-center rounded-md border border-[#303034] bg-[#111113] px-5 py-3 text-xs font-semibold uppercase tracking-wide text-zinc-100 hover:border-white/50 hover:text-white transition-colors whitespace-nowrap cursor-pointer sm:px-6 sm:py-3.5 sm:text-sm"
             >
               See Examples
             </button>
@@ -233,7 +234,7 @@ export function HeroDualPhone({
         {/* Right Column: Sleek Dual iPhone Pro Mockups */}
         <div className="relative z-10 lg:col-span-6">
           <div className="relative mx-auto grid max-w-[460px] grid-cols-2 items-center gap-3.5 sm:max-w-[500px] sm:gap-5 lg:ml-auto lg:mr-0 lg:max-w-[520px]">
-            {/* Phone 1: Original Raw Clip (static poster by default, plays on hover to save CPU/RAM) */}
+            {/* Phone 1: Original Raw Clip */}
             <div className="relative overflow-hidden rounded-[18px] bg-transparent p-0 sm:rounded-[50px] sm:border sm:border-white/15 sm:bg-[#2a2a2e]/90 sm:p-[7px] sm:shadow-[0_32px_90px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(255,255,255,0.22)]">
               <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[18px] bg-[#0b0b0e] ring-1 ring-white/10 sm:aspect-[9/19.2] sm:rounded-[43px] sm:ring-0">
                 {/* Authentic iPhone Dynamic Island (sm:/lg: only) */}
@@ -242,16 +243,28 @@ export function HeroDualPhone({
                   className="pointer-events-none hidden sm:block sm:absolute sm:left-1/2 sm:top-3.5 sm:z-30 sm:h-[25px] sm:w-[86px] sm:-translate-x-1/2 sm:rounded-full sm:bg-black"
                 />
 
-                <div className="absolute inset-0 z-10">
-                  <LoopingVideo
-                    key={`${activeSlide.id}-before-layer`}
-                    src={activeSlide.beforeVideoUrl}
-                    fallbackSrc={activeSlide.beforeFallbackUrl}
-                    playOnHover
-                    ariaLabel={`Original raw clip: ${activeSlide.cardValue}`}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
+                {HERO_SLIDES.map((slide, idx) => {
+                  const isActive = idx === slideIndex;
+                  const isNext = idx === nextSlideIndex;
+                  if (!isActive && !isNext) return null;
+                  return (
+                    <div
+                      key={`${slide.id}-before-layer`}
+                      className={`absolute inset-0 transition-opacity duration-300 ${
+                        isActive ? 'z-10 opacity-100' : 'z-0 opacity-0 pointer-events-none'
+                      }`}
+                    >
+                      <LoopingVideo
+                        src={slide.beforeVideoUrl}
+                        fallbackSrc={slide.beforeFallbackUrl}
+                        priority
+                        active={isActive}
+                        ariaLabel={`Original raw clip: ${slide.cardValue}`}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  );
+                })}
 
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-28 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
 
@@ -286,7 +299,7 @@ export function HeroDualPhone({
               <ArrowRight className="h-5 w-5 stroke-[2.7]" />
             </div>
 
-            {/* Phone 2: NextWallStreet Swapped Clip (single active hero video) */}
+            {/* Phone 2: NextWallStreet Swapped Clip */}
             <div className="relative overflow-hidden rounded-[18px] bg-transparent p-0 sm:rounded-[50px] sm:border sm:border-[#C8FF00]/55 sm:bg-[#3c4d0f]/85 sm:p-[7px] sm:shadow-[0_0_52px_rgba(200,255,0,0.18),0_32px_90px_rgba(0,0,0,0.95),inset_0_1px_0_rgba(200,255,0,0.35)]">
               <div className="relative aspect-[9/16] w-full overflow-hidden rounded-[18px] bg-[#0b0b0e] ring-1 ring-white/10 sm:aspect-[9/19.2] sm:rounded-[43px] sm:ring-0">
                 {/* Authentic iPhone Dynamic Island (sm:/lg: only) */}
@@ -295,17 +308,28 @@ export function HeroDualPhone({
                   className="pointer-events-none hidden sm:block sm:absolute sm:left-1/2 sm:top-3.5 sm:z-30 sm:h-[25px] sm:w-[86px] sm:-translate-x-1/2 sm:rounded-full sm:bg-black"
                 />
 
-                <div className="pointer-events-none absolute inset-0 z-10">
-                  <LoopingVideo
-                    key={`${activeSlide.id}-after-layer`}
-                    src={activeSlide.afterVideoUrl}
-                    fallbackSrc={activeSlide.afterFallbackUrl}
-                    priority
-                    active
-                    ariaLabel={`NextWallStreet result: ${activeSlide.cardValue}`}
-                    className="h-full w-full object-cover"
-                  />
-                </div>
+                {HERO_SLIDES.map((slide, idx) => {
+                  const isActive = idx === slideIndex;
+                  const isNext = idx === nextSlideIndex;
+                  if (!isActive && !isNext) return null;
+                  return (
+                    <div
+                      key={`${slide.id}-after-layer`}
+                      className={`absolute inset-0 transition-opacity duration-300 ${
+                        isActive ? 'z-10 opacity-100' : 'z-0 opacity-0 pointer-events-none'
+                      }`}
+                    >
+                      <LoopingVideo
+                        src={slide.afterVideoUrl}
+                        fallbackSrc={slide.afterFallbackUrl}
+                        priority
+                        active={isActive}
+                        ariaLabel={`NextWallStreet result: ${slide.cardValue}`}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  );
+                })}
 
                 <span className="pointer-events-none absolute left-2.5 top-2.5 z-20 rounded-full bg-black/70 px-2.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-md sm:left-3.5 sm:top-13 sm:bg-[#C8FF00] sm:px-3 sm:py-1 sm:text-[11px] sm:text-[#050505]">
                   NextWallStreet
@@ -321,7 +345,7 @@ export function HeroDualPhone({
         <button
           type="button"
           onClick={onSeeTools || onSeeExamples}
-          className="relative z-50 inline-flex flex-col items-center gap-0.5 text-xs font-medium text-zinc-400 hover:text-white transition-colors cursor-pointer"
+          className="inline-flex flex-col items-center gap-0.5 text-xs font-medium text-zinc-400 hover:text-white transition-colors cursor-pointer"
         >
           <span>See every tool</span>
           <ChevronDown className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />

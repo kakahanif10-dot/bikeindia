@@ -226,7 +226,6 @@ export function PricingSection({
                     <LoopingVideo
                       src="/assets/aistudio/ride-before__1__e605d2ea.mp4"
                       fallbackSrc="/demos/fast/sunset-before.mp4"
-                      playOnHover
                       ariaLabel="Original raw clip"
                       className="h-full w-full object-cover"
                     />
@@ -307,7 +306,7 @@ export function PricingSection({
                   <button
                     type="button"
                     onClick={onStartCreating}
-                    className="btn-lime-glow relative z-50 mt-3.5 w-full rounded-lg py-2.5 text-center text-[11px] font-extrabold uppercase tracking-wider text-[#050505] transition-all cursor-pointer"
+                    className="btn-lime-glow mt-3.5 w-full rounded-lg py-2.5 text-center text-[11px] font-extrabold uppercase tracking-wider text-[#050505] transition-all cursor-pointer"
                   >
                     Make it
                   </button>
@@ -339,7 +338,6 @@ export function PricingSection({
                     <LoopingVideo
                       src="/assets/aistudio/ride-after__1__5eb770c8.mp4"
                       fallbackSrc="/demos/fast/sunset-after.mp4"
-                      playOnHover
                       ariaLabel="NextWallStreet result video"
                       className="h-full w-full object-cover"
                     />
@@ -385,7 +383,6 @@ export function PricingSection({
                   <LoopingVideo
                     src="/assets/aistudio/ride-before__1__e605d2ea.mp4"
                     fallbackSrc="/demos/fast/sunset-before.mp4"
-                    playOnHover
                     ariaLabel="Original raw clip"
                     className="h-full w-full object-cover"
                   />
@@ -459,7 +456,7 @@ export function PricingSection({
                 <button
                   type="button"
                   onClick={onStartCreating}
-                  className="btn-lime-glow relative z-50 mt-4 w-full rounded-lg py-2.5 text-center text-[11px] font-extrabold uppercase tracking-wider text-[#050505] transition-all cursor-pointer"
+                  className="btn-lime-glow mt-4 w-full rounded-lg py-2.5 text-center text-[11px] font-extrabold uppercase tracking-wider text-[#050505] transition-all cursor-pointer"
                 >
                   Make it
                 </button>
@@ -483,7 +480,6 @@ export function PricingSection({
                   <LoopingVideo
                     src="/assets/aistudio/ride-after__1__5eb770c8.mp4"
                     fallbackSrc="/demos/fast/sunset-after.mp4"
-                    playOnHover
                     ariaLabel="NextWallStreet result video"
                     className="h-full w-full object-cover"
                   />
@@ -740,7 +736,7 @@ export function PricingSection({
                         ? onSelectProduct(PLAN_ID_TO_WHOP_KEY[plan.id])
                         : onSelectPlan(plan.id)
                     }
-                    className={`relative z-50 w-full rounded-lg px-5 py-3 text-xs font-extrabold uppercase tracking-[0.08em] transition-all cursor-pointer ${
+                    className={`w-full rounded-lg px-5 py-3 text-xs font-extrabold uppercase tracking-[0.08em] transition-all cursor-pointer ${
                       isPopular
                         ? 'btn-lime-glow text-[#050505]'
                         : 'bg-[#f4f4f5] text-[#050505] hover:bg-[#C8FF00]'
@@ -1006,7 +1002,7 @@ export function PricingSection({
               src={desertTwilightCta}
               alt="Empty desert twilight highway with red electric dirt bike silhouette"
               loading="lazy"
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_58%] brightness-[1.18] contrast-[1.06] saturate-[1.18]"
+              className="absolute inset-0 h-full w-full object-cover object-[50%_58%] brightness-[1.18] contrast-[1.06] saturate-[1.18]"
             />
 
             <div
@@ -1022,7 +1018,7 @@ export function PricingSection({
               <h2 className="sr-only">YOUR NEXT POST STARTS HERE.</h2>
               <div
                 aria-hidden="true"
-                className="pointer-events-none relative w-full max-w-[1220px] select-none"
+                className="relative w-full max-w-[1220px] select-none"
               >
                 <svg
                   viewBox="0 0 1120 205"
@@ -1306,14 +1302,14 @@ export function PricingSection({
                 One-time passes from ₹999. Upload your first clip in under a minute.
               </p>
 
-              <div className="rotating-beam-btn-ring relative z-50 mt-8 inline-flex rounded-[12px] p-[2px] shadow-[0_0_28px_rgba(200,255,0,0.42),0_0_54px_rgba(200,255,0,0.22)] sm:mt-9">
+              <div className="rotating-beam-btn-ring mt-8 inline-flex rounded-[12px] p-[2px] shadow-[0_0_28px_rgba(200,255,0,0.42),0_0_54px_rgba(200,255,0,0.22)] sm:mt-9">
                 <button
                   type="button"
                   onClick={onStartCreating}
-                  className="btn-lime-glow relative z-50 inline-flex items-center justify-center gap-2.5 rounded-[10px] px-9 py-4 text-[13px] font-extrabold uppercase tracking-[0.08em] text-[#050505] transition-all cursor-pointer whitespace-nowrap sm:px-10 sm:py-[18px] sm:text-sm"
+                  className="btn-lime-glow inline-flex items-center justify-center gap-2.5 rounded-[10px] px-9 py-4 text-[13px] font-extrabold uppercase tracking-[0.08em] text-[#050505] transition-all cursor-pointer whitespace-nowrap sm:px-10 sm:py-[18px] sm:text-sm"
                 >
                   <span>Start Creating</span>
-                  <ArrowRight className="pointer-events-none h-4 w-4 stroke-[2.6]" aria-hidden="true" />
+                  <ArrowRight className="h-4 w-4 stroke-[2.6]" aria-hidden="true" />
                 </button>
               </div>
             </div>

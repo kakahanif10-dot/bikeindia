@@ -55,22 +55,30 @@ export function resolvePosterUrl(videoUrl: string, explicitPoster?: string): str
 }
 
 /**
- * Global single-active-video decoder pool:
- * Ensures at most 1 <video> element decodes and plays at any moment across
- * desktop and mobile so CPU, RAM, and bandwidth stay minimal under high traffic.
+ * Mobile hardware-decoder pool:
+ * Android WebView/Chrome typically allows only 4-6 concurrent video decoders.
+ * Desktop browsers are unrestricted; mobile keeps up to 4 prioritized active slots.
  */
-const MAX_ACTIVE_VIDEOS = 1;
+const MAX_MOBILE_ACTIVE_VIDEOS = 4;
+
+function isMobileDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.innerWidth < 768 ||
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')
+  );
+}
 
 interface PoolEntry {
   id: string;
-  priority: number; // higher wins: hover (3) > modal/explicit priority (2) > scrolled in-view (1)
+  priority: number;
   setGranted: (granted: boolean) => void;
 }
 
 const activePoolEntries = new Map<string, PoolEntry>();
 let activePoolOrder: string[] = [];
 
-function rebalanceVideoPool() {
+function rebalanceMobilePool() {
   const candidates = activePoolOrder
     .map((id) => activePoolEntries.get(id))
     .filter((entry): entry is PoolEntry => Boolean(entry));
@@ -81,7 +89,7 @@ function rebalanceVideoPool() {
   });
 
   const winners = new Set<string>();
-  for (let i = 0; i < ranked.length && winners.size < MAX_ACTIVE_VIDEOS; i++) {
+  for (let i = 0; i < ranked.length && winners.size < MAX_MOBILE_ACTIVE_VIDEOS; i++) {
     winners.add(ranked[i].id);
   }
 
@@ -90,18 +98,18 @@ function rebalanceVideoPool() {
   }
 }
 
-function acquireVideoSlot(id: string, priority: number, setGranted: (granted: boolean) => void) {
+function acquireMobileSlot(id: string, priority: number, setGranted: (granted: boolean) => void) {
   activePoolEntries.set(id, { id, priority, setGranted });
   activePoolOrder = activePoolOrder.filter((existing) => existing !== id);
   activePoolOrder.push(id);
-  rebalanceVideoPool();
+  rebalanceMobilePool();
 }
 
-function releaseVideoSlot(id: string) {
+function releaseMobileSlot(id: string) {
   if (!activePoolEntries.has(id)) return;
   activePoolEntries.delete(id);
   activePoolOrder = activePoolOrder.filter((existing) => existing !== id);
-  rebalanceVideoPool();
+  rebalanceMobilePool();
 }
 
 interface LoopingVideoProps {
@@ -115,20 +123,16 @@ interface LoopingVideoProps {
   fallbackFilterClass?: string;
   className?: string;
   ariaLabel?: string;
-  /** Set true for the primary visible hero/showcase/modal video */
+  /** Set true for above-the-fold hero videos */
   priority?: boolean;
   /** Optional play/pause gate used by switchers */
   active?: boolean;
-  /** When true, displays only the static poster image until hovered/focused */
-  playOnHover?: boolean;
 }
 
 /**
- * Ultra-lightweight looping video engine for high-traffic pages:
- * 1. Always renders a static poster <img> with preload="none" on <video>.
- * 2. Allows at most 1 active <video> decoder across the entire page at a time.
- * 3. Releases evicted hardware decoders immediately (pause + remove src + load).
- * 4. Always non-blocking to pointer events (pointer-events-none) so parent buttons always work.
+ * Looping muted preview video engine:
+ * - Unrestricted playback on desktop browsers.
+ * - Mobile uses an active decoder pool capped at 4 concurrent slots to prevent WebView OOM.
  */
 export function LoopingVideo({
   src,
@@ -139,23 +143,21 @@ export function LoopingVideo({
   ariaLabel,
   priority = false,
   active = true,
-  playOnHover = false,
 }: LoopingVideoProps) {
   const poolId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const resolvedFallback = fallbackSrc || src;
+  const mobile = isMobileDevice();
 
   const [activeSrc, setActiveSrc] = useState(src);
-  const [inView, setInView] = useState(priority);
-  const [hovered, setHovered] = useState(false);
-  const [slotGranted, setSlotGranted] = useState(false);
+  const [inView, setInView] = useState(priority || !mobile);
+  const [slotGranted, setSlotGranted] = useState(!mobile);
   const [frameReady, setFrameReady] = useState(false);
   const fallbackAppliedRef = useRef(src === resolvedFallback);
 
   const posterUrl = resolvePosterUrl(activeSrc, posterSrc) || resolvePosterUrl(resolvedFallback);
 
-  // Sync src prop changes cleanly without flashing blank
   useEffect(() => {
     if (src === activeSrc) return;
     setFrameReady(false);
@@ -163,11 +165,16 @@ export function LoopingVideo({
     fallbackAppliedRef.current = src === resolvedFallback;
   }, [src, resolvedFallback, activeSrc]);
 
-  // Viewport visibility observer (only tracks when needed)
   useEffect(() => {
+    if (!mobile) {
+      setInView(true);
+      setSlotGranted(true);
+      return;
+    }
+
     const node = containerRef.current;
     if (!node || typeof IntersectionObserver === 'undefined') {
-      setInView(priority);
+      setInView(true);
       return;
     }
 
@@ -177,22 +184,26 @@ export function LoopingVideo({
         setInView(Boolean(entry?.isIntersecting));
       },
       {
-        rootMargin: '40px 0px',
-        threshold: 0.2,
+        rootMargin: '80px 0px',
+        threshold: 0.15,
       }
     );
 
     observer.observe(node);
     return () => observer.disconnect();
-  }, [priority]);
+  }, [mobile]);
 
-  const wantsPlayback = active && (hovered || (!playOnHover && inView));
-  const poolPriority = hovered ? 3 : priority ? 2 : 1;
+  const wantsPlayback = active && inView;
+  const poolPriority = priority ? 2 : 1;
 
-  // Register/release the single global active video slot
   useEffect(() => {
+    if (!mobile) {
+      setSlotGranted(true);
+      return;
+    }
+
     if (wantsPlayback) {
-      acquireVideoSlot(poolId, poolPriority, (granted) => {
+      acquireMobileSlot(poolId, poolPriority, (granted) => {
         setSlotGranted(granted);
         if (!granted) {
           setFrameReady(false);
@@ -201,17 +212,16 @@ export function LoopingVideo({
     } else {
       setSlotGranted(false);
       setFrameReady(false);
-      releaseVideoSlot(poolId);
+      releaseMobileSlot(poolId);
     }
 
     return () => {
-      releaseVideoSlot(poolId);
+      releaseMobileSlot(poolId);
     };
-  }, [wantsPlayback, poolPriority, poolId]);
+  }, [mobile, wantsPlayback, poolPriority, poolId]);
 
-  const shouldMountVideo = wantsPlayback && slotGranted;
+  const shouldMountVideo = !mobile || (wantsPlayback && slotGranted);
 
-  // Set inline attributes and drive playback strictly while holding the single slot
   useEffect(() => {
     const el = videoRef.current;
     if (!el || !shouldMountVideo) return;
@@ -221,25 +231,30 @@ export function LoopingVideo({
     el.muted = true;
     el.defaultMuted = true;
 
-    const p = el.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch(() => {
-        // Ignore transient autoplay aborts during rapid scroll/hover changes
-      });
+    if (active) {
+      const p = el.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          // Ignore transient autoplay aborts
+        });
+      }
+    } else {
+      el.pause();
     }
 
     return () => {
-      try {
-        el.pause();
-        el.removeAttribute('src');
-        el.load();
-      } catch {
-        // Safe decoder cleanup
+      if (mobile) {
+        try {
+          el.pause();
+          el.removeAttribute('src');
+          el.load();
+        } catch {
+          // Safe decoder cleanup
+        }
       }
     };
-  }, [activeSrc, shouldMountVideo]);
+  }, [activeSrc, shouldMountVideo, active, mobile]);
 
-  // Pause when browser tab is hidden to free CPU/battery
   useEffect(() => {
     const handleVisibility = () => {
       const el = videoRef.current;
@@ -271,11 +286,7 @@ export function LoopingVideo({
     <div
       ref={containerRef}
       aria-label={ariaLabel}
-      onMouseEnter={playOnHover ? () => setHovered(true) : undefined}
-      onMouseLeave={playOnHover ? () => setHovered(false) : undefined}
-      className={`relative h-full w-full overflow-hidden bg-[#0b0b0d] transform-gpu ${
-        playOnHover ? '' : 'pointer-events-none'
-      }${filterClass}`}
+      className={`relative h-full w-full overflow-hidden bg-[#0b0b0d] transform-gpu${filterClass}`}
     >
       {posterUrl && (
         <img
@@ -284,7 +295,7 @@ export function LoopingVideo({
           aria-hidden="true"
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover media-hdr"
+          className="absolute inset-0 h-full w-full object-cover media-hdr"
         />
       )}
       {shouldMountVideo && (
@@ -298,12 +309,12 @@ export function LoopingVideo({
           playsInline
           disablePictureInPicture
           disableRemotePlayback
-          preload="none"
+          preload={priority ? 'metadata' : 'none'}
           onLoadedData={handleReady}
           onCanPlay={handleReady}
           onPlaying={handleReady}
           onError={handleError}
-          className={`${className} pointer-events-none relative z-10 media-hdr transition-opacity duration-200 will-change-[opacity] ${
+          className={`${className} relative z-10 media-hdr transition-opacity duration-200 will-change-[opacity] ${
             frameReady ? 'opacity-100' : 'opacity-0'
           }`}
         />
