@@ -5,7 +5,12 @@ import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
-export default defineConfig(() => {
+export default defineConfig(({command}) => {
+  // In dev the service worker is generated once per server start, so a
+  // precached navigateFallback would keep serving a stale index.html to the
+  // preview after HTML edits (new scripts never load until a full restart).
+  const isDevServer = command === 'serve';
+
   return {
     envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
     plugins: [
@@ -54,7 +59,10 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,svg,woff,woff2}'],
+          globPatterns: isDevServer
+            ? ['**/*.{js,css,ico,svg,woff,woff2}']
+            : ['**/*.{js,css,html,ico,svg,woff,woff2}'],
+          navigateFallback: isDevServer ? undefined : 'index.html',
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             {
