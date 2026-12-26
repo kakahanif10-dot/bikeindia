@@ -1,9 +1,10 @@
 import { memo } from 'react';
-import { ChevronDown, Zap } from 'lucide-react';
+import { ChevronDown, Headset, Zap } from 'lucide-react';
 import type { LocalUserProfile } from './AuthModal';
 import { ChromeText } from './ChromeText';
 import { PoolAvatar } from './PoolAvatar';
 import { PWAInstallButton } from './PWAInstallButton';
+import { openKnocketChat } from '../utils/knocket';
 
 interface TopNavProps {
   credits: number;
@@ -131,6 +132,14 @@ export const TopNav = memo(function TopNav({
             >
               Pricing
             </a>
+            <button
+              type="button"
+              onClick={openKnocketChat}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#2c2c32] bg-[#111114] px-2.5 py-1 text-zinc-200 hover:border-[#C8FF00]/65 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Headset className="h-3.5 w-3.5 text-[#C8FF00]" aria-hidden="true" />
+              <span>Customer Service</span>
+            </button>
           </nav>
         </div>
 
