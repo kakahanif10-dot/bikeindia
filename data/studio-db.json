@@ -184,6 +184,22 @@
       "activePlan": null,
       "createdAt": "2026-12-25T07:29:11.315Z",
       "updatedAt": "2026-12-25T07:29:11.315Z"
+    },
+    "nws_7fd0cb884a884fbe94c68847fae54637": {
+      "sessionId": "nws_7fd0cb884a884fbe94c68847fae54637",
+      "customerEmail": null,
+      "credits": 0,
+      "activePlan": null,
+      "createdAt": "2026-12-25T11:44:36.436Z",
+      "updatedAt": "2026-12-25T11:44:36.436Z"
+    },
+    "nws_2e1050d46b2b4dd58df42ce42543bab9": {
+      "sessionId": "nws_2e1050d46b2b4dd58df42ce42543bab9",
+      "customerEmail": null,
+      "credits": 0,
+      "activePlan": null,
+      "createdAt": "2026-12-26T00:20:30.129Z",
+      "updatedAt": "2026-12-26T00:20:30.129Z"
     }
   },
   "orders": [
